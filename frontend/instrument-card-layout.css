@@ -1,0 +1,385 @@
+/* Each instance keeps the dashboard's existing card, chart and theme styles. */
+body.ui-a-theme #dashboardView .instrument-card-canvas {
+  --card-gap: 6px;
+  --card-selection: var(--accent-primary);
+  margin: 8px 10px 10px;
+  min-width: 0;
+}
+body.ui-a-theme #dashboardView .instrument-heading :is([data-instrument-add],[data-layout-retry])[hidden] {
+  display: none !important;
+}
+.instrument-card-canvas:not(.gs-12):not(.gs-6):not(.gs-1) {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  grid-auto-rows: 58px;
+}
+.instrument-card-canvas:not(.gs-12):not(.gs-6):not(.gs-1) > .instrument-card-slot {
+  position: relative;
+  width: auto;
+  height: auto;
+  grid-column: calc(var(--card-x) + 1) / span var(--card-w);
+  grid-row: calc(var(--card-y) + 1) / span var(--card-h);
+}
+/* GridStack's bundled stylesheet supplies columns 1 and 12. */
+.instrument-card-canvas.gs-6 > .grid-stack-item { width: 16.6667%; }
+.instrument-card-canvas.gs-6 > [gs-w="2"] { width: 33.3333%; }
+.instrument-card-canvas.gs-6 > [gs-w="3"] { width: 50%; }
+.instrument-card-canvas.gs-6 > [gs-w="4"] { width: 66.6667%; }
+.instrument-card-canvas.gs-6 > [gs-w="5"] { width: 83.3333%; }
+.instrument-card-canvas.gs-6 > [gs-w="6"] { width: 100%; }
+.instrument-card-canvas.gs-6 > [gs-x="1"] { left: 16.6667%; }
+.instrument-card-canvas.gs-6 > [gs-x="2"] { left: 33.3333%; }
+.instrument-card-canvas.gs-6 > [gs-x="3"] { left: 50%; }
+.instrument-card-canvas.gs-6 > [gs-x="4"] { left: 66.6667%; }
+.instrument-card-canvas.gs-6 > [gs-x="5"] { left: 83.3333%; }
+
+body.ui-a-theme #dashboardView .instrument-card-slot > .instrument-card-body {
+  position: absolute;
+  inset: var(--card-gap);
+  container: instrument-card / inline-size;
+  display: block;
+  margin: 0;
+  min-width: 0;
+  overflow: visible;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+}
+body.ui-a-theme #dashboardView .instrument-card-slot > .instrument-card-body > :is(.instrument-metric-card,.instrument-card) {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100% !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  margin: 0;
+}
+body.ui-a-theme #dashboardView .instrument-card-slot .instrument-card {
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+}
+body.ui-a-theme #dashboardView .instrument-card-slot .instrument-columns-chart {
+  flex: 1;
+  min-height: 120px;
+}
+body.ui-a-theme #dashboardView .instrument-card-slot .instrument-trend {
+  flex: 1;
+  min-height: 100px;
+  max-height: none;
+}
+.instrument-trend-day:focus-visible {
+  outline: 0;
+  fill: var(--accent-subtle);
+  fill-opacity: .35;
+  stroke: var(--accent-primary);
+}
+.instrument-trend-tooltip { pointer-events: none; }
+.instrument-trend-tooltip[aria-hidden="true"] { display: none; }
+.instrument-trend-tooltip rect { fill: var(--bg-surface); stroke: var(--border-strong); }
+body.ui-a-theme #dashboardView .instrument-trend-tooltip text { fill: var(--text-primary); font-size: 14px; }
+.instrument-legend span { display: inline-flex; align-items: center; gap: 5px; color: var(--text-secondary); }
+.instrument-legend span::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--series-color);
+}
+body.ui-a-theme #dashboardView .instrument-card-slot .instrument-distribution { flex: 1; }
+body.ui-a-theme #dashboardView .instrument-card-slot .instrument-details .instrument-card-head {
+  margin-bottom: 0 !important;
+}
+body.ui-a-theme #dashboardView .instrument-card-slot .instrument-details .instrument-table-wrap {
+  margin: 0 -20px -20px !important;
+  border: 0;
+  border-radius: 0;
+  overflow: auto;
+}
+body.ui-a-theme #dashboardView .instrument-table-wrap :is(.status-pill, .instrument-alert-pill) {
+  border-radius: 999px !important;
+}
+/* Fit a short risk table and its selection frame inside the reserved grid rows. */
+body.ui-a-theme #dashboardView .instrument-card-slot[data-card-type="risk-table"]:has(.instrument-table-wrap) {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  padding: var(--card-gap);
+}
+.instrument-card-slot[data-card-type="risk-table"]:has(.instrument-table-wrap):not(.ui-resizable-resizing) {
+  max-height: max-content;
+}
+body.ui-a-theme #dashboardView .instrument-card-slot:has(.instrument-table-wrap) > .instrument-details {
+  position: relative;
+  inset: auto;
+  display: flex;
+  flex-direction: column;
+  flex: auto;
+  min-height: 0;
+}
+body.ui-a-theme #dashboardView .instrument-card-slot:has(.instrument-table-wrap) > .instrument-details > .instrument-card {
+  flex: auto;
+  height: auto !important;
+}
+.instrument-layout-frame {
+  display: none;
+  position: absolute;
+  inset: var(--card-gap);
+  z-index: 3;
+  pointer-events: none;
+  outline: 2px solid var(--card-selection);
+  outline-offset: -1px;
+}
+.instrument-card-slot.is-selected > .instrument-layout-frame {
+  display: block;
+}
+.instrument-layout-frame > i {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  box-sizing: content-box;
+  border: 2px solid var(--bg-surface);
+  border-radius: 50%;
+  background: var(--card-selection);
+}
+.instrument-layout-frame > :nth-child(-n+2) { top: -6px; }
+.instrument-layout-frame > :nth-child(n+3) { bottom: -6px; }
+.instrument-layout-frame > :nth-child(odd) { left: -6px; }
+.instrument-layout-frame > :nth-child(even) { right: -6px; }
+.instrument-card-slot.is-selected { z-index: 2; }
+.instrument-card-canvas > .grid-stack-placeholder > .placeholder-content {
+  inset: var(--card-gap);
+  border: 1px dashed var(--card-selection);
+  border-radius: var(--ui-radius-card, 12px);
+  background: color-mix(in srgb, var(--card-selection) 9%, transparent);
+}
+
+body.ui-a-theme #dashboardView .instrument-card-slot :is(.instrument-layout-grip,.instrument-layout-remove) {
+  position: absolute;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  height: 20px;
+  color: var(--text-secondary);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  margin: 0;
+  padding: 0;
+  line-height: 1;
+  touch-action: none;
+}
+body.ui-a-theme #dashboardView .instrument-card-slot .instrument-layout-grip {
+  top: var(--card-gap);
+  left: 50%;
+  width: 32px;
+  height: 18px;
+  transform: translateX(-50%);
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  cursor: grab;
+  opacity: 0;
+}
+.instrument-layout-grip svg { width: 18px; height: 12px; pointer-events: none; }
+.instrument-layout-remove svg { width: 14px; height: 14px; pointer-events: none; }
+body.ui-a-theme #dashboardView .instrument-card-slot .instrument-layout-remove {
+  top: 2px;
+  right: 20px;
+  width: 24px;
+  cursor: pointer;
+  display: none;
+}
+body.ui-a-theme #dashboardView .instrument-card-slot.is-selected > .instrument-layout-remove { display: grid; }
+body.ui-a-theme #dashboardView .instrument-metric-more {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 24px;
+  height: 24px;
+  margin-inline-start: auto;
+  padding: 0;
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.instrument-metric-more svg { width: 14px; height: 14px; pointer-events: none; }
+body.ui-a-theme #dashboardView .instrument-metric-menu {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 4px;
+  width: max-content;
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  box-shadow: var(--ui-shadow-popover);
+}
+.instrument-metric-menu [role="menuitem"] {
+  display: block;
+  width: 100%;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+body.ui-a-theme #dashboardView :is(.instrument-metric-more,.instrument-metric-menu [role="menuitem"]):hover {
+  background: var(--bg-surface-hover);
+}
+body.ui-a-theme #dashboardView :is(.instrument-metric-more,.instrument-metric-menu [role="menuitem"]):focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: -2px;
+}
+body.ui-a-theme #dashboardView .instrument-card-slot:is(:has(:focus-visible),.is-selected) > .instrument-layout-grip { opacity: 1; }
+@media (hover: hover) {
+  body.ui-a-theme #dashboardView .instrument-card-slot:has(> .instrument-card-body:hover, > [data-card-move]:hover) > .instrument-layout-grip { opacity: 1; }
+  body.ui-a-theme #dashboardView .instrument-card-slot:not(:hover, :has(> .instrument-metric-menu:popover-open)) .instrument-metric-more:not(:focus-visible) {
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+@media (hover: none) {
+  body.ui-a-theme #dashboardView .instrument-card-slot > .instrument-layout-grip { opacity: 1; }
+}
+body.ui-a-theme #dashboardView .instrument-card-slot .instrument-layout-grip:active { cursor: grabbing; }
+body.ui-a-theme #dashboardView .instrument-card-slot .instrument-layout-grip:focus-visible {
+  outline: 2px solid var(--card-selection);
+  outline-offset: 1px;
+}
+body.ui-a-theme #dashboardView .instrument-card-canvas > .instrument-card-slot > .ui-resizable-handle {
+  display: none;
+  background: transparent !important;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  z-index: 5;
+  transform: none;
+  touch-action: none;
+}
+body.ui-a-theme #dashboardView .instrument-card-slot.is-selected > .ui-resizable-handle {
+  display: grid !important;
+  place-items: center;
+  opacity: 1;
+}
+body.ui-a-theme #dashboardView .instrument-card-slot > .ui-resizable-handle::before { content: none; }
+body.ui-a-theme #dashboardView .instrument-card-slot > :is(.ui-resizable-nw,.ui-resizable-ne) { top: -4px; bottom: auto; }
+body.ui-a-theme #dashboardView .instrument-card-slot > :is(.ui-resizable-sw,.ui-resizable-se) { bottom: -4px; top: auto; }
+body.ui-a-theme #dashboardView .instrument-card-slot > :is(.ui-resizable-sw,.ui-resizable-nw) { left: -4px; right: auto; }
+body.ui-a-theme #dashboardView .instrument-card-slot > :is(.ui-resizable-se,.ui-resizable-ne) { right: -4px; left: auto; }
+
+dialog.instrument-card-picker {
+  position: fixed;
+  inset: auto;
+  z-index: 1100;
+  width: min(366px, calc(100vw - 16px));
+  max-width: none;
+  box-sizing: border-box;
+  padding: 14px;
+  margin: 0;
+  color: var(--text-primary);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--ui-radius-card, 12px);
+  box-shadow: var(--ui-shadow-popover);
+  overflow: hidden;
+}
+dialog.instrument-card-picker[open] { display: flex; flex-direction: column; gap: 12px; }
+.instrument-picker-header { display: flex; align-items: center; gap: 8px; }
+.instrument-picker-search {
+  display: flex; align-items: center; gap: 7px; flex: 1; min-width: 0;
+  padding: 0 9px; border: 1px solid var(--border-subtle); border-radius: var(--ui-radius-control, 6px);
+}
+.instrument-picker-search:focus-within { border-color: var(--accent-primary); }
+.instrument-picker-search svg { width: 15px; height: 15px; flex: none; color: var(--text-secondary); }
+body.ui-a-theme .instrument-picker-search input[type="search"] {
+  width: 100%; min-width: 0; min-height: 32px; padding: 0; border: 0; border-radius: 0;
+  color: inherit; background: transparent; box-shadow: none; outline: 0; font: inherit; font-size: 13px;
+}
+.instrument-card-picker button {
+  padding: 0; color: inherit; border: 0; background: transparent; font: inherit; cursor: pointer;
+  border-radius: var(--ui-radius-control, 6px);
+}
+.instrument-card-picker button:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: -2px; }
+.instrument-card-picker button:not(:disabled):hover { background: var(--mac-hover, var(--ui-surface-soft, #f3f6fa)); }
+.instrument-card-picker [data-picker-close] {
+  display: grid; place-items: center; width: 30px; height: 30px;
+}
+.instrument-card-picker [data-picker-close] svg { width: 17px; height: 17px; }
+.instrument-picker-body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.instrument-picker-body h3 { margin: 3px 4px 7px; color: var(--text-secondary); font: inherit; font-size: 12px; font-weight: 500; line-height: 18px; }
+.instrument-picker-body section + section { margin-top: 10px; padding-top: 11px; border-top: 1px solid var(--border-subtle); }
+.instrument-picker-kinds { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+@media (max-width: 359px) {
+  .instrument-picker-kinds { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+.instrument-picker-kinds button { display: grid; justify-items: center; align-content: center; gap: 7px; min-height: 66px; font-size: 12px; }
+.instrument-picker-icon { display: block; width: 31px; height: 31px; color: var(--accent-primary); flex: none; }
+.instrument-card-picker [data-picker-back] { display: inline-flex; align-items: center; gap: 3px; min-height: 30px; margin-bottom: 7px; padding: 0 5px 0 1px; color: var(--text-secondary); font-size: 12px; }
+.instrument-card-picker [data-picker-back] svg { width: 15px; height: 15px; }
+.instrument-picker-results { display: grid; gap: 2px; }
+.instrument-picker-results button { display: flex; align-items: center; gap: 10px; min-height: 38px; padding: 5px 9px; text-align: start; font-size: 13px; }
+.instrument-picker-results button::after { content: "+"; margin-left: auto; color: var(--text-secondary); font-size: 16px; }
+.instrument-picker-results button:disabled { opacity: .5; cursor: default; }
+.instrument-picker-results .instrument-picker-icon { width: 23px; height: 23px; }
+.instrument-picker-empty { margin: 24px 4px; text-align: center; }
+.instrument-picker-status, .instrument-picker-empty { color: var(--text-secondary); font-size: 13px; }
+.instrument-picker-status { margin: 0; padding: 10px 4px 0; border-top: 1px solid var(--border-subtle); }
+.instrument-picker-status:empty { display: none; }
+@container instrument-card (max-width: 440px) {
+  body.ui-a-theme #dashboardView .instrument-card-body .instrument-card-head:has(.instrument-range) {
+    flex-direction: column;
+    align-items: flex-start !important;
+    justify-content: center !important;
+    gap: 4px !important;
+    padding: 6px 12px !important;
+    height: auto !important;
+    max-height: none !important;
+  }
+  body.ui-a-theme #dashboardView .instrument-card-body .instrument-range {
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+}
+@media (max-width: 1023px) {
+  body.ui-a-theme #dashboardView .dashboard-widget > .instrument-heading.panel-head {
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    justify-content: space-between !important;
+    align-items: center !important;
+  }
+  /* On compact screens the application stacks its workbench widgets. Put
+     the selected instrument first and keep the other panels reachable. */
+  body.ui-a-theme #dashboardGridContainer[data-active-dashboard-widget="instrument"] {
+    display: flex;
+    flex-direction: column;
+    height: auto !important;
+  }
+  body.ui-a-theme #dashboardGridContainer[data-active-dashboard-widget="instrument"] > .grid-stack-item {
+    flex: none;
+    position: relative !important;
+    inset: auto !important;
+    width: 100% !important;
+  }
+  body.ui-a-theme #dashboardGridContainer[data-active-dashboard-widget="instrument"] > .dashboard-widget-tab-active {
+    order: -1;
+    height: auto !important;
+  }
+  body.ui-a-theme #dashboardGridContainer[data-active-dashboard-widget="instrument"] > .dashboard-widget-tab-active > .grid-stack-item-content {
+    position: static !important;
+    overflow: visible;
+  }
+}
+@media (max-width: 767px) {
+  body.ui-a-theme #dashboardView .instrument-card-slot .instrument-card-head {
+    margin: -12px -12px 12px !important;
+  }
+  body.ui-a-theme #dashboardView .instrument-card-slot .instrument-details .instrument-table-wrap {
+    margin: 0 -12px -12px !important;
+  }
+}

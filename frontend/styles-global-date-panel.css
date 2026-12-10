@@ -1,0 +1,299 @@
+.global-date-panel {
+  position: absolute;
+  width: 280px;
+  box-sizing: border-box;
+  padding: 14px 15px 0;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  border: 1px solid #dfe3eb;
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgb(31 45 61 / 16%);
+  font: 13px/1.4 var(--font);
+  z-index: 1400;
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
+}
+
+.global-date-panel-header {
+  display: grid;
+  grid-template-columns: 1fr 28px 28px;
+  align-items: center;
+  min-height: 28px;
+  margin-bottom: 8px;
+}
+
+.global-date-panel-month {
+  width: max-content;
+  max-width: 150px;
+  padding: 0 22px 0 7px;
+  border: 0;
+  background-color: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.global-date-panel-nav,
+.global-date-panel-day,
+.global-date-panel-clear,
+.global-date-panel-reminder-action {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.global-date-panel-nav {
+  height: 28px;
+  padding: 0;
+  font-size: 22px;
+  line-height: 28px;
+}
+
+.global-date-panel-weekdays,
+.global-date-panel-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  text-align: center;
+}
+
+.global-date-panel-weekday {
+  color: var(--text-muted);
+  line-height: 30px;
+}
+
+.global-date-panel-day {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 32px;
+  padding: 0;
+  margin: 0;
+  line-height: 1;
+  border-radius: 0;
+}
+
+.global-date-panel-day.is-outside { color: var(--text-muted); }
+.global-date-panel-day.is-today { color: var(--accent-text); font-weight: 600; }
+.global-date-panel-day.is-selected { color: #ffffff; }
+
+.global-date-panel-day.is-in-range { background: var(--accent-subtle); }
+.global-date-panel-day.is-in-range:nth-child(7n + 1) { border-radius: 16px 0 0 16px; }
+.global-date-panel-day.is-in-range:nth-child(7n) { border-radius: 0 16px 16px 0; }
+
+.global-date-panel-day.is-range-start {
+  border-radius: 16px 0 0 16px;
+  background:
+    radial-gradient(circle at center, #2468f2 0 14px, transparent 14.5px),
+    linear-gradient(to right, transparent 0 50%, #e8efff 50%);
+}
+
+.global-date-panel-day.is-range-end {
+  border-radius: 0 16px 16px 0;
+  background:
+    radial-gradient(circle at center, #2468f2 0 14px, transparent 14.5px),
+    linear-gradient(to left, transparent 0 50%, #e8efff 50%);
+}
+
+.global-date-panel-day.is-range-start.is-range-end {
+  border-radius: 50%;
+  background: var(--accent-primary);
+}
+
+.global-date-panel-day.is-range-start.is-row-end,
+.global-date-panel-day.is-range-end.is-row-start {
+  border-radius: 50%;
+  background: var(--accent-primary);
+}
+
+.global-date-panel-day.is-unpaired {
+  border-radius: 50%;
+  background: var(--accent-primary);
+}
+
+.global-date-panel-controls {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.global-date-panel-date-fields {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+}
+
+.global-date-panel-field {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.global-date-panel-field-label {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.global-date-panel-input {
+  width: 100%;
+  box-sizing: border-box;
+  height: 33px;
+  padding: 0 10px;
+  border: 1px solid #ccd3de;
+  border-radius: 6px;
+  color: var(--text-primary);
+  background: var(--bg-surface-sunken);
+  font: inherit;
+  line-height: 31px;
+}
+
+.global-date-panel-specific-time {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 28px;
+  cursor: pointer;
+}
+
+.global-date-panel-specific-time-input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: #2468f2;
+}
+
+.global-date-panel-specific-time-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.global-date-panel-reminder {
+  position: relative;
+  margin: 4px -15px 0;
+  border-top: 1px solid #e3e6ec;
+}
+
+.global-date-panel-reminder-action {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 56px;
+  padding: 0 20px;
+  color: var(--text-muted);
+  text-align: left;
+}
+
+.global-date-panel-reminder-chevron {
+  width: 7px;
+  height: 7px;
+  margin-left: auto;
+  border-top: 1.5px solid currentColor;
+  border-left: 1.5px solid currentColor;
+  transform: rotate(45deg) translateY(2px);
+}
+
+.global-date-panel-reminder-action[aria-expanded="false"] .global-date-panel-reminder-chevron {
+  transform: rotate(225deg) translateY(2px);
+}
+
+.global-date-panel-reminder-menu {
+  position: absolute;
+  z-index: 2;
+  right: 7px;
+  bottom: 56px;
+  left: 7px;
+  display: grid;
+  margin: 0;
+  padding: 4px;
+  overflow: hidden;
+  background: var(--bg-surface);
+  border: 1px solid #dfe3eb;
+  border-radius: 6px;
+  box-shadow: 0 5px 14px rgb(31 45 61 / 16%);
+}
+
+.global-date-panel-reminder-option {
+  appearance: none;
+  width: 100%;
+  min-height: 36px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.global-date-panel-reminder-option:hover,
+.global-date-panel-reminder-option:focus-visible,
+.global-date-panel-reminder-option.is-selected {
+  background: #eeeeee;
+}
+
+.global-date-panel-reminder-icon {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+  background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='1.8'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M18%208a6%206%200%200%200-12%200c0%207-3%207-3%209h18c0-2-3-2-3-9'/%3E%3Cpath%20d='M10%2021h4'/%3E%3C/svg%3E") center / 16px 16px no-repeat;
+  color: #66707d;
+}
+
+.global-date-panel-reset-icon {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+  background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='1.8'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M4%2010a8%208%200%201%201%202%207'/%3E%3Cpath%20d='M4%204v6h6'/%3E%3C/svg%3E") center / 16px 16px no-repeat;
+  color: #66707d;
+}
+
+.global-date-panel-inline-error {
+  margin: 0 -15px;
+  padding: 0 15px;
+  color: #f56c6c;
+  font-size: 12px;
+}
+
+.global-date-panel-inline-error:not(:empty) { padding-bottom: 10px; }
+
+.global-date-panel-footer {
+  min-height: 56px;
+  margin: 0 -15px;
+  border-top: 1px solid #e3e6ec;
+}
+
+.global-date-panel-clear {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 56px;
+  padding: 0 20px;
+  color: var(--accent-text);
+}
+
+.global-date-panel :focus-visible { outline: 2px solid #1677ff; outline-offset: 2px; }
+.global-date-panel .global-date-panel-day.is-selected:focus-visible {
+  outline: 0;
+  box-shadow: none;
+}
+
+@media (max-width: 360px) {
+  .global-date-panel { width: calc(100vw - 16px); }
+}
+
+.global-date-panel-footer { display: flex; align-items: center; }
+.global-date-panel-cancel {
+  appearance: none; border: 0; background: transparent; color: inherit;
+  font: inherit; cursor: pointer; padding: 0 15px; min-height: 56px; white-space: nowrap;
+}
+.global-date-panel-footer .global-date-panel-clear { flex: 1; width: auto; }

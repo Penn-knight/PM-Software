@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>星云粒子 · 登录背景预览</title><link rel="stylesheet" href="./login-particle-preview.css"></head>
+<body>
+<canvas id="space" aria-hidden="true"></canvas>
+<header><a href="./ui-preview.html" class="brand"><span class="mark">▥</span><span>Q-FORGE<small>项目管理系统</small></span></a><div class="controls"><span>登录背景预览</span><button id="replay">重播聚合</button><button id="pause" aria-pressed="false">暂停动画</button><button id="isolate" aria-pressed="false">只看粒子</button></div></header>
+<main><section class="login" aria-label="登录预览"><div class="intro"><span class="eyebrow">项目协作工作空间</span><h1>欢迎回来</h1><p>登录以继续管理项目、任务与缺陷。</p></div><form id="previewForm"><label for="username">用户名</label><input id="username" name="username" placeholder="请输入用户名" autocomplete="off"><label for="password">密码</label><div class="password"><input id="password" name="password" type="password" placeholder="请输入密码" autocomplete="off"><button type="button" id="reveal" aria-label="显示密码"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button></div><button class="submit" type="submit">登录</button><p id="notice" role="status">仅供视觉预览，不提交账号或密码。</p></form></section></main>
+<footer><span>Q-FORGE 项目管理系统</span><span id="hint">移动鼠标打散星群 · 停止或移开后，银河会慢慢重新聚合</span></footer>
+<script type="module" src="./login-particle-preview.js?v=20260907-interactive-galaxy"></script>
+</body></html>

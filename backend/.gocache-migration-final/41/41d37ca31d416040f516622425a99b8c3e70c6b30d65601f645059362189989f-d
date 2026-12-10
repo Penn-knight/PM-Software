@@ -1,0 +1,2 @@
+./mysql_cli.go
+./mysql_cli_test.go

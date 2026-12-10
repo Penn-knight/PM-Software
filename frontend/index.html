@@ -1,0 +1,3132 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Q-FORGE 项目管理系统</title>
+    <script src="/appearance.js?v=2"></script>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=20261022-deep-gold" />
+    <link href="/vendor/gridstack.min.css?v=10.1.2" rel="stylesheet"/>
+    <link rel="stylesheet" href="/styles.css?v=20261204-semantic-appearance-v3" />
+    <link rel="stylesheet" href="/styles-v2.css?v=20261204-mac-interface-v4" />
+    <link rel="stylesheet" href="/styles-ui-system.css?v=20261204-semantic-appearance-v31" />
+  <link rel="stylesheet" href="/styles-global-date-panel.css?v=20261204-mac-interface-v3" />
+  <link rel="stylesheet" href="/task-desktop-reminders.css?v=2" />
+  <link rel="stylesheet" href="/styles-date-reminder-toasts.css?v=20261204-semantic-appearance-v14" />
+    <link rel="stylesheet" href="/styles-mac-colors.css?v=workbench-v21" />
+    <link rel="stylesheet" href="/login-halo.css?v=dark-gold-v4" />
+    <link rel="stylesheet" href="/styles-scrollbars.css?v=20261123-v7" />
+  <link rel="stylesheet" href="/styles-field-layout-picker.css?v=field-type-v8" />
+    <link rel="stylesheet" href="/styles-status-transition.css?v=12" />
+    <link rel="stylesheet" href="/styles-bug-lists.css?v=6" />
+  <link rel="stylesheet" href="/mac-interface.css?v=240" />
+  <link rel="stylesheet" href="/instrument-card-layout.css?v=10" />
+  <link rel="stylesheet" href="/instrument-drilldown.css?v=3" />
+  <link rel="stylesheet" href="/document-office.css?v=49" />
+  <link rel="stylesheet" href="/account-theme.css?v=18" />
+  <template id="documentWordStyles">
+    <link rel="stylesheet" href="/document-word-team.css?v=5" />
+    <link rel="stylesheet" href="/document-word-base.css?v=5" />
+    <link rel="stylesheet" href="/document-word-widgets.css?v=4" />
+    <link rel="stylesheet" href="/document-word-drawing.css?v=2" />
+  </template>
+    <style>
+      body.restoring-navigation .app-shell { transition: none !important; }
+      body.restoring-navigation :is(.side-panel > *, .topbar .top-title, .topbar-profile),
+      body.restoring-project #globalProjectSwitcher { visibility: hidden; }
+      body:not([data-document-library-ready]) .document-navigation > :is(.document-folder-nav-row, .document-folder-children, #documentSearchEmpty),
+      body:not([data-document-library-ready]) #documentsView .documents-workbench-shell { display: none !important; }
+    </style>
+</head>
+  <body class="is-login ui-a-theme">
+    <script>
+      window.appAppearance.apply();
+      try {
+        if (localStorage.getItem("token")) {
+          document.body.classList.remove("is-login");
+          var savedView = localStorage.getItem("activeView") || "dashboard";
+          document.body.dataset.activeView = savedView;
+          document.body.classList.add("restoring-navigation", "restoring-project");
+          document.body.classList.toggle("is-dashboard", savedView === "dashboard");
+          document.body.classList.toggle("is-ai", savedView === "ai");
+        }
+      } catch (e) {}
+    </script>
+    <div class="app-shell">
+      <aside id="primaryRail" class="rail" aria-label="一级导航">
+        <button id="globalProjectSwitcher" class="rail-logo" type="button" title="选择加入的项目" aria-haspopup="menu" aria-expanded="false">
+          <span class="rail-brand-mark" aria-hidden="true">
+            <span></span>
+            <span></span>
+            <span></span>
+            <span></span>
+          </span>
+          <span class="rail-label rail-brand-name">选择项目</span>
+          <svg class="project-switcher-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m2 5 6 6 6-6" /></svg>
+        </button>
+        <nav class="rail-nav">
+          <button class="rail-item" data-view="dashboard" type="button" title="工作台">
+            <span class="rail-symbol" aria-hidden="true">
+              <svg class="nav-icon nav-icon-dashboard" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/>
+                <rect x="3.5" y="13.5" width="7" height="7" rx="1.6" class="nav-icon-accent"/><path d="M14 17h6M17 14v6"/>
+              </svg>
+            </span>
+            <span class="rail-label">工作台</span>
+          </button>
+          <button class="rail-item" data-view="projects" type="button" title="项目管理">
+            <span class="rail-symbol" aria-hidden="true">
+              <svg class="nav-icon nav-icon-projects" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M3.5 7.5h6l1.8 2H20.5v8.8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2V7.5Z"/><path d="M3.5 9.5h17"/>
+                <circle cx="17.3" cy="15.6" r="1.5" class="nav-icon-accent-fill"/>
+              </svg>
+            </span>
+            <span class="rail-label">项目管理</span>
+          </button>
+          <button class="rail-item" data-view="tasks" type="button" title="任务中心">
+            <span class="rail-symbol" aria-hidden="true">
+              <svg class="nav-icon nav-icon-tasks" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <rect x="3" y="4" width="18" height="16" rx="2"/>
+                <path d="M9 4v16M15 4v16M5.5 8h1M11.5 8h1M17.5 8h1M5.5 12h1M11.5 12h1M5.5 16h1"/>
+              </svg>
+            </span>
+            <span class="rail-label">任务中心</span>
+          </button>
+          <button class="rail-item" data-view="bugs" type="button" title="缺陷管理">
+            <span class="rail-symbol" aria-hidden="true">
+              <svg class="nav-icon nav-icon-bugs" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <rect x="7" y="8" width="10" height="13" rx="5"/>
+                <path d="M9 8V6a3 3 0 0 1 6 0v2M9 4 7 2M15 4l2-2M7 11H4L2 9M17 11h3l2-2M3 15h4M17 15h4M7 18H4l-2 2M17 18h3l2 2M12 12v5"/>
+              </svg>
+            </span>
+            <span class="rail-label">缺陷管理</span>
+          </button>
+          <button class="rail-item" data-view="ai" type="button" title="用例生成">
+            <span class="rail-symbol" aria-hidden="true">
+              <svg class="nav-icon nav-icon-ai" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="m4 20 10.5-10.5 3 3L7 23l-3-3ZM12 12l3 3"/>
+                <path d="m17 2 1.2 3.8L22 7l-3.8 1.2L17 12l-1.2-3.8L12 7l3.8-1.2L17 2ZM5 3v4M3 5h4M19 17v4M17 19h4"/>
+              </svg>
+            </span>
+            <span class="rail-label">用例生成</span>
+          </button>
+          <button class="rail-item" data-view-shortcut="testcases" data-tab-shortcut="testcase-review" type="button" title="用例评审">
+            <span class="rail-symbol" aria-hidden="true">
+              <svg class="nav-icon nav-icon-review" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M6 4h12a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H9l-5 3v-4a3 3 0 0 1-1-2V7a3 3 0 0 1 3-3Z"/>
+                <path d="m8 11 2.5 2.5L16 8" class="nav-icon-accent"/>
+              </svg>
+            </span>
+            <span class="rail-label">用例评审</span>
+          </button>
+          <button class="rail-item" data-view="testcases" type="button" title="测试用例">
+            <span class="rail-symbol" aria-hidden="true">
+              <svg class="nav-icon nav-icon-testcases" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="m14 3 7 7M15 4 4.5 14.5a4.2 4.2 0 0 0 6 6L21 10M8 11h12"/>
+                <path d="m12 7 2 2M9 10l2 2M6 16l1 1"/>
+              </svg>
+            </span>
+            <span class="rail-label">测试用例</span>
+          </button>
+          <button class="rail-item" data-view="documents" type="button" title="文档管理">
+            <span class="rail-symbol" aria-hidden="true">
+              <svg class="nav-icon nav-icon-documents" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M12 6C9 4 5.5 4 2 5v15c3.5-1 7-1 10 1 3-2 6.5-2 10-1V5c-3.5-1-7-1-10 1ZM12 6v15"/>
+                <path d="M5.5 9h3M5.5 13h3M15.5 9h3M15.5 13h3"/>
+              </svg>
+            </span>
+            <span class="rail-label">文档管理</span>
+          </button>
+          <button class="rail-item" data-view="settings" type="button" title="系统管理">
+            <span class="rail-symbol" aria-hidden="true">
+              <svg class="nav-icon nav-icon-settings" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M5 6.5h14M5 12h14M5 17.5h14"/><circle cx="9" cy="6.5" r="1.8" class="nav-icon-accent"/><circle cx="15" cy="12" r="1.8" class="nav-icon-accent"/><circle cx="11" cy="17.5" r="1.8" class="nav-icon-accent"/>
+              </svg>
+            </span>
+            <span class="rail-label">系统管理</span>
+          </button>
+        </nav>
+        <div class="rail-footer">
+          <button id="navToggleButton" class="rail-collapse-button rail-toggle" type="button" title="收起" aria-expanded="true" data-tooltip="收起">
+            <svg class="rail-collapse-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="rail-collapse-lines" d="M4 5h16M13 12h7M13 19h7" /><path class="rail-collapse-arrow" d="m4 11 6 4-6 4Z" /></svg>
+          </button>
+        </div>
+      </aside>
+
+      <aside class="side-panel" aria-label="项目导航">
+        <div class="side-brand">
+          <div class="top-title">
+            <span class="top-title-icon"></span>
+            <strong id="pageTitle">项目</strong>
+            <small id="pageDescription">查看和管理所有项目</small>
+          </div>
+        </div>
+
+        <section class="side-section document-navigation" aria-label="文档导航">
+          <input id="documentFolderSearch" type="search" placeholder="搜索文件夹" aria-label="搜索文件夹" />
+          <div class="menu-item document-directory" role="heading" aria-level="2"><svg class="document-tree-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4h12M7 8h9M7 12h9M7 16h9"/><path d="M4 8h.1M4 12h.1M4 16h.1"/></svg><span>目录</span></div>
+          <small id="documentLibraryNotice" role="status" hidden></small>
+<div class="document-folder-nav-row"><button class="menu-item active" type="button" data-document-folder="project"><span class="menu-icon blue"></span>项目文件夹</button><button type="button" class="document-folder-add" data-document-folder-add="project" aria-label="在项目文件夹中新建文件夹"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4.5v11M4.5 10h11"/></svg><span class="document-folder-add-tooltip" role="tooltip">新建文件夹</span></button></div>
+<div class="document-folder-nav-row"><button class="menu-item" type="button" data-document-folder="shared"><span class="menu-icon cyan"></span>共享文件夹</button><button type="button" class="document-folder-add" data-document-folder-add="shared" aria-label="在共享文件夹中新建文件夹"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4.5v11M4.5 10h11"/></svg><span class="document-folder-add-tooltip" role="tooltip">新建文件夹</span></button></div>
+          <small id="documentSearchEmpty" hidden>未找到匹配的文件夹</small>
+        </section>
+        <section class="side-section project-scope-section">
+          <p>工作</p>
+
+          <button class="menu-item active" data-project-scope="all" type="button">
+            <span class="menu-icon blue"></span>
+            全部项目
+          </button>
+          <button class="menu-item" data-project-scope="participating" type="button">
+            <span class="menu-icon cyan"></span>
+            我参与的
+          </button>
+        </section>
+
+        <section id="testCaseStructureSection" class="side-section task-structure-section" aria-label="测试用例结构树">
+    <div class="task-tree-group">
+      <div class="task-tree-heading">
+        <span id="testCaseWorkHeading">工作</span>
+      </div>
+      <div class="review-sidebar-slots" id="pendingReviewList" role="region" aria-label="待评审" tabindex="0"></div>
+    <button class="menu-item task-tree-item task-tree-shortcut" type="button" data-testcase-center-group="shortcut" data-testcase-center-filter="all">
+        <span class="menu-icon blue"></span>
+        全部用例
+      </button>
+    <button class="menu-item task-tree-item task-tree-work-item active" type="button" data-testcase-center-group="work" data-testcase-center-filter="responsible" aria-current="page">
+        <span class="menu-icon blue"></span>
+        我负责的
+      </button>
+    <button class="menu-item task-tree-item task-tree-shortcut" type="button" data-testcase-center-group="shortcut" data-testcase-center-filter="created">
+        <span class="menu-icon cyan"></span>
+        我创建的
+      </button>
+    <button class="menu-item task-tree-item task-tree-shortcut" type="button" data-testcase-center-group="shortcut" data-testcase-center-filter="assigned">
+        <span class="menu-icon purple"></span>
+        我分配的
+      </button>
+    <button class="menu-item task-tree-item task-tree-shortcut" type="button" data-testcase-center-group="shortcut" data-testcase-center-filter="completed">
+        <span class="menu-icon neutral"></span>
+        已完成
+      </button>
+          </div>
+
+          <div class="context-tree-divider task-tree-divider" aria-hidden="true"></div>
+
+          <div class="task-tree-group task-tree-shortcuts">
+      <div class="task-tree-heading">
+        <span id="testCaseShortcutHeading">未通过</span>
+      </div>
+      <div class="review-sidebar-slots" id="rejectedReviewList" role="region" aria-label="未通过" tabindex="0"></div>
+          </div>
+
+          </section>
+
+        <section id="taskStructureSection" class="side-section task-structure-section" aria-label="任务中心结构树">
+    <div class="task-tree-group">
+      <div class="task-tree-heading">
+        <span>工作</span>
+      </div>
+    <button class="menu-item task-tree-item task-tree-work-item active" type="button" data-task-center-group="work" data-task-center-filter="all" aria-current="page">
+        <span class="menu-icon blue"></span>
+        全部任务
+      </button>
+            <button class="menu-item task-tree-item task-tree-work-item" type="button" data-task-center-group="work" data-task-center-filter="responsible">
+        <span class="menu-icon blue"></span>
+        我负责的
+      </button>
+            <button class="menu-item task-tree-item task-tree-shortcut" type="button" data-task-center-group="shortcut" data-task-center-filter="created">
+        <span class="menu-icon cyan"></span>
+        我创建的
+      </button>
+            <button class="menu-item task-tree-item task-tree-work-item" type="button" data-task-center-group="work" data-task-center-filter="following">
+        <span class="menu-icon cyan"></span>
+        我关注的
+      </button>
+            <button class="menu-item task-tree-item task-tree-shortcut" type="button" data-task-center-group="shortcut" data-task-center-filter="completed">
+        <span class="menu-icon neutral"></span>
+        已完成
+      </button>
+            <button class="menu-item task-tree-item task-tree-work-item" type="button" data-task-center-group="work" data-task-center-filter="activity">
+        <span class="menu-icon purple"></span>
+        动态
+      </button>
+          </div>
+
+          <div class="context-tree-divider task-tree-divider" aria-hidden="true"></div>
+
+          <div id="taskListGroup" class="task-tree-group task-tree-lists" hidden>
+            <div class="task-tree-heading">
+              <span>任务清单</span>
+              <button id="taskListAddButton" class="task-tree-add" hidden type="button" aria-label="新建任务清单">+</button>
+            </div>
+            <div id="taskListCreateRow" class="task-list-create-row" hidden>
+              <input id="taskListCreateInput" type="text" maxlength="128" placeholder="任务清单 1" aria-label="任务清单名称" />
+            </div>
+            <p id="taskListCreateFeedback" class="task-list-create-feedback" role="alert" hidden></p>
+            <div id="taskListItems" class="task-list-items"></div>
+          </div>
+        </section>
+
+        <section id="bugStructureSection" class="side-section task-structure-section bug-structure-section" aria-label="缺陷管理结构树">
+          <div class="task-tree-group">
+            <div class="task-tree-heading"><span>工作</span></div>
+            <button class="menu-item task-tree-item task-tree-work-item active" type="button" data-bug-center-filter="all" aria-current="page"><span class="menu-icon blue"></span>全部缺陷</button>
+            <button class="menu-item task-tree-item task-tree-work-item" type="button" data-bug-center-filter="responsible"><span class="menu-icon blue"></span>我负责的</button>
+            <button class="menu-item task-tree-item task-tree-shortcut" type="button" data-bug-center-filter="created"><span class="menu-icon cyan"></span>我创建的</button>
+            <button class="menu-item task-tree-item task-tree-work-item" type="button" data-bug-center-filter="following"><span class="menu-icon cyan"></span>我关注的</button>
+            <button class="menu-item task-tree-item task-tree-shortcut" type="button" data-bug-center-filter="completed"><span class="menu-icon neutral"></span>已完成</button>
+            <button class="menu-item task-tree-item task-tree-work-item" type="button" data-bug-center-filter="activity"><span class="menu-icon purple"></span>动态</button>
+          </div>
+          <div class="context-tree-divider task-tree-divider" aria-hidden="true"></div>
+          <div class="task-tree-group task-tree-lists" id="bugListGroup">
+            <div class="task-tree-heading"><span>缺陷清单</span><button type="button" id="bugListAddButton" hidden class="task-tree-add" aria-label="新建缺陷清单">+</button></div>
+            <div id="bugListCreateRow" class="task-list-create-row" hidden><input id="bugListCreateInput" type="text" maxlength="128" aria-label="缺陷清单名称" /></div>
+            <p id="bugListCreateFeedback" class="task-list-create-feedback" role="alert" hidden></p><div id="bugListItems" class="task-list-items"></div>
+          </div>
+        </section>
+
+        <section class="side-section dashboard-widget-tabs" aria-label="工作台页签">
+          <p>工作</p>
+          <button class="menu-item active" data-dashboard-widget-tab="instrument" aria-current="page" type="button"><span class="menu-icon cyan"></span>仪表台</button>
+          <button class="menu-item" data-dashboard-widget-tab="work" type="button"><span class="menu-icon blue"></span>我的待办</button>
+          <button class="menu-item" data-dashboard-widget-tab="notifications" type="button"><span class="menu-icon blue"></span>消息中心</button>
+          <button class="menu-item" data-dashboard-widget-tab="reports" type="button"><span class="menu-icon blue"></span>报表</button>
+        </section>
+
+        <section id="aiWorkSection" class="side-section ai-work-section" aria-labelledby="aiWorkTitle">
+          <p id="aiWorkTitle">工作</p>
+          <form id="aiGenerateForm" class="ai-sidebar-generator">
+            <label id="aiProjectField" class="ai-work-child">
+              <span class="ai-work-child-label"><span class="project-dot dot-1"></span>项目</span>
+              <select name="project_id" data-project-picker required aria-label="项目"></select>
+            </label>
+            <label id="aiRoleField" class="ai-work-child">
+              <span class="ai-work-child-label"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="10" cy="6" r="3"/><path d="M4 18v-2a6 6 0 0 1 12 0v2"/></svg>角色</span>
+              <select name="expert_role" required aria-label="角色">
+                <option value="mobile_game">手游资深专家</option>
+                <option value="game_platform">平台资深专家</option>
+                <option value="h5_web">H5,Wbe资深专家</option>
+                <option value="indie_game">独立游戏资深专家</option>
+              </select>
+            </label>
+            <label id="aiTypeField" class="ai-work-child">
+              <span class="ai-work-child-label"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2" y="2" width="6" height="6" rx="1"/><rect x="12" y="2" width="6" height="6" rx="1"/><rect x="2" y="12" width="6" height="6" rx="1"/><rect x="12" y="12" width="6" height="6" rx="1"/></svg>类型</span>
+              <select name="generation_type" required aria-label="类型">
+                <option value="case_generation">用例生成</option>
+                <option value="case_optimization">用例优化</option>
+                <option value="test_point_generation">测试点用例生成</option>
+                <option value="defect_to_case">缺陷转用例</option>
+                <option value="bug_report_analysis">bug报告分析</option>
+                <option value="test_case_analysis">测试用例分析</option>
+                <option value="performance_report_analysis">性能测试报告分析</option>
+                <option value="test_plan_analysis">测试计划分析</option>
+                <option value="special_report_analysis">通用专项报告分析</option>
+                <option value="translation_proofreading">文本翻译校对</option>
+              </select>
+            </label>
+            <label class="ai-work-child">
+              <span class="ai-work-child-label">
+                <span class="project-dot dot-1"></span>
+                功能
+              </span>
+              <input name="feature_name" maxlength="128" placeholder="请输入功能名称" autocomplete="off" required />
+            </label>
+            <input id="aiSourceFile" name="source_file" type="file" accept=".xlsx,.xls,.csv,.docx,.doc,.pdf,.md,.txt" hidden />
+            <div class="ai-source-panel">
+              <div class="ai-source-file-field">
+                <span id="aiSourceFileLabel" class="ai-work-child-label">需求文件</span>
+                <div class="ai-source-file-control" role="group" aria-labelledby="aiSourceFileLabel">
+                  <button id="aiChooseFile" class="ai-source-file-add-btn" type="button" aria-labelledby="aiChooseFileTitle" aria-describedby="aiSourceFileName" title="支持表格(.xlsx/.xls/.csv)与文档(.docx/.doc/.pdf/.md/.txt)">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3m-5 5 5-5 5 5M4 15v5h16v-5"/></svg>
+                    <span id="aiChooseFileTitle" class="ai-source-file-title">选择文件</span>
+                    <span id="aiSourceFileName" class="ai-source-file-name" aria-live="polite">未选择任何文件</span>
+                  </button>
+                </div>
+              </div>
+              <div id="aiConfigStatusBanner" class="ai-config-status" hidden>
+                <span id="aiConfigModelName" class="ai-work-model-name"></span>
+                <span class="ai-config-status-dot" aria-hidden="true"></span>
+                <span id="aiConfigStatusText" class="ai-config-status-text"></span>
+                <button id="aiConfigSettingsLink" class="ai-config-status-link" type="button" hidden>去设置</button>
+              </div>
+              <div class="ai-work-actions">
+                <button id="aiGenerateSubmit" class="primary-button ai-generate-submit" type="submit">
+                  <span class="ai-generate-submit-label">生成用例<svg class="ai-generate-submit-arrow" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></span>
+                  <span class="ai-generate-submit-loading" aria-hidden="true">生成用例中<span class="ai-generate-submit-dots">…</span></span>
+                </button>
+              </div>
+            </div>
+          </form>
+        </section>
+
+        <section id="settingsStructureSection" class="side-section settings-structure-section" aria-labelledby="settingsStructureTitle">
+          <p id="settingsStructureTitle">系统配置</p>
+          <nav class="settings-structure-tree" aria-label="系统管理结构">
+<button class="menu-item settings-structure-item" data-tab="enterprise-members" data-tab-target="settingsView" type="button"><span class="menu-icon cyan"></span>企业成员</button>
+            <button class="menu-item settings-structure-item active" data-tab="user-manage" data-tab-target="settingsView" type="button">
+              <span class="menu-icon blue"></span>
+              项目成员
+            </button>
+            <button class="menu-item settings-structure-item" data-tab="permission-manage" data-tab-target="settingsView" type="button">
+              <span class="menu-icon amber"></span>
+              权限管理
+            </button>
+            <button class="menu-item settings-structure-item" data-tab="workflow-manage" data-tab-target="settingsView" type="button">
+              <span class="menu-icon cyan"></span>
+              任务流转
+            </button>
+            <button class="menu-item settings-structure-item" data-tab="bug-workflow-manage" data-tab-target="settingsView" type="button">
+              <span class="menu-icon cyan"></span>
+              缺陷流转
+            </button>
+          </nav>
+          <div class="context-tree-divider settings-structure-divider" aria-hidden="true"></div>
+        </section>
+
+        <section id="notificationSettingsSection" class="side-section notification-settings-section" aria-labelledby="notificationSettingsTitle">
+          <p id="notificationSettingsTitle">其他设置</p>
+          <nav class="settings-structure-tree" aria-label="其他设置">
+            <button class="menu-item settings-structure-item" data-tab="api-settings" data-tab-target="settingsView" type="button">
+              <span class="menu-icon blue" aria-hidden="true"></span>
+              API设置
+            </button>
+            <button class="menu-item settings-structure-item" data-tab="notification-message-settings" data-tab-target="settingsView" type="button">
+              <span class="menu-icon neutral"></span>
+              消息设置
+            </button>
+          </nav>
+          <div class="context-tree-divider settings-structure-divider" aria-hidden="true"></div>
+        </section>
+
+      </aside>
+
+      <main class="main-area">
+        <header class="topbar">
+          <div class="top-title dashboard-top-title" style="display: none;">
+            <span class="top-title-icon"></span>
+            <strong id="dashboardPageTitle">工作台</strong>
+            <small id="dashboardPageDescription">查看项目、任务、缺陷和近期动态。</small>
+          </div>
+          <div class="top-actions">
+            <div class="topbar-bell-wrap" id="notificationBellWrap">
+              <button id="notificationBellButton" class="topbar-bell-button" type="button" aria-label="消息通知" title="消息通知" aria-haspopup="dialog" aria-expanded="false" aria-controls="notificationBellPopover">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M18 8.5a6 6 0 1 0-12 0c0 6.5-2.5 8-2.5 8h17s-2.5-1.5-2.5-8Z" />
+                  <path d="M10 19.5a2.2 2.2 0 0 0 4 0" />
+                </svg>
+                <span id="notificationBellBadge" class="topbar-bell-badge" hidden>0</span>
+              </button>
+              <div id="notificationBellPopover" class="topbar-bell-popover" role="dialog" aria-label="消息通知" hidden>
+                <div class="topbar-bell-head">
+                  <strong>消息通知</strong>
+                  <div class="topbar-bell-tabs" role="tablist" aria-label="通知筛选">
+                    <button type="button" class="topbar-bell-tab is-active" data-bell-tab="all" aria-selected="true">全部</button>
+                    <button type="button" class="topbar-bell-tab" data-bell-tab="mentions" aria-selected="false">@我</button>
+                    <button type="button" class="topbar-bell-tab" data-bell-tab="assigned" aria-selected="false">分配给我</button>
+                  </div>
+                </div>
+                <div id="notificationBellList" class="topbar-bell-list" role="list"></div>
+                <div class="topbar-bell-foot">
+                  <button type="button" id="notificationBellViewAll" class="topbar-bell-view-all">打开消息中心</button>
+                </div>
+              </div>
+            </div>
+            <div class="topbar-profile user-profile">
+              <span id="currentUser" class="sr-only">未登录</span>
+              <button id="userAvatarButton" class="avatar-button" type="button" title="账户菜单" aria-haspopup="dialog" aria-expanded="false">
+                <img id="userAvatarPreview" alt="" hidden />
+                <span id="userAvatarInitial">未</span>
+              </button>
+              <div id="userMenu" class="user-menu" role="dialog" aria-label="账户菜单" hidden>
+                <div class="user-menu-head">
+                  <button id="userMenuAvatarButton" class="user-menu-avatar" type="button" title="更换头像">
+                    <img id="userMenuAvatarPreview" alt="" hidden />
+                    <span id="userMenuAvatarInitial">未</span>
+                  </button>
+                  <input id="avatarUploadInput" class="sr-only" type="file" accept="image/png,image/jpeg,image/webp" />
+                  <div class="user-menu-identity">
+                    <div class="user-menu-name-row">
+                      <strong id="userMenuName">未登录</strong>
+                      <button id="editProfileButton" class="profile-edit-button" data-user-action="profile" type="button" title="编辑资料" aria-label="编辑资料">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-3-3L5 17v3z"/><path d="M13.5 7.5l3 3"/><path d="M4 22h16"/></svg>
+                      </button>
+                    </div>
+                    <small id="userMenuRole">账户菜单</small>
+                  </div>
+                </div>
+                <div class="user-menu-actions">
+                  <button class="user-menu-item" data-user-action="profile" type="button" role="menuitem">修改资料</button>
+                  <button class="user-menu-item" data-user-action="password" type="button" role="menuitem">修改密码</button>
+                  <button id="logoutButton" class="user-menu-item user-menu-logout" type="button" role="menuitem">退出登录</button>
+                </div>
+              </div>
+            </div>
+            <button class="upgrade-button" type="button">升级</button>
+          </div>
+        </header>
+
+        <div class="content-area">
+          <section id="loginView" class="view">
+            <div class="halo-screen" id="halo-screen">
+              <header class="halo-header">
+                <a class="halo-brand" href="#login-heading" aria-label="Q-FORGE 项目管理系统，前往登录"><img class="halo-brand-image" src="./assets/qforge-project-management-logo-transparent.png" width="1920" height="822" alt="Q-FORGE 项目管理系统" /></a>
+              </header>
+
+              <div class="halo-layout">
+                <section class="halo-card" aria-labelledby="login-heading">
+                  <div class="halo-card-heading">
+
+                    <h2 id="login-heading">欢迎回来</h2>
+                    <p>登录账号，继续你的工作。</p>
+                  </div>
+                  <div class="halo-notice-slot">
+                    <div id="halo-login-notice" class="halo-notice" role="status" aria-live="polite" hidden></div>
+                  </div>
+                  <form id="loginForm" method="post">
+                    <div class="halo-field">
+                      <label for="halo-username">用户名</label>
+                      <div class="halo-input-wrap">
+                        <svg class="halo-field-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="8" r="3.5"></circle><path d="M5 21v-2a7 7 0 0 1 14 0v2"></path></svg>
+                        <input id="halo-username" name="username" type="text" autocomplete="username" spellcheck="false" autocapitalize="none" placeholder="请输入用户名" required aria-describedby="halo-username-error">
+                      </div>
+                      <p class="halo-field-error" id="halo-username-error" hidden></p>
+                    </div>
+
+                    <div class="halo-field">
+                      <label for="halo-password">密码</label>
+                      <div class="halo-input-wrap">
+                        <svg class="halo-field-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="3"></rect><path d="M8 10V7a4 4 0 0 1 8 0v3"></path><path d="M12 14v3"></path></svg>
+                        <input id="halo-password" name="password" type="password" autocomplete="current-password" placeholder="请输入密码" required aria-describedby="halo-password-error">
+                        <button class="halo-password-toggle" id="halo-password-toggle" type="button" aria-label="显示密码" aria-controls="halo-password" aria-pressed="false">
+                          <svg class="halo-eye-open" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12Z"></path><circle cx="12" cy="12" r="2.5"></circle></svg>
+                          <svg class="halo-eye-closed" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m3 3 18 18M9.5 5.9A10 10 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a18 18 0 0 1-3.1 3.9M14.5 18.1a10 10 0 0 1-2.5.4c-6 0-9.5-6.5-9.5-6.5a18 18 0 0 1 3.1-3.9"></path></svg>
+                        </button>
+                      </div>
+                      <p class="halo-field-error" id="halo-password-error" hidden></p>
+                    </div>
+
+                    <div class="halo-form-options">
+                      <label class="halo-remember"><input id="halo-remember" type="checkbox" name="remember"><span>记住用户名</span></label>
+                      <button type="button" class="halo-text-button" id="halo-forgot">忘记密码？</button>
+                    </div>
+
+                    <button class="halo-submit" id="halo-submit" type="submit">
+                      <span class="halo-submit-text">登录</span>
+                      <svg class="halo-submit-arrow" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12h14m-5-5 5 5-5 5"></path></svg>
+                      <span class="halo-spinner" aria-hidden="true" hidden></span>
+                    </button>
+                  </form>
+                  <a id="shareRegisterLink" class="halo-text-button" href="/join-enterprise.html" hidden>没有账号，去注册</a>
+                  <div class="halo-card-bottom"><span class="halo-small-line" aria-hidden="true"></span><span>专注协作 · 从容交付</span><span class="halo-small-line" aria-hidden="true"></span></div>
+                </section>
+              </div>
+
+              <footer class="halo-footer">
+                <section class="halo-intro" aria-label="欢迎">
+                  <h1>让协作有序，<br>让交付从容。</h1>
+                  <p>连接项目、任务与质量，专注每一次交付。</p>
+                </section>
+                <button class="halo-motion" id="halo-motion" type="button" aria-pressed="true" aria-label="暂停背景动效" title="暂停背景动效"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path class="halo-pause-symbol" d="M6 4v8m4-8v8"></path><path class="halo-play-symbol" d="m6 4 6 4-6 4V4Z"></path></svg></button>
+              </footer>
+            </div>
+          </section>
+
+          <section id="projectsView" class="view">
+            <div class="page-head">
+              <div>
+                <h1>全部项目</h1>
+                <p>按项目卡片查看当前可访问的项目空间。</p>
+              </div>
+              <div class="top-actions">
+                <button id="editCurrentProjectButton" class="ghost-button" type="button">编辑当前项目</button>
+                <button class="primary-button" data-open-project-create hidden disabled type="button">+ 新建项目</button>
+              </div>
+            </div>
+
+
+
+            <div class="tab-panel active" data-tab-panel="project-list">
+              <section class="data-panel">
+                <div class="panel-head">
+                  <h2>项目列表</h2>
+                  <button class="project-create-header-button" data-open-project-create hidden disabled type="button">
+                    <span class="project-create-header-plus" aria-hidden="true">＋</span>
+                    <span>新建项目</span>
+                  </button>
+                </div>
+                <div class="table-wrap">
+                  <table class="project-list-table" data-global-column-resize-table="projects">
+                    <colgroup>
+                      <col class="project-col-info" />
+                      <col class="project-col-number" />
+                      <col class="project-col-members" />
+                      <col class="project-col-updated-at" />
+                      <col class="project-col-actions" />
+                    </colgroup>
+                    <thead>
+                      <tr>
+                        <th>项目</th>
+                        <th>编号</th>
+                        <th>成员</th>
+                        <th>更新时间</th>
+                        <th class="project-actions-heading">操作</th>
+                      </tr>
+                    </thead>
+                    <tbody id="projectRows"></tbody>
+                  </table>
+                </div>
+              </section>
+            </div>
+
+          </section>
+
+          <section id="approvalsView" class="view">
+            <div class="page-head">
+              <div>
+                <h1>立项审批</h1>
+                <p>提交项目立项申请，管理员审批通过后自动生成正式项目。</p>
+              </div>
+              <button id="approvalRefreshButton" class="ghost-button" type="button">刷新</button>
+            </div>
+            <div class="split-grid">
+              <section class="form-panel">
+                <div class="panel-head">
+                  <div>
+                    <h2>提交申请</h2>
+                    <p>说明项目范围、编码和业务目标。</p>
+                  </div>
+                </div>
+                <form id="projectApprovalForm" class="form-grid">
+                  <label>
+                    项目名称
+                    <input name="name" placeholder="例如：移动端体验改版" required />
+                  </label>
+                  <label>
+                    项目编码
+                    <input name="code" placeholder="例如：MCR" required />
+                  </label>
+                  <label>
+                    立项说明
+                    <textarea name="description" rows="5" placeholder="项目背景、目标、边界和预期交付"></textarea>
+                  </label>
+                  <button class="primary-button" type="submit">提交申请</button>
+                </form>
+              </section>
+              <section class="data-panel">
+                <div class="panel-head">
+                  <div>
+                    <h2>申请列表</h2>
+                    <p id="approvalSummary">暂无申请</p>
+                  </div>
+                </div>
+                <div class="table-wrap">
+                  <table data-global-column-resize-table="project-approvals">
+                    <thead>
+                      <tr>
+                        <th>ID</th>
+                        <th>编码</th>
+                        <th>项目名称</th>
+                        <th>申请人</th>
+                        <th>状态</th>
+                        <th>关联项目</th>
+                        <th>审批意见</th>
+                        <th>操作</th>
+                      </tr>
+                    </thead>
+                    <tbody id="approvalRows"></tbody>
+                  </table>
+                </div>
+              </section>
+            </div>
+          </section>
+
+          <section id="projectgroupsView" class="view">
+            <div class="page-head">
+              <div>
+                <h1>项目集</h1>
+                <p>把多个项目归集到同一项目集，查看组合项目的任务、缺陷和健康状态。</p>
+              </div>
+              <button id="projectGroupRefreshButton" class="ghost-button" type="button">刷新</button>
+            </div>
+            <div class="split-grid">
+              <section class="data-panel">
+                <div class="panel-head">
+                  <div>
+                    <h2>项目集列表</h2>
+                    <p id="projectGroupSummary">暂无项目集</p>
+                  </div>
+                </div>
+                <div class="table-wrap">
+                  <table data-global-column-resize-table="project-groups">
+                    <thead>
+                      <tr>
+                        <th>ID</th>
+                        <th>编码</th>
+                        <th>名称</th>
+                        <th>项目数</th>
+                        <th>未完成任务</th>
+                        <th>未关闭缺陷</th>
+                        <th>操作</th>
+                      </tr>
+                    </thead>
+                    <tbody id="projectGroupRows"></tbody>
+                  </table>
+                </div>
+              </section>
+              <section class="form-panel">
+                <div class="panel-head">
+                  <div>
+                    <h2>项目集维护</h2>
+                    <p id="projectGroupAdminHint">管理员可创建项目集并加入项目。</p>
+                  </div>
+                </div>
+                <form id="projectGroupForm" class="form-grid">
+                  <label>
+                    项目集名称
+                    <input name="name" placeholder="例如：研发平台项目集" required />
+                  </label>
+                  <label>
+                    项目集编码
+                    <input name="code" placeholder="例如：RDP" required />
+                  </label>
+                  <label>
+                    描述
+                    <textarea name="description" rows="3" placeholder="项目集目标、范围或管理说明"></textarea>
+                  </label>
+                  <button class="primary-button" type="submit">创建项目集</button>
+                </form>
+                <form id="projectGroupProjectForm" class="form-grid project-group-assign-form">
+                  <label>
+                    加入项目
+                    <select name="project_id"></select>
+                  </label>
+                  <button class="ghost-button" type="submit">加入当前项目集</button>
+                </form>
+              </section>
+            </div>
+            <section class="data-panel project-group-detail">
+              <div class="panel-head">
+                <div>
+                  <h2 id="projectGroupDetailTitle">项目集详情</h2>
+                  <p id="projectGroupDetailMeta">请选择一个项目集查看项目明细。</p>
+                </div>
+              </div>
+              <div id="projectGroupMetrics" class="report-metrics project-group-metrics"></div>
+              <div class="table-wrap">
+                <table data-global-column-resize-table="project-group-projects">
+                  <thead>
+                    <tr>
+                      <th>ID</th>
+                      <th>编码</th>
+                      <th>项目名称</th>
+                      <th>状态</th>
+                      <th>负责人</th>
+                    </tr>
+                  </thead>
+                  <tbody id="projectGroupProjectRows"></tbody>
+                </table>
+              </div>
+            </section>
+          </section>
+
+          <section id="worklogsView" class="view">
+            <div class="page-head">
+              <div>
+                <h1>工时中心</h1>
+                <p>按项目、人员、任务和日期汇总任务工时，统一查看登记明细。</p>
+              </div>
+              <button id="workLogRefreshButton" class="ghost-button" type="button">刷新</button>
+            </div>
+            <form id="workLogFilterForm" class="filter-bar work-log-filter">
+              <label>
+                项目
+                <select name="project_id" data-allow-all-projects>
+                  <option value="">全部项目</option>
+                </select>
+              </label>
+              <label>
+                人员
+                <select name="user_id" data-allow-all-users>
+                  <option value="">全部人员</option>
+                </select>
+              </label>
+              <label>
+                任务 ID
+                <input name="task_id" inputmode="numeric" placeholder="例如：12" />
+              </label>
+              <label>
+                开始日期
+                <input name="date_from" type="hidden" />
+              </label>
+              <label>
+                结束日期
+                <input name="date_to" type="hidden" />
+                <button class="ghost-button" type="button" data-global-date-trigger data-date-scope="filter" data-date-filter-start="date_from" data-date-filter-end="date_to" data-date-filter-placeholder="选择日期范围">选择日期范围</button>
+              </label>
+              <button class="primary-button" type="submit">查询</button>
+              <button class="ghost-button" data-filter-reset type="button">重置</button>
+            </form>
+            <section class="data-panel work-log-create-panel">
+              <div class="panel-head"><div><h2>登记工时</h2><p>日期范围内每天记录相同工时；跨日保存将在服务端支持后启用。</p></div></div>
+              <form id="workLogCreateForm" class="filter-bar work-log-create-form">
+                <label>任务 ID<input name="task_id" inputmode="numeric" required /></label>
+                <label>每天工时（分钟）<input name="minutes" type="number" min="1" required /></label>
+                <label>日期<input name="start_date" type="hidden" /><input name="end_date" type="hidden" /><button class="ghost-button" type="button" data-global-date-trigger data-date-scope="worklog-create">选择日期</button></label>
+                <label>工作内容<input name="description" /></label>
+                <button class="primary-button" type="submit">保存</button>
+                <p data-work-log-create-feedback role="alert" hidden></p>
+              </form>
+            </section>
+            <div class="report-metrics project-report-metrics work-log-metrics">
+              <article class="report-metric">
+                <span>总工时</span>
+                <strong id="workLogTotalMinutes">0h</strong>
+              </article>
+              <article class="report-metric">
+                <span>记录数</span>
+                <strong id="workLogCount">0</strong>
+              </article>
+              <article class="report-metric">
+                <span>参与人员</span>
+                <strong id="workLogUserCount">0</strong>
+              </article>
+            </div>
+            <div class="split-grid">
+              <section class="data-panel">
+                <div class="panel-head">
+                  <div>
+                    <h2>人员汇总</h2>
+                    <p>按登记人员聚合当前筛选范围内的工时。</p>
+                  </div>
+                </div>
+                <div class="table-wrap">
+                  <table data-global-column-resize-table="work-log-summary">
+                    <thead>
+                      <tr>
+                        <th>人员</th>
+                        <th>工时</th>
+                      </tr>
+                    </thead>
+                    <tbody id="workLogUserSummary"></tbody>
+                  </table>
+                </div>
+              </section>
+              <section class="data-panel work-log-ledger">
+                <div class="panel-head">
+                  <div>
+                    <h2>工时明细</h2>
+                    <p>展示可访问项目内的任务工时记录。</p>
+                  </div>
+                </div>
+                <div class="table-wrap">
+                  <table data-global-column-resize-table="work-logs">
+                    <thead>
+                      <tr>
+                        <th>ID</th>
+                        <th>项目</th>
+                        <th>任务</th>
+                        <th>人员</th>
+                        <th>工时</th>
+                        <th>日期</th>
+                        <th>说明</th>
+                      </tr>
+                    </thead>
+                    <tbody id="workLogRows"></tbody>
+                  </table>
+                </div>
+              </section>
+            </div>
+          </section>
+
+          <section id="dashboardView" class="view">
+            <div class="page-head">
+              <div>
+                <h1>工作台</h1>
+                <p>查看项目、任务、缺陷和近期动态。</p>
+              </div>
+              <div class="page-actions">
+              </div>
+            </div>
+
+            <div id="dashboardGridContainer" class="grid-stack" data-active-dashboard-widget="instrument">
+              <!-- Widgets will be loaded dynamically by app.js -->
+            </div>
+
+            <!-- Widget Templates -->
+            <template id="widget-template-metrics">
+              <div class="grid-stack-item-content">
+                <section class="data-panel dashboard-widget dashboard-metrics-widget">
+                  <div class="dashboard-metrics-grid">
+                    <article class="dashboard-metric-card">
+                      <div class="dashboard-metric-icon metric-blue">
+                        <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+                      </div>
+                      <div class="dashboard-metric-info">
+                        <span>待办任务</span>
+                        <strong id="dashboardMetricTasks">0</strong>
+                      </div>
+                    </article>
+                    <article class="dashboard-metric-card">
+                      <div class="dashboard-metric-icon metric-red">
+                        <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none"><path d="M12 8v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/></svg>
+                      </div>
+                      <div class="dashboard-metric-info">
+                        <span>待处理 BUG</span>
+                        <strong id="dashboardMetricBugs">0</strong>
+                      </div>
+                    </article>
+                    <article class="dashboard-metric-card">
+                      <div class="dashboard-metric-icon metric-cyan">
+                        <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+                      </div>
+                      <div class="dashboard-metric-info">
+                        <span>待执行用例</span>
+                        <strong id="dashboardMetricCases">0</strong>
+                      </div>
+                    </article>
+                    <article class="dashboard-metric-card">
+                      <div class="dashboard-metric-icon metric-violet">
+                        <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></svg>
+                      </div>
+                      <div class="dashboard-metric-info">
+                        <span>进行中项目</span>
+                        <strong id="dashboardMetricProjects">0</strong>
+                      </div>
+                    </article>
+                  </div>
+                </section>
+              </div>
+            </template>
+
+            <template id="widget-template-instrument"><div class="grid-stack-item-content"><section class="data-panel dashboard-widget"><div class="instrument-heading panel-head"><div><h2>仪表台</h2></div><button class="ghost-button" type="button" data-layout-retry hidden>重新读取卡片布局</button><button class="ghost-button" type="button" data-instrument-add aria-haspopup="dialog" aria-expanded="false" hidden><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M8 3v10M3 8h10" stroke-linecap="round"/></svg>添加卡片</button></div><div id="projectInstrument" class="project-instrument"></div></section></div></template>
+            <template id="widget-template-work">
+              <div class="grid-stack-item-content">
+                <section class="data-panel dashboard-widget">
+                  <div class="panel-head">
+                    <div style="display:flex; gap:12px; align-items:flex-start;">
+                      <div>
+                        <h2>我的待办</h2>
+                      </div>
+                    </div>
+                    <div class="widget-actions">
+                      <span id="dashboardWorkSummary" aria-live="polite" class="panel-meta">0 项待办</span>
+                    </div>
+                  </div>
+                  <div id="dashboardTodo" class="dashboard-todo"></div>
+                </section>
+              </div>
+            </template>
+
+            <template id="widget-template-projects">
+              <div class="grid-stack-item-content">
+                <section class="data-panel dashboard-widget">
+                  <div class="panel-head">
+                    <div style="display:flex; gap:12px; align-items:flex-start;">
+                      <div>
+                        <h2>我的项目</h2>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="table-wrap" style="overflow-y: auto; height: calc(100% - 68px);">
+                    <table data-global-column-resize-table="dashboard-projects">
+                      <thead>
+                        <tr>
+                          <th>ID</th>
+                          <th>编码</th>
+                          <th>名称</th>
+                          <th>状态</th>
+                        </tr>
+                      </thead>
+                      <tbody id="dashboardProjectRows"></tbody>
+                    </table>
+                  </div>
+                </section>
+              </div>
+            </template>
+
+            <template id="widget-template-activity">
+              <div class="grid-stack-item-content">
+                <section class="data-panel dashboard-widget">
+                  <div class="panel-head">
+                    <div style="display:flex; gap:12px; align-items:flex-start;">
+                      <div>
+                        <h2>最近动态</h2>
+                      </div>
+                    </div>
+                    <div class="widget-actions">
+                      <button class="ghost-button" data-view-shortcut="activity" type="button">全部动态</button>
+                    </div>
+                  </div>
+                  <div id="dashboardActivityRows" class="activity-list" style="overflow-y: auto; height: calc(100% - 68px);"></div>
+                </section>
+              </div>
+            </template>
+
+            <template id="widget-template-notifications">
+              <div class="grid-stack-item-content">
+                <section class="data-panel dashboard-widget">
+                  <div class="panel-head">
+                    <div style="display:flex; gap:12px; align-items:flex-start;">
+                      <div>
+                        <h2>消息中心</h2>
+                      </div>
+                    </div>
+                  </div>
+                  <div id="dashboardNotificationList" class="task-activity-timeline" hidden></div><div id="instrumentActivity" class="task-activity-timeline"></div>
+                </section>
+              </div>
+            </template>
+
+            <template id="widget-template-quicklinks">
+              <div class="grid-stack-item-content">
+                <section class="data-panel dashboard-widget">
+                  <div class="panel-head">
+                    <div style="display:flex; gap:12px; align-items:flex-start;">
+                      <div>
+                        <h2>快捷导航</h2>
+                      </div>
+                    </div>
+                  </div>
+                  <div style="overflow-y: auto; height: calc(100% - 68px); display: flex; flex-wrap: wrap; gap: 16px; padding: 16px;">
+                    <button data-open-project-create hidden disabled type="button" class="quick-link-btn" style="flex: 1; min-width: 100px; padding: 16px; background: var(--bg-subtle); border-radius: 8px; border: 1px solid var(--border-light); display: flex; flex-direction: column; align-items: center; gap: 8px;">
+                      <span class="menu-icon cyan" style="margin:0;"></span>
+                      <span style="font-weight:500;">新建项目</span>
+                    </button>
+                    <button type="button" class="quick-link-btn" style="flex: 1; min-width: 100px; padding: 16px; background: var(--bg-subtle); border-radius: 8px; border: 1px solid var(--border-light); display: flex; flex-direction: column; align-items: center; gap: 8px;">
+                      <span class="menu-icon green" style="margin:0;"></span>
+                      <span style="font-weight:500;">发布任务</span>
+                    </button>
+                    <button type="button" class="quick-link-btn" style="flex: 1; min-width: 100px; padding: 16px; background: var(--bg-subtle); border-radius: 8px; border: 1px solid var(--border-light); display: flex; flex-direction: column; align-items: center; gap: 8px;">
+                      <span class="menu-icon red" style="margin:0;"></span>
+                      <span style="font-weight:500;">提交 BUG</span>
+                    </button>
+                  </div>
+                </section>
+              </div>
+            </template>
+
+            <template id="widget-template-progress">
+              <div class="grid-stack-item-content">
+                <section class="data-panel dashboard-widget">
+                  <div class="panel-head">
+                    <div style="display:flex; gap:12px; align-items:flex-start;">
+                      <div>
+                        <h2>进度概览</h2>
+                      </div>
+                    </div>
+                  </div>
+                  <div style="overflow-y: auto; height: calc(100% - 68px); padding: 16px; display: flex; flex-direction: column; gap: 20px;">
+                    <div>
+                      <div style="display:flex; justify-content:space-between; margin-bottom:8px;">
+                        <strong>IPMS 内部项目管理系统</strong>
+                        <span style="color:var(--text-tertiary);">75%</span>
+                      </div>
+                      <div style="height:8px; background:var(--bg-subtle); border-radius:4px; overflow:hidden;">
+                        <div style="height:100%; width:75%; background:var(--app-brand); border-radius:4px;"></div>
+                      </div>
+                    </div>
+                    <div>
+                      <div style="display:flex; justify-content:space-between; margin-bottom:8px;">
+                        <strong>官网 V3.0 视觉重构</strong>
+                        <span style="color:var(--text-tertiary);">42%</span>
+                      </div>
+                      <div style="height:8px; background:var(--bg-subtle); border-radius:4px; overflow:hidden;">
+                        <div style="height:100%; width:42%; background:var(--orange-500); border-radius:4px;"></div>
+                      </div>
+                    </div>
+                  </div>
+                </section>
+              </div>
+            </template>
+
+            <template id="widget-template-reports">
+              <div class="grid-stack-item-content">
+                <section class="data-panel dashboard-widget dashboard-report-widget">
+                  <div class="panel-head">
+                    <div style="display:flex; gap:12px; align-items:flex-start;">
+                      <div>
+                        <h2>项目报表</h2>
+                      </div>
+                    </div>
+                    <button type="button" class="ghost-button" data-export-dashboard-report disabled>导出 CSV</button>
+                  </div>
+                  <div class="dashboard-report-body">
+                    <div id="dashboardProjectReportMetrics" class="report-metrics project-report-metrics">
+                      <article class="report-metric"><span>工作项总数</span><strong id="dashboardProjectReportTotal">0</strong></article>
+                      <article class="report-metric"><span>未完成工作</span><strong id="dashboardProjectReportOpen">0</strong></article>
+                      <article class="report-metric"><span>登记工时</span><strong id="dashboardProjectReportWorkHours">0h</strong></article>
+                      <article class="report-metric"><span>任务总数</span><strong id="dashboardProjectReportTasks">0</strong></article>
+                      <article class="report-metric"><span>缺陷总数</span><strong id="dashboardProjectReportBugs">0</strong></article>
+                      <article class="report-metric"><span>用例总数</span><strong id="dashboardProjectReportCases">0</strong></article>
+                      <article class="report-metric"><span>执行通过率</span><strong id="dashboardProjectReportPassRate" title="通过数占已通过和已失败用例的比例，无执行结果时显示横线">—</strong></article>
+                    </div>
+                    <div class="dashboard-report-details">
+                      <div id="dashboardProjectReportSections" class="report-section-grid"></div>
+                    </div>
+                  </div>
+                </section>
+              </div>
+            </template>
+          </section>
+
+          <section id="tasksView" class="view">
+            <div class="page-head">
+              <div>
+                <h1>我的任务</h1>
+                <p>按项目查看任务列表、创建任务并流转状态。</p>
+              </div>
+              <label class="project-picker">
+                项目
+                <select data-project-picker></select>
+              </label>
+            </div>
+            <div class="tab-panel active" data-tab-panel="task-list">
+              <section class="data-panel">
+                <div class="panel-head">
+                  <div class="mac-panel-title-group">
+                    <h2 id="taskListTitle">任务列表</h2>
+                    <div class="task-create-actions" hidden>
+                      <button class="defect-create-primary" data-open-task-create type="button">+ 新建任务</button>
+                      <button id="taskCreateMenuButton" class="defect-create-menu-toggle" type="button" aria-label="更多新建操作" aria-haspopup="menu" aria-expanded="false" aria-controls="taskCreateMenu">
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                      </button>
+                      <div id="taskCreateMenu" class="defect-create-menu" role="menu" aria-label="更多任务操作" hidden>
+                        <button type="button" role="menuitem" data-task-menu-action="import">
+                          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4m0 0 4 4m-4-4-4 4M5 20h14"/></svg>
+                          导入任务 CSV
+                        </button>
+                        <button type="button" role="menuitem" data-task-menu-action="export">
+                          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12m0 0 4-4m-4 4-4-4M5 20h14"/></svg>
+                          导出任务 CSV
+                        </button>
+                      </div>
+                    </div>
+                    <div class="mac-segmented-control" role="group" aria-label="任务视图切换" data-work-display-switch="task">
+                      <button type="button" data-display-mode="list" aria-pressed="true"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11M2.5 8h11M2.5 12h11"/></svg><span>列表</span></button>
+                      <button type="button" data-display-mode="board" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2.5" width="3.2" height="11" rx="0.8"/><rect x="6.4" y="2.5" width="3.2" height="7.5" rx="0.8"/><rect x="10.8" y="2.5" width="3.2" height="9.5" rx="0.8"/></svg><span>看板</span></button>
+                    </div>
+                  </div>
+                  <div class="task-list-actions">
+                    <div class="task-list-toolbar" role="toolbar" aria-label="任务列表工具栏">
+                      <div class="mac-inline-search" data-collapsible-search>
+                        <button type="button" class="mac-inline-search-toggle" aria-label="搜索任务" title="搜索任务 (/)">
+                          <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7.2" cy="7.2" r="4.6"/><path d="m10.8 10.8 2.8 2.8"/></svg>
+                          <span class="mac-inline-search-label">搜索</span>
+                        </button>
+                        <input id="taskInlineSearch" type="search" data-view-search-input placeholder="搜索编号、标题或成员" aria-label="搜索任务" />
+                      </div>
+                      <div class="task-status-control">
+                        <button id="taskStatusMenuButton" class="task-list-toolbar-item" type="button" aria-label="任务状态范围：全部任务" aria-haspopup="menu" aria-expanded="false" aria-controls="taskStatusMenu">
+                          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h2M7 4h6M3 8h2M7 8h6M3 12h2M7 12h6"/><circle cx="4" cy="4" r="1"/><circle cx="4" cy="8" r="1"/><circle cx="4" cy="12" r="1"/></svg>
+                          <span id="taskStatusMenuLabel">全部任务</span>
+                        </button>
+                        <section id="taskStatusMenu" class="task-status-menu" role="menu" aria-label="任务状态范围" hidden>
+                          <button type="button" role="menuitemradio" data-task-status-scope="all" aria-checked="true"><span>全部任务</span><span class="task-status-menu-check" aria-hidden="true">√</span></button>
+                          <button type="button" role="menuitemradio" data-task-status-scope="open" aria-checked="false"><span>未完成</span><span class="task-status-menu-check" aria-hidden="true">√</span></button>
+                          <button type="button" role="menuitemradio" data-task-status-scope="completed" aria-checked="false"><span>已完成</span><span class="task-status-menu-check" aria-hidden="true">√</span></button>
+                        </section>
+                      </div>
+                      <div class="task-filter-control">
+                        <button id="taskFilterButton" class="task-list-toolbar-item" type="button" aria-label="筛选任务" aria-haspopup="dialog" aria-expanded="false" aria-controls="taskFilterPanel">
+                          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 3h11l-4.2 4.7v4l-2.6 1.3V7.7L2.5 3Z"/></svg>
+                          <span>筛选</span>
+                        </button>
+                        <section id="taskFilterPanel" class="task-filter-panel" role="dialog" aria-labelledby="taskFilterPanelTitle" hidden>
+                          <div class="task-filter-panel-head">
+                            <strong id="taskFilterPanelTitle">筛选</strong>
+                            <button id="taskFilterClearButton" type="button">清空</button>
+                          </div>
+                          <div id="taskFilterConditionList" class="task-filter-condition-list" aria-live="polite"></div>
+                          <div class="task-filter-panel-actions">
+                            <button id="taskFilterAddButton" class="task-filter-add-button" type="button">添加条件</button>
+                            <button id="taskSaveViewButton" class="task-filter-save-view-btn" type="button">保存为视图</button>
+                          </div>
+                        </section>
+                      </div>
+                      <div class="task-sort-control">
+                        <button id="taskSortMenuButton" class="task-list-toolbar-item" type="button" aria-label="任务排序：默认顺序" aria-haspopup="menu" aria-expanded="false" aria-controls="taskSortMenu">
+                          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3v10M2.5 5.5 5 3l2.5 2.5M11 13V3M8.5 10.5 11 13l2.5-2.5"/></svg>
+                          <span>排序：</span><span id="taskSortMenuLabel">默认顺序</span>
+                        </button>
+                        <div id="taskSortMenu" class="task-sort-menu" role="menu" aria-label="任务排序方式" hidden>
+                          <button type="button" role="menuitemradio" data-task-sort-mode="manual" aria-checked="true"><span>默认顺序</span><span class="task-sort-menu-check" aria-hidden="true">√</span></button>
+                  </div>
+                      </div>
+                      <div class="task-group-control">
+                        <button id="taskGroupMenuButton" class="task-list-toolbar-item" type="button" aria-label="任务分组：无分组" aria-haspopup="menu" aria-expanded="false" aria-controls="taskGroupMenu">
+                          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="2.5" width="4" height="4" rx=".8"/><rect x="9.5" y="2.5" width="4" height="4" rx=".8"/><rect x="2.5" y="9.5" width="4" height="4" rx=".8"/><rect x="9.5" y="9.5" width="4" height="4" rx=".8"/></svg>
+                          <span>分组：</span><span id="taskGroupMenuLabel">无分组</span>
+                        </button>
+                        <div id="taskGroupMenu" class="task-group-menu" role="menu" aria-label="任务分组方式" hidden>
+                          <button type="button" role="menuitemradio" data-task-group-mode="none" aria-checked="true"><span>无分组</span><span class="task-group-menu-check" aria-hidden="true">√</span></button>
+                          <button type="button" role="menuitemradio" data-task-group-mode="assignee" aria-checked="false"><span>负责人</span><span class="task-group-menu-check" aria-hidden="true">√</span></button>
+                          <button type="button" role="menuitemradio" data-task-group-mode="start-at" aria-checked="false"><span>开始时间</span><span class="task-group-menu-check" aria-hidden="true">√</span></button>
+                          <button type="button" role="menuitemradio" data-task-group-mode="due-at" aria-checked="false"><span>截止时间</span><span class="task-group-menu-check" aria-hidden="true">√</span></button>
+                          <button type="button" role="menuitemradio" data-task-group-mode="creator" aria-checked="false"><span>创建人</span><span class="task-group-menu-check" aria-hidden="true">√</span></button>
+                          <button type="button" role="menuitemradio" data-task-group-mode="status" aria-checked="false"><span>状态</span><span class="task-group-menu-check" aria-hidden="true">√</span></button>
+                          <button type="button" role="menuitemradio" data-task-group-mode="priority" aria-checked="false"><span>优先级</span><span class="task-group-menu-check" aria-hidden="true">√</span></button>
+                        </div>
+                      </div>
+                    <div class="task-field-config">
+                      <button id="taskFieldConfigButton" class="table-field-config-button task-list-toolbar-item" type="button" aria-label="设置" aria-haspopup="dialog" aria-expanded="false" aria-controls="taskFieldConfigMenu">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9Z"/><circle cx="12" cy="12" r="3.5"/></svg>
+                        <span>设置</span>
+                      </button>
+                      <section id="taskFieldConfigMenu" class="task-field-config-menu work-item-settings-menu" role="dialog" aria-labelledby="taskFieldConfigTitle" hidden>
+                        <h3 id="taskFieldConfigTitle" class="sr-only">设置</h3>
+                        <button id="taskFieldConfigAddButton" class="task-field-config-add" type="button" aria-controls="fieldLayoutPicker" aria-haspopup="dialog">
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M13 4H4v16h9M8 9h8M8 13h5M17 12l4 4-6 6h-4v-4Z"/></svg><span>设置列表字段</span>
+                        </button>
+                        <section class="work-item-page-size" aria-label="每页显示数量"><span>每页显示数量</span><div role="group" aria-label="每页显示数量"><button type="button" data-work-item-page-size="30" data-target="task" aria-pressed="false">30</button><button type="button" data-work-item-page-size="50" data-target="task" aria-pressed="true">50</button><button type="button" data-work-item-page-size="100" data-target="task" aria-pressed="false">100</button><button type="button" data-work-item-page-size="150" data-target="task" aria-pressed="false">150</button></div></section>
+                        <div class="task-field-config-list" hidden role="list" aria-label="当前字段"></div>
+                      </section>
+                    </div>
+                    </div>
+                  </div>
+                </div>
+                <div id="taskSavedViewsBar" class="mac-saved-views-bar" hidden aria-label="已保存的任务视图"></div>
+                <div class="table-wrap">
+                  <table id="taskTable" data-global-column-resize-table="tasks">
+                    <thead>
+                      <tr>
+                        <th data-task-field-key="task-id">ID</th>
+                        <th class="task-title-heading">标题</th>
+                        <th data-task-field-key="assignee">负责人</th>
+                        <th data-task-field-key="start-at">开始时间</th>
+                        <th data-task-field-key="due-at">截止时间</th>
+                        <th data-task-field-key="subtask-progress">子任务进度</th>
+                        <th data-task-field-key="task-list">任务清单</th>
+                        <th data-task-field-key="creator">创建人</th>
+                      </tr>
+                    </thead>
+                    <tbody id="taskRows"></tbody>
+                    <tbody id="taskQuickCreateRows" hidden></tbody>
+                  </table>
+                </div>
+                <div id="taskInlineBoardPane" class="mac-kanban-board" hidden aria-label="任务看板视图"></div>
+                <section id="taskActivityTimeline" class="task-activity-timeline" role="feed" aria-label="全部任务动态" hidden></section>
+              </section>
+            </div>
+            <div class="tab-panel" data-tab-panel="task-board">
+              <section class="data-panel">
+                <div class="panel-head">
+                  <div>
+                    <h2>任务看板</h2>
+                    <p>按状态查看当前项目任务，可点击卡片查看详情。</p>
+                  </div>
+                  <button class="ghost-button" data-refresh-work type="button">刷新</button>
+                </div>
+                <div class="task-board" id="taskBoardColumns"></div>
+              </section>
+            </div>
+            <div class="tab-panel" data-tab-panel="task-status">
+              <section class="form-panel">
+                <h2>任务状态流转</h2>
+                <form id="taskStatusForm" class="form-grid">
+                  <label>
+                    任务 ID
+                    <input name="task_id" inputmode="numeric" required />
+                  </label>
+                  <label>
+                    状态
+                    <select name="status">
+                      <option value="new">新建</option>
+                      <option value="in_progress">进行中</option>
+                      <option value="verified">已验收</option>
+                      <option value="done">已完成</option>
+                      <option value="deferred">延期中</option>
+                    </select>
+                  </label>
+                  <button class="primary-button" type="submit">更新任务状态</button>
+                </form>
+              </section>
+            </div>
+
+          </section>
+
+          <section id="bugsView" class="view">
+            <div class="page-head">
+              <div>
+                <h1>BUG 管理</h1>
+                <p>提交、跟踪和验证缺陷闭环。</p>
+              </div>
+              <label class="project-picker">
+                项目
+                <select data-project-picker></select>
+              </label>
+            </div>
+            <div class="tab-panel active" data-tab-panel="bug-list">
+              <section class="data-panel">
+                <div class="panel-head">
+                  <div class="mac-panel-title-group">
+                    <h2 id="bugListTitle">我负责的</h2>
+                    <div class="defect-create-actions" hidden>
+                      <button id="bugCreateButton" class="defect-create-primary" type="button">+ 新建缺陷</button>
+                      <button id="bugCreateMenuButton" class="defect-create-menu-toggle" type="button" aria-label="更多缺陷操作" aria-haspopup="menu" aria-expanded="false" aria-controls="bugCreateMenu">
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                      </button>
+                      <div id="bugCreateMenu" class="defect-create-menu" role="menu" hidden>
+                        <button type="button" role="menuitem" data-bug-menu-action="import">
+                          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4m0 0 4 4m-4-4-4 4M5 20h14"/></svg>
+                          导入缺陷
+                        </button>
+                        <button type="button" role="menuitem" data-bug-menu-action="export">
+                          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12m0 0 4-4m-4 4-4-4M5 20h14"/></svg>
+                          导出缺陷
+                        </button>
+                      </div>
+                    </div>
+                    <div class="mac-segmented-control" role="group" aria-label="缺陷视图切换" data-work-display-switch="bug">
+                      <button type="button" data-display-mode="list" aria-pressed="true"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11M2.5 8h11M2.5 12h11"/></svg><span>列表</span></button>
+                      <button type="button" data-display-mode="board" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2.5" width="3.2" height="11" rx="0.8"/><rect x="6.4" y="2.5" width="3.2" height="7.5" rx="0.8"/><rect x="10.8" y="2.5" width="3.2" height="9.5" rx="0.8"/></svg><span>看板</span></button>
+                    </div>
+                  </div>
+                  <div class="defect-list-actions">
+                    <div class="bug-list-toolbar" role="toolbar" aria-label="缺陷列表工具栏">
+                      <div class="mac-inline-search" data-collapsible-search>
+                        <button type="button" class="mac-inline-search-toggle" aria-label="搜索缺陷" title="搜索缺陷 (/)">
+                          <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7.2" cy="7.2" r="4.6"/><path d="m10.8 10.8 2.8 2.8"/></svg>
+                          <span class="mac-inline-search-label">搜索</span>
+                        </button>
+                        <input id="bugInlineSearch" type="search" data-view-search-input placeholder="搜索编号、标题或成员" aria-label="搜索缺陷" />
+                      </div>
+                      <div class="task-status-control">
+                        <button id="bugStatusMenuButton" class="task-list-toolbar-item" type="button" aria-label="缺陷状态范围：全部缺陷" aria-haspopup="menu" aria-expanded="false" aria-controls="bugStatusMenu">
+                          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h2M7 4h6M3 8h2M7 8h6M3 12h2M7 12h6"/><circle cx="4" cy="4" r="1"/><circle cx="4" cy="8" r="1"/><circle cx="4" cy="12" r="1"/></svg>
+                          <span id="bugStatusMenuLabel">全部缺陷</span>
+                        </button>
+                        <section id="bugStatusMenu" class="task-status-menu" role="menu" aria-label="缺陷状态范围" hidden>
+                          <button type="button" role="menuitemradio" data-bug-status-scope="all" aria-checked="true"><span>全部缺陷</span><span class="task-status-menu-check" aria-hidden="true">√</span></button>
+                          <button type="button" role="menuitemradio" data-bug-status-scope="open" aria-checked="false"><span>未完成</span><span class="task-status-menu-check" aria-hidden="true">√</span></button>
+                          <button type="button" role="menuitemradio" data-bug-status-scope="completed" aria-checked="false"><span>已完成</span><span class="task-status-menu-check" aria-hidden="true">√</span></button>
+                        </section>
+                      </div>
+                      <div class="task-filter-control">
+                        <button id="bugFilterButton" class="task-list-toolbar-item" type="button" aria-label="筛选缺陷" aria-haspopup="dialog" aria-expanded="false" aria-controls="bugFilterPanel">
+                          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 3h11l-4.2 4.7v4l-2.6 1.3V7.7L2.5 3Z"/></svg>
+                          <span>筛选</span>
+                        </button>
+                        <section id="bugFilterPanel" class="task-filter-panel" role="dialog" aria-labelledby="bugFilterPanelTitle" hidden>
+                          <div class="task-filter-panel-head">
+                            <strong id="bugFilterPanelTitle">筛选</strong>
+                            <button id="bugFilterClearButton" type="button">清空</button>
+                          </div>
+                          <div id="bugFilterConditionList" class="task-filter-condition-list" aria-live="polite"></div>
+                          <div class="task-filter-panel-actions">
+                            <button id="bugFilterAddButton" class="task-filter-add-button" type="button">添加条件</button>
+                            <button id="bugSaveViewButton" class="task-filter-save-view-btn" type="button">保存为视图</button>
+                          </div>
+                        </section>
+                      </div>
+                      <div class="task-sort-control">
+                        <button id="bugSortMenuButton" class="task-list-toolbar-item" type="button" aria-label="缺陷排序：默认顺序" aria-haspopup="menu" aria-expanded="false" aria-controls="bugSortMenu">
+                          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3v10M2.5 5.5 5 3l2.5 2.5M11 13V3M8.5 10.5 11 13l2.5-2.5"/></svg>
+                          <span>排序：</span><span id="bugSortMenuLabel">默认顺序</span>
+                        </button>
+                        <div id="bugSortMenu" class="task-sort-menu" role="menu" aria-label="缺陷排序方式" hidden>
+                          <button type="button" role="menuitemradio" data-bug-sort-mode="manual" aria-checked="true"><span>默认顺序</span><span class="task-sort-menu-check" aria-hidden="true">√</span></button>
+                  </div>
+                      </div>
+                      <div class="task-group-control">
+                        <button id="bugGroupMenuButton" class="task-list-toolbar-item" type="button" aria-label="缺陷分组：无分组" aria-haspopup="menu" aria-expanded="false" aria-controls="bugGroupMenu">
+                          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="2.5" width="4" height="4" rx=".8"/><rect x="9.5" y="2.5" width="4" height="4" rx=".8"/><rect x="2.5" y="9.5" width="4" height="4" rx=".8"/><rect x="9.5" y="9.5" width="4" height="4" rx=".8"/></svg>
+                          <span>分组：</span><span id="bugGroupMenuLabel">无分组</span>
+                        </button>
+                        <div id="bugGroupMenu" class="task-group-menu" role="menu" aria-label="缺陷分组方式" hidden>
+                          <button type="button" role="menuitemradio" data-bug-group-mode="custom-group" aria-checked="false" hidden><span>自定义分组</span><span class="task-group-menu-check" aria-hidden="true">√</span></button>
+                          <button type="button" role="menuitemradio" data-bug-group-mode="none" aria-checked="true"><span>无分组</span><span class="task-group-menu-check" aria-hidden="true">√</span></button>
+                          <button type="button" role="menuitemradio" data-bug-group-mode="assignee" aria-checked="false"><span>负责人</span><span class="task-group-menu-check" aria-hidden="true">√</span></button>
+                          <button type="button" role="menuitemradio" data-bug-group-mode="creator" aria-checked="false"><span>创建人</span><span class="task-group-menu-check" aria-hidden="true">√</span></button>
+                          <button type="button" role="menuitemradio" data-bug-group-mode="status" aria-checked="false"><span>状态</span><span class="task-group-menu-check" aria-hidden="true">√</span></button>
+                          <button type="button" role="menuitemradio" data-bug-group-mode="severity" aria-checked="false"><span>严重程度</span><span class="task-group-menu-check" aria-hidden="true">√</span></button>
+                          <button type="button" role="menuitemradio" data-bug-group-mode="priority" aria-checked="false"><span>优先级</span><span class="task-group-menu-check" aria-hidden="true">√</span></button>
+                        </div>
+                      </div>
+                    <div class="defect-column-actions task-field-config">
+                      <button id="bugColumnMenuButton" class="defect-column-menu-toggle task-list-toolbar-item" type="button" aria-label="设置" aria-haspopup="dialog" aria-expanded="false" aria-controls="bugColumnMenu">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9Z"/><circle cx="12" cy="12" r="3.5"/></svg>
+                        <span>设置</span>
+                      </button>
+                      <div id="bugColumnMenu" class="defect-column-menu task-field-config-menu work-item-settings-menu" role="dialog" aria-labelledby="bugColumnMenuTitle" hidden>
+                        <h3 id="bugColumnMenuTitle" class="sr-only">设置</h3>
+                        <button id="bugFieldConfigAddButton" class="task-field-config-add" type="button" aria-controls="fieldLayoutPicker" aria-haspopup="dialog">
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M13 4H4v16h9M8 9h8M8 13h5M17 12l4 4-6 6h-4v-4Z"/></svg><span>设置列表字段</span>
+                        </button>
+                        <section class="work-item-page-size" aria-label="每页显示数量"><span>每页显示数量</span><div role="group" aria-label="每页显示数量"><button type="button" data-work-item-page-size="30" data-target="bug" aria-pressed="false">30</button><button type="button" data-work-item-page-size="50" data-target="bug" aria-pressed="true">50</button><button type="button" data-work-item-page-size="100" data-target="bug" aria-pressed="false">100</button><button type="button" data-work-item-page-size="150" data-target="bug" aria-pressed="false">150</button></div></section>
+                        <div class="task-field-config-list" hidden role="list" aria-label="缺陷字段"></div>
+                      </div>
+                    </div>
+                    </div>
+                  </div>
+                </div>
+                <div id="bugSavedViewsBar" class="mac-saved-views-bar" hidden aria-label="已保存的缺陷视图"></div>
+                <div id="bugTableWrap" class="table-wrap">
+                  <table id="bugTable" data-global-column-resize-table="bugs">
+                    <thead>
+                      <tr>
+                        <th data-bug-column-key="number">ID</th>
+                        <th data-bug-column-key="type">类型</th>
+                        <th data-bug-column-key="name">缺陷名称</th>
+                        <th data-bug-column-key="severity">严重程度</th>
+                        <th data-bug-column-key="reproducible">是否必现</th>
+                        <th data-bug-column-key="priority">优先级</th>
+                        <th data-bug-column-key="platforms">平台</th>
+                        <th data-bug-column-key="status">状态</th>
+                        <th data-bug-column-key="version">版本</th>
+                        <th data-bug-column-key="attachments">附件</th>
+                        <th data-bug-column-key="start-at">开始时间</th>
+                        <th data-bug-column-key="due-at">截止时间</th>
+                        <th data-bug-column-key="creator">创建人</th>
+                        <th data-bug-column-key="assignee">负责人</th>
+                      </tr>
+                    </thead>
+                    <tbody id="bugRows"></tbody>
+                  </table>
+                </div>
+                <div id="bugInlineBoardPane" class="mac-kanban-board" hidden aria-label="缺陷看板视图"></div>
+                <section id="bugActivityTimeline" class="task-activity-timeline" role="feed" aria-label="全部缺陷动态" hidden></section>
+              </section>
+            </div>
+            <div class="tab-panel" data-tab-panel="bug-board">
+              <div class="panel-head">
+                <h2>BUG 看板</h2>
+                <button class="ghost-button" data-refresh-work type="button">刷新</button>
+              </div>
+              <div class="task-board" id="bugBoardColumns"></div>
+            </div>
+            <div class="tab-panel" data-tab-panel="bug-status">
+              <section class="form-panel">
+                <h2>BUG 状态流转</h2>
+                <form id="bugStatusForm" class="form-grid">
+                  <label>
+                    BUG ID
+                    <input name="bug_id" inputmode="numeric" required />
+                  </label>
+                  <label>
+                    状态
+                    <select name="status">
+                      <option value="new">新建</option>
+                      <option value="assigned">已指派</option>
+                      <option value="in_progress">处理中</option>
+                      <option value="fixed">已修复</option>
+                      <option value="verified">已验证</option>
+                      <option value="closed">已关闭</option>
+                      <option value="reopened">重新激活</option>
+                      <option value="rejected">已驳回</option>
+                      <option value="deferred">延期中</option>
+                    </select>
+                  </label>
+                  <button class="primary-button" type="submit">更新 BUG 状态</button>
+                </form>
+              </section>
+            </div>
+
+          </section>
+
+          <section id="testcasesView" class="view">
+            <section id="caseLibraryWorkspace" class="data-panel">
+              <div class="panel-head"><h2 id="caseLibraryTitle">全部用例</h2><span id="librarySelectionSummary" class="case-selection-summary" aria-live="polite" hidden></span><button id="deleteLibraryCases" type="button" class="ghost-button danger-link" title="删除选中的用例" hidden>删除</button><button id="assignLibraryCases" type="button" class="primary-button" hidden>分配</button><button id="completeLibraryCases" type="button" class="primary-button" hidden>完成</button></div>
+              <div class="table-wrap"><table data-global-column-resize-table="case-library">
+                  <thead><tr><th class="case-selection-cell"><input type="checkbox" data-case-select-all aria-label="全选当前用例" /></th><th>序号</th><th>模块</th><th>测试点</th><th>等级</th><th>前置条件</th><th>操作步骤</th><th>预期结果</th><th>备注</th></tr></thead>
+                <tbody id="caseLibraryRows"></tbody>
+              </table></div>
+            </section>
+            <div class="page-head">
+              <div>
+                <h1>测试用例库</h1>
+                <p>创建、查看、评审和分配项目测试用例。</p>
+              </div>
+              <label class="project-picker">
+                项目
+                <select data-project-picker></select>
+              </label>
+            </div>
+            <div class="module-tabs">
+              <button class="tab active" data-tab="testcase-list" type="button">用例列表</button>
+              <button class="tab" data-tab="testcase-create" type="button">新建用例</button>
+              <button class="tab" data-tab="testcase-import" type="button">导入 CSV</button>
+              <button class="tab" data-tab="testcase-edit" type="button">编辑用例</button>
+              <button class="tab" data-tab="testcase-review" type="button">用例评审</button>
+              <button class="tab" data-tab="testcase-assign" type="button">用例分配</button>
+            </div>
+            <div class="tab-panel active" data-tab-panel="testcase-list">
+              <section class="data-panel">
+                <div class="panel-head">
+                  <div>
+                    <h2>用例列表</h2>
+                    <p>展示当前项目的测试用例草稿和评审状态。</p>
+                  </div>
+                  <button class="ghost-button" data-refresh-work type="button">刷新</button>
+                </div>
+                <form id="testCaseFilterForm" class="filter-bar">
+                  <label>
+                    关键字
+                    <input name="q" placeholder="标题/前置条件" />
+                  </label>
+                  <label>
+                    状态
+                    <select name="status">
+                      <option value="">全部</option>
+                      <option value="draft">草稿</option>
+                      <option value="pending_review">待审核</option>
+                      <option value="approved">已通过</option>
+                      <option value="rejected">已驳回</option>
+                      <option value="in_library">已入库</option>
+                      <option value="deprecated">已废弃</option>
+                    </select>
+                  </label>
+                  <label>
+                    类型
+                    <select name="case_type">
+                      <option value="">全部</option>
+                      <option value="functional">功能</option>
+                      <option value="negative">异常</option>
+                      <option value="boundary">边界</option>
+                      <option value="security">安全</option>
+                    </select>
+                  </label>
+                  <label>
+                    优先级
+                    <select name="priority">
+                      <option value="">全部</option>
+                      <option value="P0">P0</option>
+                      <option value="P1">P1</option>
+                      <option value="P2">P2</option>
+                      <option value="P3">P3</option>
+                    </select>
+                  </label>
+                  <label>
+                    负责人
+                    <select name="assignee_id">
+                      <option value="">全部</option>
+                      <option value="2">Alice</option>
+                      <option value="3">Bob</option>
+                    </select>
+                  </label>
+                  <label>
+                    来源任务
+                    <input name="source_task_id" inputmode="numeric" placeholder="ID" />
+                  </label>
+                  <button class="primary-button" type="submit">筛选</button>
+                  <button class="ghost-button" data-filter-reset type="button">重置</button>
+                  <button class="ghost-button" id="exportTestCasesButton" type="button">导出 CSV</button>
+                </form>
+                <div class="table-wrap">
+                  <table data-global-column-resize-table="test-cases">
+                    <thead>
+                      <tr>
+                        <th class="case-selection-cell"><input type="checkbox" data-case-select-all aria-label="全选测试用例" /></th>
+                        <th>ID</th>
+                        <th>标题</th>
+                        <th>优先级</th>
+                        <th>类型</th>
+                        <th>状态</th>
+                        <th>负责人</th>
+                        <th>操作</th>
+                      </tr>
+                    </thead>
+                    <tbody id="testCaseRows"></tbody>
+                  </table>
+                </div>
+                <section class="comment-panel">
+                  <div class="trace-panel">
+                    <div class="panel-head compact">
+                      <div>
+                        <h2>关联追踪</h2>
+                        <p>查看该用例来源任务和发现的 BUG。</p>
+                      </div>
+                    </div>
+                    <div class="trace-list" id="testCaseTraceLinks"></div>
+                  </div>
+                  <div class="panel-head compact">
+                    <div>
+                      <h2>用例评论</h2>
+                      <p id="testCaseCommentTitle">请选择一条用例查看评论。</p>
+                    </div>
+                  </div>
+                  <div class="comment-list" id="testCaseComments"></div>
+                  <form id="testCaseCommentForm" class="comment-form">
+                    <textarea name="content" rows="3" placeholder="输入用例评论" required></textarea>
+                    <button class="primary-button" type="submit">提交评论</button>
+                  </form>
+                  <div class="attachment-panel">
+                    <div class="panel-head compact">
+                      <div>
+                        <h2>用例附件</h2>
+                        <p>上传执行证据或评审材料。</p>
+                      </div>
+                    </div>
+                    <div class="attachment-list" id="testCaseAttachments"></div>
+                    <form id="testCaseAttachmentForm" class="attachment-form">
+                      <input name="file" type="file" required />
+                      <button class="ghost-button" type="submit">上传附件</button>
+                    </form>
+                  </div>
+                </section>
+              </section>
+            </div>
+            <div class="tab-panel" data-tab-panel="testcase-create">
+              <section class="form-panel wide">
+                <h2>新建测试用例</h2>
+                <form id="testCaseForm" class="form-grid">
+                  <label>
+                    项目
+                    <select name="project_id" data-project-picker></select>
+                  </label>
+                  <label>
+                    标题
+                    <input name="title" placeholder="例如：项目负责人成功分配任务" required />
+                  </label>
+                  <label>
+                    前置条件
+                    <textarea name="precondition" rows="3" placeholder="用户已登录并进入项目"></textarea>
+                  </label>
+                  <div class="inline-fields">
+                    <label>
+                      来源任务 ID
+                      <input name="source_task_id" inputmode="numeric" placeholder="可选" />
+                    </label>
+                    <label>
+                      优先级
+                      <select name="priority">
+                        <option value="P0">P0</option>
+                        <option value="P1" selected>P1</option>
+                        <option value="P2">P2</option>
+                        <option value="P3">P3</option>
+                      </select>
+                    </label>
+                    <label>
+                      用例类型
+                      <select name="case_type">
+                        <option value="functional">功能</option>
+                        <option value="negative">异常</option>
+                        <option value="boundary">边界</option>
+                        <option value="security">安全</option>
+                      </select>
+                    </label>
+                  </div>
+                  <div class="step-grid">
+                    <label>
+                      步骤 1 操作
+                      <input name="step1_action" placeholder="进入任务详情页" required />
+                    </label>
+                    <label>
+                      步骤 1 预期
+                      <input name="step1_expected" placeholder="页面展示当前负责人" required />
+                    </label>
+                    <label>
+                      步骤 2 操作
+                      <input name="step2_action" placeholder="选择项目成员并提交" />
+                    </label>
+                    <label>
+                      步骤 2 预期
+                      <input name="step2_expected" placeholder="负责人更新成功" />
+                    </label>
+                  </div>
+                  <button class="primary-button" type="submit">创建用例</button>
+                </form>
+              </section>
+            </div>
+            <div class="tab-panel" data-tab-panel="testcase-import">
+              <section class="form-panel wide">
+                <h2>导入测试用例</h2>
+                <form id="testCaseImportForm" class="form-grid">
+                  <label>
+                    CSV 或 XLSX 文件
+                    <input name="file" type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required />
+                  </label>
+                  <div class="import-hint">
+                    <strong>表头格式</strong>
+                    <p>CSV 使用 UTF-8 编码；XLSX 读取第一个工作表，自动识别前 50 行中的中英文表头，支持标题行和纵向合并单元格，最多 10MB、10000 条用例。中文表头支持：标题、前提条件（前置条件）、测试步骤（操作步骤）、预期结果。多行步骤完整保留；支持模块列，纵向合并的模块名适用于合并范围内的每条用例。</p>
+                    <code>module_name,title,precondition,priority,case_type,step_1_action,step_1_expected,step_2_action,step_2_expected</code>
+                  </div>
+                  <button class="primary-button" type="submit">导入用例</button>
+                </form>
+              </section>
+            </div>
+            <div class="tab-panel" data-tab-panel="testcase-edit">
+              <section class="form-panel">
+                <h2>编辑测试用例</h2>
+                <form id="testCaseEditForm" class="form-grid">
+                  <input name="test_case_id" type="hidden" />
+                  <label>
+                    指派给
+                    <select name="assignee_id" data-user-picker></select>
+                  </label>
+                  <label>
+                    标题
+                    <input name="title" required />
+                  </label>
+                  <label>
+                    前置条件
+                    <textarea name="precondition" rows="3"></textarea>
+                  </label>
+                  <div class="inline-fields">
+                    <label>
+                      优先级
+                      <select name="priority">
+                        <option value="P0">P0</option>
+                        <option value="P1">P1</option>
+                        <option value="P2">P2</option>
+                        <option value="P3">P3</option>
+                      </select>
+                    </label>
+                    <label>
+                      用例类型
+                      <select name="case_type">
+                        <option value="functional">功能</option>
+                        <option value="negative">异常</option>
+                        <option value="boundary">边界</option>
+                        <option value="security">安全</option>
+                      </select>
+                    </label>
+                  </div>
+                  <div class="inline-fields">
+                    <label>
+                      模块 ID
+                      <input name="module_id" inputmode="numeric" />
+                    </label>
+                    <label>
+                      版本 ID
+                      <input name="version_id" inputmode="numeric" />
+                    </label>
+                  </div>
+                  <button class="primary-button" type="submit">保存用例</button>
+                </form>
+                <div class="step-editor">
+                  <div class="panel-head compact">
+                    <div>
+                      <h2>用例步骤</h2>
+                      <p>维护执行操作和预期结果。</p>
+                    </div>
+                    <button class="ghost-button" id="addTestCaseStepButton" type="button">新增步骤</button>
+                  </div>
+                  <form id="testCaseStepsForm" class="form-grid">
+                    <div class="step-editor-list" id="testCaseStepEditorRows"></div>
+                    <button class="primary-button" type="submit">保存步骤</button>
+                  </form>
+                </div>
+              </section>
+            </div>
+            <div class="tab-panel" data-tab-panel="testcase-review">
+              <section class="data-panel" id="caseReviewWorkspace">
+                <div class="panel-head">
+                  <h2 id="caseReviewTitle">待评审</h2>
+                  <div class="case-review-actions">
+                    <span id="reviewSelectionSummary" class="case-selection-summary" aria-live="polite" hidden></span>
+                    <button class="ghost-button" id="moveReviewCases" type="button">移动用例</button>
+                    <button class="primary-button" id="importReviewCases" type="button">导入用例</button>
+                  </div>
+                </div>
+                <div class="table-wrap"><table data-global-column-resize-table="case-review-v3">
+                  <colgroup><col /><col /><col /><col /><col /><col /><col /><col /><col /><col style="width:120px" /></colgroup>
+                  <thead><tr><th class="case-selection-cell"><input type="checkbox" data-case-select-all aria-label="全选评审用例" /></th><th>序号</th><th>模块</th><th>测试点</th><th>等级</th><th>前置条件</th><th>操作步骤</th><th>预期结果</th><th>备注</th><th>操作</th></tr></thead>
+                  <tbody id="caseReviewRows"></tbody>
+                </table></div>
+              </section>
+              <section class="form-panel" hidden>
+                <h2>用例评审</h2>
+                <form id="testCaseReviewForm" class="form-grid">
+                  <label>
+                    用例 ID
+                    <input name="test_case_id" inputmode="numeric" required />
+                  </label>
+                  <label>
+                    评审状态
+                    <select name="status">
+                      <option value="approved">已通过</option>
+                      <option value="rejected">已拒绝</option>
+                      <option value="pending_review">待评审</option>
+                      <option value="deprecated">已废弃</option>
+                    </select>
+                  </label>
+                  <button class="primary-button" type="submit">提交评审</button>
+                </form>
+              </section>
+            </div>
+            <div class="tab-panel" data-tab-panel="testcase-assign">
+              <section class="form-panel">
+                <h2>用例分配</h2>
+                <form id="testCaseAssignForm" class="form-grid">
+                  <label>
+                    用例 ID
+                    <input name="test_case_id" inputmode="numeric" required />
+                  </label>
+                  <label>
+                    分配给
+                    <select name="assignee_id">
+                      <option value="2">Alice</option>
+                      <option value="3">Bob</option>
+                    </select>
+                  </label>
+                  <button class="primary-button" type="submit">分配用例</button>
+                </form>
+              </section>
+            </div>
+          </section>
+
+          <section id="aiView" class="view">
+            <div class="page-head">
+              <div>
+                <h1>用例生成</h1>
+                <p>录入需求说明，调用本地 AI 服务生成可评审的测试用例草稿。</p>
+              </div>
+              <label class="project-picker">
+                项目
+                <select data-project-picker></select>
+              </label>
+            </div>
+            <section class="data-panel">
+              <div class="panel-head">
+                <div>
+                  <h2>用例生成</h2>
+                </div>
+                <div class="case-review-actions">
+                  <span id="aiSelectionSummary" class="case-selection-summary" aria-live="polite" hidden></span>
+                  <button class="ghost-button danger-link" id="deleteAICases" type="button" hidden>删除</button>
+                  <button class="ghost-button" id="moveAICases" type="button">移动用例</button>
+                </div>
+              </div>
+              <div class="table-wrap">
+                <table data-global-column-resize-table="ai-generated-cases">
+                  <thead>
+                    <tr>
+                      <th data-global-column-key="column-0"><input type="checkbox" data-ai-select-all aria-label="全选生成用例" /></th>
+                      <th data-global-column-key="column-1">序号</th>
+                      <th data-global-column-key="column-3">模块</th>
+                      <th data-global-column-key="column-4">测试点</th>
+                      <th data-global-column-key="column-5">等级</th>
+                      <th data-global-column-key="column-6">前置条件</th>
+                      <th data-global-column-key="column-7">操作步骤</th>
+                      <th data-global-column-key="column-8">预期结果</th>
+                      <th data-global-column-key="column-9">备注</th>
+                    </tr>
+                  </thead>
+                  <tbody id="aiJobRows"></tbody>
+                </table>
+              </div>
+            </section>
+          </section>
+
+          <section id="testrunsView" class="view">
+            <div class="page-head">
+              <div>
+                <h1>测试执行</h1>
+                <p>创建执行批次并记录用例执行结果。</p>
+              </div>
+              <label class="project-picker">
+                项目
+                <select data-project-picker></select>
+              </label>
+            </div>
+            <div class="module-tabs">
+              <button class="tab active" data-tab="testrun-list" type="button">执行批次</button>
+              <button class="tab" data-tab="testrun-create" type="button">新建批次</button>
+              <button class="tab" data-tab="testrun-status" type="button">批次状态</button>
+              <button class="tab" data-tab="testrun-result" type="button">记录结果</button>
+              <button class="tab" data-tab="testrun-result-update" type="button">更新结果</button>
+              <button class="tab" data-tab="testrun-report" type="button">执行报表</button>
+            </div>
+            <div class="tab-panel active" data-tab-panel="testrun-list">
+              <div class="split-grid">
+                <section class="data-panel">
+                  <div class="panel-head">
+                    <div>
+                      <h2>执行批次</h2>
+                      <p>展示当前项目下的测试执行批次。</p>
+                    </div>
+                    <button class="ghost-button" data-refresh-work type="button">刷新</button>
+                  </div>
+                  <div class="table-wrap">
+                    <table data-global-column-resize-table="test-runs">
+                      <thead>
+                        <tr>
+                          <th>ID</th>
+                          <th>名称</th>
+                          <th>版本</th>
+                          <th>状态</th>
+                          <th>创建人</th>
+                          <th>操作</th>
+                        </tr>
+                      </thead>
+                      <tbody id="testRunRows"></tbody>
+                    </table>
+                  </div>
+                </section>
+                <section class="data-panel">
+                  <div class="panel-head">
+                    <div>
+                      <h2>执行结果</h2>
+                      <p id="activeTestRunLabel">创建或记录结果后展示。</p>
+                    </div>
+                  </div>
+                  <div class="table-wrap">
+                    <table data-global-column-resize-table="test-run-results">
+                      <thead>
+                        <tr>
+                          <th>ID</th>
+                          <th>用例</th>
+                          <th>执行人</th>
+                          <th>结果</th>
+                          <th>BUG</th>
+                          <th>操作</th>
+                        </tr>
+                      </thead>
+                      <tbody id="testRunResultRows"></tbody>
+                    </table>
+                  </div>
+                </section>
+              </div>
+            </div>
+            <div class="tab-panel" data-tab-panel="testrun-create">
+              <section class="form-panel">
+                <h2>新建执行批次</h2>
+                <form id="testRunForm" class="form-grid">
+                  <label>
+                    项目
+                    <select name="project_id" data-project-picker></select>
+                  </label>
+                  <label>
+                    批次名称
+                    <input name="name" placeholder="例如：v0.1 冒烟测试" required />
+                  </label>
+                  <label>
+                    版本 ID
+                    <input name="version_id" value="1" inputmode="numeric" />
+                  </label>
+                  <button class="primary-button" type="submit">创建批次</button>
+                </form>
+              </section>
+            </div>
+            <div class="tab-panel" data-tab-panel="testrun-status">
+              <section class="form-panel">
+                <h2>更新批次状态</h2>
+                <form id="testRunStatusForm" class="form-grid">
+                  <label>
+                    执行批次 ID
+                    <input name="test_run_id" inputmode="numeric" required />
+                  </label>
+                  <label>
+                    状态
+                    <select name="status">
+                      <option value="running">执行中</option>
+                      <option value="finished">已完成</option>
+                    </select>
+                  </label>
+                  <button class="primary-button" type="submit">更新批次状态</button>
+                </form>
+              </section>
+            </div>
+            <div class="tab-panel" data-tab-panel="testrun-result">
+              <section class="form-panel">
+                <h2>记录执行结果</h2>
+                <form id="testRunResultForm" class="form-grid">
+                  <label>
+                    执行批次 ID
+                    <input name="test_run_id" inputmode="numeric" required />
+                  </label>
+                  <label>
+                    用例 ID
+                    <input name="test_case_id" inputmode="numeric" required />
+                  </label>
+                  <label>
+                    执行人
+                    <select name="executor_id">
+                      <option value="2">Alice</option>
+                      <option value="3">Bob</option>
+                    </select>
+                  </label>
+                  <div class="inline-fields">
+                    <label>
+                      结果
+                      <select name="result">
+                        <option value="passed">通过</option>
+                        <option value="failed">失败</option>
+                        <option value="blocked">阻塞</option>
+                        <option value="skipped">跳过</option>
+                      </select>
+                    </label>
+                    <label>
+                      关联 BUG ID
+                      <input name="bug_id" value="0" inputmode="numeric" />
+                    </label>
+                  </div>
+                  <label>
+                    实际结果
+                    <textarea name="actual_result" rows="3"></textarea>
+                  </label>
+                  <button class="primary-button" type="submit">记录结果</button>
+                </form>
+              </section>
+            </div>
+            <div class="tab-panel" data-tab-panel="testrun-result-update">
+              <section class="form-panel">
+                <h2>更新执行结果</h2>
+                <form id="testRunResultUpdateForm" class="form-grid">
+                  <label>
+                    结果 ID
+                    <input name="result_id" inputmode="numeric" required />
+                  </label>
+                  <div class="inline-fields">
+                    <label>
+                      结果
+                      <select name="result">
+                        <option value="passed">通过</option>
+                        <option value="failed">失败</option>
+                        <option value="blocked">阻塞</option>
+                        <option value="skipped">跳过</option>
+                      </select>
+                    </label>
+                    <label>
+                      关联 BUG ID
+                      <input name="bug_id" value="0" inputmode="numeric" />
+                    </label>
+                  </div>
+                  <label>
+                    实际结果
+                    <textarea name="actual_result" rows="3"></textarea>
+                  </label>
+                  <button class="primary-button" type="submit">更新结果</button>
+                </form>
+              </section>
+            </div>
+            <div class="tab-panel" data-tab-panel="testrun-report">
+              <section class="data-panel">
+                <div class="panel-head">
+                  <div>
+                    <h2>执行报表</h2>
+                    <p id="testRunReportTitle">选择一个执行批次后展示统计。</p>
+                  </div>
+                  <div class="table-actions">
+                    <button id="exportTestRunReportButton" class="ghost-button" type="button">导出 CSV</button>
+                    <button id="refreshTestRunReportButton" class="ghost-button" type="button">刷新报表</button>
+                  </div>
+                </div>
+                <div class="report-metrics">
+                  <article class="report-metric">
+                    <span>总结果</span>
+                    <strong id="reportTotal">0</strong>
+                  </article>
+                  <article class="report-metric">
+                    <span>通过</span>
+                    <strong id="reportPassed">0</strong>
+                  </article>
+                  <article class="report-metric">
+                    <span>失败</span>
+                    <strong id="reportFailed">0</strong>
+                  </article>
+                  <article class="report-metric">
+                    <span>阻塞</span>
+                    <strong id="reportBlocked">0</strong>
+                  </article>
+                  <article class="report-metric">
+                    <span>跳过</span>
+                    <strong id="reportSkipped">0</strong>
+                  </article>
+                  <article class="report-metric">
+                    <span>通过率</span>
+                    <strong id="reportPassRate">0%</strong>
+                  </article>
+                  <article class="report-metric">
+                    <span>关联 BUG</span>
+                    <strong id="reportBugCount">0</strong>
+                  </article>
+                </div>
+                <div class="table-wrap">
+                  <table data-global-column-resize-table="test-results">
+                    <thead>
+                      <tr>
+                        <th>ID</th>
+                        <th>用例</th>
+                        <th>执行人</th>
+                        <th>结果</th>
+                        <th>BUG</th>
+                        <th>实际结果</th>
+                      </tr>
+                    </thead>
+                    <tbody id="testRunReportRows"></tbody>
+                  </table>
+                </div>
+              </section>
+            </div>
+          </section>
+
+          <section id="reportsView" class="view">
+            <div class="page-head">
+              <div>
+                <h1>项目报表</h1>
+                <p>查看当前项目的任务、BUG 和测试执行分布。</p>
+              </div>
+              <label class="project-picker">
+                项目
+                <select data-project-picker></select>
+              </label>
+            </div>
+            <div class="report-metrics project-report-metrics">
+              <article class="report-metric">
+                <span>工作项总数</span>
+                <strong id="projectReportTotal">0</strong>
+              </article>
+              <article class="report-metric">
+                <span>未完成工作</span>
+                <strong id="projectReportOpen">0</strong>
+              </article>
+              <article class="report-metric">
+                <span>登记工时</span>
+                <strong id="projectReportWorkHours">0h</strong>
+              </article>
+              <article class="report-metric">
+                <span>任务总数</span>
+                <strong id="projectReportTasks">0</strong>
+              </article>
+              <article class="report-metric">
+                <span>BUG 总数</span>
+                <strong id="projectReportBugs">0</strong>
+              </article>
+              <article class="report-metric">
+                <span>用例总数</span>
+                <strong id="projectReportCases">0</strong>
+              </article>
+              <article class="report-metric">
+                <span>执行通过率</span>
+                <strong id="projectReportPassRate">0%</strong>
+              </article>
+            </div>
+            <section class="data-panel">
+                <div class="panel-head">
+                  <div>
+                    <h2>分布明细</h2>
+                  </div>
+                <button class="ghost-button" data-refresh-work type="button">刷新</button>
+              </div>
+              <div id="projectReportSections" class="report-section-grid"></div>
+            </section>
+          </section>
+
+          <section id="activityView" class="view">
+            <div class="page-head">
+              <div>
+                <h1>项目动态</h1>
+                <p>记录模块、版本、任务和 BUG 的关键变更。</p>
+              </div>
+              <button id="activityButton" class="ghost-button" type="button">加载动态</button>
+            </div>
+            <section class="data-panel">
+              <div id="activityRows" class="activity-list"></div>
+            </section>
+          </section>
+
+          <section id="documentsView" class="view" aria-label="文档管理">
+            <div class="documents-workbench-shell" aria-label="文档工作区"><div class="panel-head"><h2 id="documentFolderTitle">项目文件夹</h2><div class="document-toolbar">
+<label class="document-content-search" aria-label="搜索当前目录文件"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7.2" cy="7.2" r="4.6"/><path d="m10.8 10.8 2.8 2.8"/></svg><input id="documentContentSearch" type="search" placeholder="搜索文件名…" autocomplete="off" /></label>
+<details class="document-toolbar-menu document-type-filter"><summary><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 4h14l-5.5 6.5V16l-3-1.5v-4Z"/></svg><span data-document-filter-label>全部文件</span><svg class="document-toolbar-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></summary><div class="document-toolbar-popover document-sort-popover" role="group" aria-label="文件类型筛选"><label><input type="radio" name="documentType" value="all" checked><span>全部文件</span></label><label><input type="radio" name="documentType" value="folder"><span>文件夹</span></label><label><input type="radio" name="documentType" value="document"><span>文档</span></label><label><input type="radio" name="documentType" value="favorite"><span>我的收藏</span></label></div></details>
+<details class="document-toolbar-menu"><summary><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 3v14m-2-3 2 3 2-3M10 4h6l-6 5h6M10 12h6m-6 3h4"/></svg>排序<svg class="document-toolbar-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></summary><div class="document-toolbar-popover document-sort-popover"><div class="document-sort-heading">排序依据</div><label><input type="radio" name="documentSort" value="created"><span>创建时间</span></label><label><input type="radio" name="documentSort" value="updated" checked><span>修改时间</span></label><label><input type="radio" name="documentSort" value="name"><span>名称</span></label><hr><div class="document-sort-heading">排序</div><label><input type="radio" name="documentDirection" value="asc"><span>由远到近</span></label><label><input type="radio" name="documentDirection" value="desc" checked><span>由近到远</span></label></div></details>
+<div class="document-toolbar-actions"><div class="document-create-dropdown"><button type="button" class="primary-button" id="documentCreateButton" aria-haspopup="menu" aria-expanded="false" aria-controls="documentCreateMenu">新建<svg class="document-create-chevron" viewBox="0 0 12 12" aria-hidden="true"><path d="m2 4 4 4 4-4Z"/></svg></button><div id="documentCreateMenu" role="menu" aria-label="新建" hidden>
+<button type="button" role="menuitem" data-document-create-kind="file"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 2h9l5 5v15H5Z M14 2v6h5 M8 12h8 M8 16h6"/></svg><span>文件</span></button>
+<button type="button" role="menuitem" data-document-create-kind="document"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2h8l5 5v15H7 M15 2v6h5 M12 12h5 M12 16h5"/><rect x="2" y="9" width="10" height="10" rx="1"/><path d="m4 12 1 4 2-3 2 3 1-4"/></svg><span>文档</span></button>
+<button type="button" role="menuitem" data-document-create-kind="spreadsheet"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M10 9v12"/></svg><span>电子表格</span></button>
+<button type="button" role="menuitem" data-document-create-kind="template"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M10 9v12"/></svg><span>从我的模板新建</span></button>
+<button type="button" role="menuitem" data-document-create-kind="folder"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V4h7l2 3 M3 7h18v14H3Z"/></svg><span>文件夹</span></button>
+</div></div><button type="button" class="ghost-button" id="documentUploadButton">上传</button></div>
+</div></div></div>
+          </section>
+          <section id="settingsView" class="view">
+            <div class="page-head">
+              <div>
+                <h1>配置中心</h1>
+                <p>维护项目成员、模块和版本。</p>
+              </div>
+            </div>
+            <div class="tab-panel active" data-tab-panel="user-manage">
+              <section class="data-panel">
+                <div class="panel-head">
+                  <div>
+                    <h2>项目成员</h2>
+                  </div>
+                  <div class="user-manage-actions" style="display: flex; gap: 8px; align-items: center;">
+                    <button id="openUserCreateModalButton" class="primary-button" type="button">添加用户</button>
+                  </div>
+                </div>
+                <div class="table-wrap">
+                  <table data-global-column-resize-table="system-users">
+                    <thead>
+                      <tr>
+                        <th>ID</th>
+                        <th>用户名</th>
+                        <th>姓名</th>
+                        <th>邮箱</th>
+                        <th>角色</th>
+                        <th>状态</th>
+                        <th>操作</th>
+                      </tr>
+                    </thead>
+                    <tbody id="userRows"></tbody>
+                  </table>
+                </div>
+              </section>
+            </div>
+            <div class="tab-panel" data-tab-panel="enterprise-members">
+              <section class="data-panel">
+                <div class="panel-head">
+                  <div>
+                    <h2>企业成员</h2>
+                  </div>
+                  <div class="user-manage-actions" style="display: flex; gap: 8px; align-items: center;">
+                    <button data-enterprise-create class="primary-button" data-open-user-create type="button">新增用户</button>
+                    <button data-enterprise-invite class="ghost-button" type="button">邀请用户</button>
+                  </div>
+                </div>
+                <div class="table-wrap">
+                  <table data-global-column-resize-table="enterprise-users">
+                    <thead>
+                      <tr>
+                        <th>ID</th>
+                        <th>用户名</th>
+                        <th>姓名</th>
+                        <th>邮箱</th>
+                        <th>角色</th>
+                        <th>状态</th>
+                        <th>操作</th>
+                      </tr>
+                    </thead>
+                    <tbody id="enterpriseUserRows"></tbody>
+                  </table>
+                </div>
+              </section>
+            </div>
+            <div class="tab-panel" data-tab-panel="member-manage">
+              <div class="split-grid">
+                <section class="form-panel">
+                  <h2>添加项目成员</h2>
+                  <form id="memberForm" class="form-grid">
+                    <label>
+                      项目
+                      <select name="project_id" data-project-picker></select>
+                    </label>
+                    <label>
+                      用户
+                      <select name="user_id" data-user-picker></select>
+                    </label>
+                    <label>
+                      项目角色
+                      <select name="role">
+                        <option value="developer">开发人员</option>
+                        <option value="tester">测试人员</option>
+                        <option value="observer">观察者</option>
+                        <option value="product">产品人员</option>
+                        <option value="owner">项目负责人</option>
+                      </select>
+                    </label>
+                    <button class="primary-button" type="submit">添加成员</button>
+                  </form>
+                </section>
+                <section class="data-panel">
+                  <div class="panel-head">
+                    <div>
+                      <h2>成员列表</h2>
+                      <p>按当前项目维护成员角色和项目访问权限。</p>
+                    </div>
+                    <button id="loadMembersButton" class="ghost-button" type="button">刷新成员</button>
+                  </div>
+                  <div class="table-wrap">
+                    <table data-global-column-resize-table="system-members">
+                      <thead>
+                        <tr>
+                          <th>ID</th>
+                          <th>成员</th>
+                          <th>账号</th>
+                          <th>角色</th>
+                          <th>加入时间</th>
+                          <th>操作</th>
+                        </tr>
+                      </thead>
+                      <tbody id="memberRows"></tbody>
+                    </table>
+                  </div>
+                </section>
+              </div>
+            </div>
+            <div class="tab-panel" data-tab-panel="permission-manage">
+              <section class="data-panel">
+                <div class="panel-head">
+                  <div>
+                    <h2>权限管理</h2>
+                  </div>
+                </div>
+                <div class="table-wrap">
+                  <table data-global-column-resize-table="permission-list">
+                    <thead>
+                      <tr>
+                        <th>权限</th>
+                        <th>企业管理员</th>
+                        <th>项目拥有者</th>
+                        <th>项目管理员</th>
+                        <th>成员</th>
+                        <th>外部成员</th>
+                      </tr>
+                    </thead>
+                    <tbody id="permissionRows"></tbody>
+                  </table>
+                </div>
+                <div id="permissionActions" class="workflow-actions" hidden><button type="button" class="primary-button" data-permission-save>保存</button><button type="button" class="ghost-button" data-permission-cancel>取消</button></div>
+              </section>
+            </div>
+            <div class="tab-panel" data-tab-panel="workflow-manage" data-workflow-panel>
+              <section class="data-panel" id="workflowPanelContent">
+                <div class="panel-head"><div><h2 id="workflowTitle">任务流转</h2></div>
+                </div>
+                <div id="workflowMatrix" class="table-wrap"></div>
+                <p id="workflowMessage" role="status"></p>
+              </section>
+            </div>
+            <div class="tab-panel" data-tab-panel="bug-workflow-manage" data-workflow-panel></div>
+            <div class="tab-panel" data-tab-panel="notification-approval-settings">
+              <section class="notification-settings-panel" aria-label="通知设置">
+                <table class="notification-settings-table" data-notification-settings-type="approval" data-global-column-resize-table="notification-approval">
+                  <thead>
+                    <tr>
+                      <th>消息类型</th>
+                      <th><label><input data-notification-settings-select-all="approval" data-notification-settings-field="notify" type="checkbox" checked /> 通知</label></th>
+                      <th><label><input data-notification-settings-select-all="approval" data-notification-settings-field="defaultRead" type="checkbox" /> 默认已读</label></th>
+                    </tr>
+                  </thead>
+                  <tbody data-notification-settings-rows="approval"></tbody>
+                </table>
+              </section>
+            </div>
+            <div class="tab-panel" data-tab-panel="api-settings">
+              <section class="data-panel api-settings-panel">
+                <div class="panel-head"><h2>API设置</h2>
+                  <button id="saveProjectAPISettings" type="submit" form="projectAPISettings" class="primary-button" disabled>保存设置</button>
+                </div>
+                <div class="project-api-settings">
+                  <p id="apiSettingsStatus" role="status" aria-live="polite"></p>
+                  <form id="projectAPISettings" autocomplete="off" hidden>
+                    <fieldset class="api-card" aria-labelledby="apiServiceTitle">
+                      <h3 id="apiServiceTitle"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="3"/><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3"/></svg><span>AI 服务</span><span id="apiServiceStatusBadge" class="api-service-badge" hidden></span></h3>
+                      <label class="api-setting-row"><span>AI 名称</span><input name="ai_name" maxlength="128" placeholder="例如 DeepSeek、OpenAI、Qwen"></label>
+                      <div class="api-setting-row"><label for="projectAIKey">API Key</label><input id="projectAIKey" name="ai_key" type="password" autocomplete="new-password" placeholder="输入 API Key"></div>
+                      <div class="api-card-footer">
+                        <span class="api-card-hint">填写或修改后请点击保存，保存后会显示「已配置」和「清除」按钮。</span>
+                        <button id="saveAIServiceSettings" type="submit" class="primary-button" disabled>保存 AI 设置</button>
+                      </div>
+                    </fieldset>
+                    <fieldset class="api-card" aria-labelledby="apiSignaturesTitle">
+                      <h3 id="apiSignaturesTitle"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m12 3 8 3v5c0 5-3 8-8 11-5-3-8-6-8-11V6Z"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>通知签名</h3>
+                      <div class="api-setting-row"><label for="api-dingtalk_secret">钉钉加签密钥</label><input id="api-dingtalk_secret" name="dingtalk_secret" type="password" autocomplete="new-password" placeholder="启用加签时填写"></div>
+                      <div class="api-setting-row"><label for="api-feishu_secret">飞书签名密钥</label><input id="api-feishu_secret" name="feishu_secret" type="password" autocomplete="new-password" placeholder="启用签名校验时填写"></div>
+                    </fieldset>
+                    <fieldset class="api-card api-notifications" aria-labelledby="apiNotificationsTitle">
+                      <h3 id="apiNotificationsTitle"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 5-1 6-3 9h18c-2-3-3-4-3-9ZM10 20a2.5 2.5 0 0 0 4 0"/></svg>群通知</h3>
+                      <div class="api-setting-row"><label for="projectWeCom">企业微信</label><input id="projectWeCom" name="wecom" type="password" autocomplete="new-password" placeholder="输入机器人地址"></div>
+                      <div class="api-setting-row"><label for="projectDingTalk">钉钉</label><input id="projectDingTalk" name="dingtalk" type="password" autocomplete="new-password" placeholder="输入机器人地址"></div>
+                      <div class="api-setting-row"><label for="projectFeishu">飞书</label><input id="projectFeishu" name="feishu" type="password" autocomplete="new-password" placeholder="输入机器人地址"></div>
+                      <div class="api-setting-row"><label for="projectWeChat">微信</label><input id="projectWeChat" name="wechat" type="password" autocomplete="new-password" placeholder="输入机器人地址"></div>
+                    </fieldset>
+                    <fieldset class="api-card api-intake" aria-labelledby="apiIntakeTitle">
+                      <h3 id="apiIntakeTitle"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 3H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h3v3l5-3h8a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2Z"/><path d="m7 8 3 3-3 3m6 0h4"/></svg>微信与企业微信群机器人</h3>
+                      <div class="api-intake-intro">
+                        <label class="api-setting-row"><span>接入方式</span><select name="intake_channel"><option value="">暂不接入</option><option value="wechat_gateway">普通微信群 · 第三方网关</option><option value="wecom_bot">企业微信群 · 智能机器人长连接</option></select></label>
+                        <p class="api-setting-hint">绑定后，指定发送者可在群里查询、新建任务和缺陷，或更改状态。操作使用所绑定项目成员的权限。</p>
+                      </div>
+                      <div data-intake-channel="wechat_gateway" hidden>
+                        <label class="api-setting-row"><span>机器人账号 ID</span><input name="gateway_bot_id" maxlength="256" placeholder="网关中的机器人账号或实例 ID"></label>
+                        <div class="api-setting-row"><label for="api-gateway_callback_token">回调令牌</label><input id="api-gateway_callback_token" name="gateway_callback_token" type="password" minlength="24" autocomplete="new-password" placeholder="与网关约定至少 24 个字符的随机密钥"></div>
+                        <div class="api-setting-row"><label for="gatewayCallbackAddress">项目回调地址</label><input id="gatewayCallbackAddress" type="url" data-bot-callback="messages" readonly><button type="button" class="ghost-button" data-copy-callback="gatewayCallbackAddress" aria-label="复制项目回调地址">复制</button></div>
+                        <details class="api-command-guide api-gateway-protocol">
+                          <summary>网关回调配置</summary>
+                          <p>网关收到群消息后，向上方地址发送 POST 请求。请求头填写 <code>Authorization: Bearer &lt;回调令牌&gt;</code> 和 <code>Content-Type: application/json</code>。</p>
+                          <pre><code>{
+  "message_id": "msg-1001",
+  "bot_id": "bot-1",
+  "room_id": "group-1",
+  "sender_id": "user-1",
+  "mentioned": true,
+  "text": "查询任务 登录"
+}</code></pre>
+                          <p>每条消息使用唯一的 message_id，重试时沿用原值。mentioned 表示消息是否 @了机器人。网关将响应中的 reply 文本发回原群，内容为空时跳过。</p>
+                        </details>
+                        <details class="api-command-guide api-gateway-protocol">
+                          <summary>网关服务连接（选填）</summary>
+                          <p>接收群消息时使用上方的项目回调地址和独立回调令牌。</p>
+                          <label class="api-setting-row"><span>网关地址</span><input name="gateway_url" type="url" placeholder="消息网关的服务地址"></label>
+                          <div class="api-setting-row"><label for="api-gateway_token">网关访问令牌</label><input id="api-gateway_token" name="gateway_token" type="password" autocomplete="new-password" placeholder="网关提供的访问令牌"></div>
+                        </details>
+                      </div>
+                      <div data-intake-channel="wecom_bot" hidden>
+                        <label class="api-setting-row"><span>Bot ID</span><input name="wecom_bot_id" maxlength="256" placeholder="企业微信智能机器人 ID"></label>
+                        <div class="api-setting-row"><label for="api-wecom_bot_secret">Bot Secret</label><input id="api-wecom_bot_secret" name="wecom_bot_secret" type="password" autocomplete="new-password" placeholder="智能机器人长连接专用密钥"></div>
+                        <p class="api-setting-hint">在企业微信创建长连接模式的智能机器人，将其添加到目标群，并在这里填写 Bot ID 和 Bot Secret。</p>
+                      </div>
+                      <div data-intake-channel="any" data-command-bindings="" hidden></div>
+                    </fieldset>
+                    <fieldset class="api-card api-bot-platform" aria-label="飞书群机器人">
+                      <details>
+                        <summary>飞书群机器人</summary>
+                        <label class="api-setting-row"><span>群指令</span><select name="fs_enabled"><option value="">关闭</option><option value="1">启用</option></select></label>
+                        <label class="api-setting-row"><span>事件接收方式</span><select name="fs_transport"><option value="webhook">公网 HTTPS 回调</option><option value="long_connection">长连接（本机调试）</option></select></label>
+                        <p class="api-setting-hint" data-feishu-transport="long_connection" hidden>先保存 App ID 和 App Secret，并保持本机后端运行。再到飞书「事件与回调 → 事件配置」选择「使用长连接接收事件」，订阅 im.message.receive_v1。</p>
+                        <label class="api-setting-row"><span>App ID</span><input name="fs_app_id" maxlength="256" placeholder="飞书应用 ID"></label>
+                        <div class="api-setting-row"><label for="api-fs_app_secret">App Secret</label><input id="api-fs_app_secret" name="fs_app_secret" type="password" autocomplete="new-password" placeholder="飞书应用凭证"></div>
+                        <div data-feishu-transport="webhook">
+                          <div class="api-setting-row"><label for="api-fs_verification_token">Verification Token</label><input id="api-fs_verification_token" name="fs_verification_token" type="password" autocomplete="new-password" placeholder="事件订阅的校验令牌"></div>
+                          <div class="api-setting-row"><label for="api-fs_encrypt_key">Encrypt Key</label><input id="api-fs_encrypt_key" name="fs_encrypt_key" type="password" autocomplete="new-password" placeholder="开启事件加密时填写"></div>
+                          <div class="api-setting-row"><label for="fsCallbackAddress">事件回调地址</label><input id="fsCallbackAddress" type="url" data-bot-callback="feishu" readonly><button type="button" class="ghost-button" data-copy-callback="fsCallbackAddress" aria-label="复制飞书回调地址">复制</button></div>
+                          <p class="api-setting-hint">保存设置后，在飞书「事件与回调 → 事件配置」选择「将事件发送至开发者服务器」，填写可从公网访问的 HTTPS 回调地址，并订阅 im.message.receive_v1。</p>
+                        </div>
+                        <div data-command-bindings="fs" data-room-hint="飞书群 chat_id" data-sender-hint="发送者的 Open ID"></div>
+                      </details>
+                    </fieldset>
+                    <fieldset class="api-card api-bot-platform" aria-label="钉钉群机器人">
+                      <details>
+                        <summary>钉钉群机器人</summary>
+                        <p class="api-setting-hint">在钉钉应用中启用机器人，接收模式选择 HTTP，将消息接收地址设为下方地址。发布并添加到群后，发指令时请 @机器人；选择关键词唤醒时，还需在指令前加上唤醒词。</p>
+                        <label class="api-setting-row"><span>群指令</span><select name="dt_enabled"><option value="">关闭</option><option value="1">启用</option></select></label>
+                        <label class="api-setting-row"><span>Client ID</span><input name="dt_app_id" maxlength="256" placeholder="钉钉应用 AppKey"></label>
+                        <div class="api-setting-row"><label for="api-dt_app_secret">Client Secret</label><input id="api-dt_app_secret" name="dt_app_secret" type="password" autocomplete="new-password" placeholder="钉钉应用 AppSecret"></div>
+                        <div class="api-setting-row"><label for="dtCallbackAddress">消息接收地址</label><input id="dtCallbackAddress" type="url" data-bot-callback="dingtalk" readonly><button type="button" class="ghost-button" data-copy-callback="dtCallbackAddress" aria-label="复制钉钉回调地址">复制</button></div>
+                        <div data-command-bindings="dt" data-room-hint="钉钉群 conversationId" data-sender-hint="发送者的 senderStaffId"></div>
+                      </details>
+                    </fieldset>
+                    <fieldset class="api-card api-bot-guide" aria-label="群指令示例">
+                      <details class="api-command-guide">
+                        <summary>查看群指令示例</summary>
+                        <p>各平台可同时使用。指定发送者按对应平台绑定的项目成员权限执行指令。在群里直接 @机器人（或发送「帮助」）即可查看速查卡片；飞书群回复将自动以富文本卡片展示。</p>
+                        <dl>
+                          <dt>快捷查看</dt><dd><code>我的待办</code><code>我的任务</code><code>我的缺陷</code><code>概览</code><code>#100004</code></dd>
+                          <dt>查询筛选</dt><dd><code>查询所有任务</code><code>查询所有缺陷 第2页</code><code>查询创建者为【张三】</code><code>查询缺陷 负责人为【李四】 状态为【进行中】</code></dd>
+                          <dt>一步新建</dt><dd><code>新建任务 补充登录用例</code><code>新建缺陷 登录后白屏（换行可写 优先级=高 / 负责人=张三 / 清单=1.8.0.0）</code></dd>
+                          <dt>草稿操作</dt><dd><code>0（确认 / ok）</code><code>1（取消）</code><code>2（查看可改字段）</code><code>选择清单 1.8.0.0</code><code>清单 第2页</code></dd>
+                          <dt>状态与协作</dt><dd><code>#100004 已解决</code><code>更改100015，状态待开始，负责人张三</code><code>修改 #100004 优先级=高，截止时间=2026-12-20</code><code>缺陷100004附件</code><code>任务100015附件</code><code>评论 #100004 已定位，@张三 请复测</code><code>指派 #100004 张三</code></dd>
+                        </dl>
+                        <p>多条查询每页显示 6 条摘要，发送「#编号」可直达查看完整字段。任务和缺陷编号相同时，改状态/评论/指派需指定「任务」或「缺陷」。</p>
+                        <p>将相应写入清单设为「群内选择清单」即可启用群内新建，选定具体清单可将其标为推荐。收到草稿卡片后，可在 10 分钟内回复「选择清单 #编号 / 清单名」、「字段名=新值」或「0 / ok」确认提交。「自动提交」适用于改状态、评论与指派。</p>
+                      </details>
+                    </fieldset>
+                  </form>
+                  <template id="groupBotBindings">
+                    <section class="api-intake-group"><h4>群与提交人</h4>
+                      <label class="api-setting-row"><span>允许的群 ID</span><input name="room_id" maxlength="256" placeholder="接入平台提供的群会话 ID"></label>
+                      <label class="api-setting-row"><span>允许的发送者 ID</span><input name="sender_id" maxlength="256" placeholder="群内发送者的平台账号 ID"></label>
+                      <label class="api-setting-row"><span>绑定项目成员</span><select name="submitter_id" data-project-option="submitter_id"><option value="">选择项目成员</option></select></label>
+                    </section>
+                    <section class="api-intake-group"><h4>唤醒与提交</h4>
+                      <label class="api-setting-row"><span>唤醒方式</span><select name="wake_mode"><option value="mention">@机器人</option><option value="keyword">指定关键词</option></select></label>
+                      <label class="api-setting-row" data-wake-word hidden><span>唤醒词</span><input name="wake_word" maxlength="64" placeholder="例如 项目助手"></label>
+                      <label class="api-setting-row"><span>任务写入清单</span><select name="task_list_id" data-project-option="task_list_id"><option value="">不创建任务</option></select></label>
+                      <label class="api-setting-row"><span>缺陷写入清单</span><select name="bug_list_id" data-project-option="bug_list_id"><option value="">不提交缺陷</option></select></label>
+                      <label class="api-setting-row"><span>提交方式</span><select name="submit_mode"><option value="confirm">群内确认后提交</option><option value="auto">自动提交</option></select></label>
+                    </section>
+                  </template>
+                </div>
+              </section>
+            </div>
+            <div class="tab-panel" data-tab-panel="notification-message-settings">
+              <section class="data-panel notification-message-settings-panel">
+                <div class="panel-head"><h2>消息设置</h2></div>
+                <div class="notification-message-settings-body">
+                  <section class="advanced-settings-panel" aria-label="消息设置">
+                    <div class="advanced-settings-row advanced-desktop-notification-row">
+                      <label for="desktopNotificationEnabled">桌面通知</label>
+                      <button type="button" id="grantDesktopPermission" class="text-button" hidden>允许浏览器通知</button>
+                      <label class="advanced-settings-switch" aria-label="桌面通知">
+                        <input id="desktopNotificationEnabled" data-advanced-notification-desktop data-advanced-notification-setting="desktopEnabled" type="checkbox" checked />
+                        <span class="advanced-settings-switch-track" aria-hidden="true"></span>
+                      </label>
+                    </div>
+                    <label class="advanced-settings-row advanced-settings-switch">
+                      <span>邮件通知</span>
+                      <input data-advanced-notification-email data-advanced-notification-setting="emailEnabled" type="checkbox" />
+                      <span class="advanced-settings-switch-track" aria-hidden="true"></span>
+                    </label>
+                    <fieldset class="advanced-sound-settings" aria-label="通知声音">
+                      <label class="advanced-settings-row advanced-settings-switch"><span>全部静音</span><input data-advanced-notification-sound data-advanced-notification-setting="sound" type="radio" name="notificationSound" value="none" /><span class="advanced-settings-switch-track" aria-hidden="true"></span></label>
+                      <label class="advanced-settings-row advanced-settings-switch"><span>Knock brush 🔊</span><input data-advanced-notification-sound data-advanced-notification-setting="sound" type="radio" name="notificationSound" value="knock-brush" checked /><span class="advanced-settings-switch-track" aria-hidden="true"></span></label>
+                      <label class="advanced-settings-row advanced-settings-switch"><span>Hi flowers hit 🔊</span><input data-advanced-notification-sound data-advanced-notification-setting="sound" type="radio" name="notificationSound" value="hi-flowers-hit" /><span class="advanced-settings-switch-track" aria-hidden="true"></span></label>
+                    </fieldset>
+                    <label class="advanced-settings-row advanced-settings-switch">
+                      <span>免打扰</span>
+                      <input data-advanced-notification-do-not-disturb data-advanced-notification-setting="doNotDisturb" type="checkbox" />
+                      <span class="advanced-settings-switch-track" aria-hidden="true"></span>
+                    </label>
+                  </section>
+                </div>
+              </section>
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
+
+    <!-- Modals -->
+    <div id="bugCreateModal" class="modal-overlay defect-create-modal" hidden>
+      <div class="modal-box defect-create-modal-box" role="dialog" aria-modal="true" aria-labelledby="bugCreateModalTitle" aria-describedby="bugCreateModalHint" tabindex="-1">
+        <div class="modal-head defect-create-modal-head">
+          <div>
+            <h3 id="bugCreateModalTitle">新建缺陷</h3>
+            <p id="bugCreateModalHint">填写缺陷信息后使用底部按钮创建</p>
+          </div>
+          <button type="button" class="modal-close" data-modal-close="bugCreateModal" title="关闭" aria-label="关闭新建缺陷弹窗">
+            <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
+        <form id="bugForm" class="modal-body defect-create-modal-body defect-create-split-form" aria-busy="false">
+          <section class="bug-create-main-panel">
+            <div class="mac-template-bar" role="group" aria-label="缺陷预设模板">
+              <span class="mac-template-label">快捷模板</span>
+              <button type="button" class="mac-template-pill" data-bug-template="crash">崩溃闪退</button>
+              <button type="button" class="mac-template-pill" data-bug-template="api">接口异常</button>
+              <button type="button" class="mac-template-pill" data-bug-template="ui">UI / 交互问题</button>
+            </div>
+            <div class="bug-create-field-row bug-create-title-row bug-create-main-title" data-bug-create-field="title">
+              <label class="sr-only" for="bugCreateTitle">标题</label>
+              <input id="bugCreateTitle" name="title" maxlength="255" autocomplete="off" placeholder="输入缺陷标题" required />
+            </div>
+            <div class="bug-create-field-row bug-create-rich-row bug-create-main-rich" data-bug-create-field="description">
+              <label id="bugCreateDescriptionLabel" class="sr-only">描述</label>
+              <div class="bug-rich-text" data-bug-rich-text-editor data-bug-rich-text-label="描述">
+                <div class="bug-rich-text-toolbar" data-bug-rich-text-toolbar role="toolbar" aria-labelledby="bugCreateDescriptionLabel"></div>
+                <div class="bug-rich-text-editable" data-bug-rich-text-editable contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="bugCreateDescriptionLabel"></div>
+                <textarea name="description" data-bug-rich-text-input hidden></textarea>
+              </div>
+            </div>
+          </section>
+          <aside class="bug-create-side-panel">
+            <h4 id="bugCreateSidebarTitle">基础信息</h4>
+            <div class="bug-create-field-row" data-bug-create-field="project_id">
+            <span class="bug-create-field-icon" data-bug-create-icon="project" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3.5 6.5h6l1.8 2H20.5v9.8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2Z"/><path d="M3.5 8.5h17"/></svg></span>
+            <label for="bugCreateProject">项目</label>
+            <select id="bugCreateProject" name="project_id" data-project-picker></select>
+          </div>
+          <div class="bug-create-field-row" data-bug-create-field="assignee_id">
+            <span class="bug-create-field-icon" data-bug-create-icon="person" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.25"/><path d="M5.5 20c.8-3.2 3.1-5 6.5-5s5.7 1.8 6.5 5"/></svg></span>
+            <span class="bug-create-field-label" id="bugCreateAssigneeLabel">负责人</span>
+            <div class="bug-create-assignee-picker global-assignee-field" data-global-assignee-field>
+              <select id="bugCreateAssignee" name="assignee_id" data-bug-assignee-picker data-global-assignee-source hidden aria-hidden="true" tabindex="-1"></select>
+              <button type="button" class="bug-create-assignee-trigger global-assignee-trigger" data-global-assignee-trigger data-assignee-scope="bug-create" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="bugCreateAssigneeLabel bugCreateAssigneeValue">
+                <span id="bugCreateAssigneeValue" class="bug-create-assignee-value" data-global-assignee-value>-空-</span>
+              </button>
+            </div>
+          </div>
+          <div class="bug-create-field-row" data-bug-create-field="type">
+            <span class="bug-create-field-icon" data-bug-create-icon="type" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m4.5 5.5 7.5 0 7.5 7.5-7 7-8-8Z"/><circle cx="8.5" cy="9.5" r="1"/></svg></span>
+            <label for="bugCreateType">类型</label>
+            <span class="bug-create-value-picker" data-bug-create-value-picker="type">
+              <span class="bug-create-value-tag" data-bug-create-value-tag aria-hidden="true"></span>
+              <select id="bugCreateType" name="type" data-bug-create-tone-select required>
+                <option value="功能">功能</option>
+                <option value="界面">界面</option>
+                <option value="性能">性能</option>
+                <option value="安全">安全</option>
+                <option value="兼容">兼容</option>
+                <option value="协议">协议</option>
+                <option value="弱网">弱网</option>
+                <option value="接口">接口</option>
+                <option value="SDK">SDK</option>
+              </select>
+            </span>
+          </div>
+          <div class="bug-create-field-row" data-bug-create-field="is_reproducible">
+            <span class="bug-create-field-icon" data-bug-create-icon="reproducible" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="m8.7 12 2.1 2.1 4.5-4.5"/></svg></span>
+            <label for="bugCreateReproducible">是否必现</label>
+            <span class="bug-create-value-picker" data-bug-create-value-picker="is_reproducible">
+              <span class="bug-create-value-tag" data-bug-create-value-tag aria-hidden="true"></span>
+              <select id="bugCreateReproducible" name="is_reproducible" data-bug-create-tone-select>
+                <option value="true" selected>是</option>
+                <option value="false">否</option>
+              </select>
+            </span>
+          </div>
+          <div class="bug-create-field-row" data-bug-create-field="platforms">
+            <span class="bug-create-field-icon" data-bug-create-icon="platform" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="12" rx="1.5"/><path d="M9 20h6M12 16.5V20"/></svg></span>
+            <label for="bugCreatePlatforms">平台</label>
+            <details id="bugCreatePlatforms" class="bug-create-platform-picker" data-bug-platform-picker>
+              <summary><span class="bug-create-value-tag" data-bug-platform-summary data-bug-create-value-tag data-bug-create-tone="neutral">请选择平台</span></summary>
+              <div class="bug-create-platform-options" role="group" aria-label="平台">
+                <label><input type="checkbox" name="platforms" value="iOS" /> <span>iOS</span></label>
+                <label><input type="checkbox" name="platforms" value="Android" /> <span>Android</span></label>
+                <label><input type="checkbox" name="platforms" value="PC" /> <span>PC</span></label>
+              </div>
+            </details>
+          </div>
+          <div class="bug-create-field-row" data-bug-create-field="severity">
+            <span class="bug-create-field-icon" data-bug-create-icon="severity" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 4.5 20 19.5H4Z"/><path d="M12 9v4.5M12 16.5v.1"/></svg></span>
+            <label for="bugCreateSeverity">严重级别</label>
+            <span class="bug-create-value-picker" data-bug-create-value-picker="severity">
+              <span class="bug-create-value-tag" data-bug-create-value-tag aria-hidden="true"></span>
+              <select id="bugCreateSeverity" name="severity" data-bug-create-tone-select>
+                <option value="blocker">阻塞</option>
+                <option value="critical">严重</option>
+                <option value="major" selected>一般</option>
+                <option value="minor">轻微</option>
+                <option value="suggestion">建议</option>
+              </select>
+            </span>
+          </div>
+          <div class="bug-create-field-row" data-bug-create-field="priority">
+            <span class="bug-create-field-icon" data-bug-create-icon="priority" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="m8.7 12 2.1 2.1 4.5-4.5"/></svg></span>
+            <label for="bugCreatePriority">优先级</label>
+            <span class="bug-create-value-picker" data-bug-create-value-picker="priority">
+              <span class="bug-create-value-tag" data-bug-create-value-tag aria-hidden="true"></span>
+              <select id="bugCreatePriority" name="priority" data-bug-create-tone-select>
+                <option value="P0">P0</option>
+                <option value="P1">P1</option>
+                <option value="P2" selected>P2</option>
+                <option value="P3">P3</option>
+              </select>
+            </span>
+          </div>
+          <div class="bug-create-field-row" data-bug-create-field="found_version_id">
+            <span class="bug-create-field-icon" data-bug-create-icon="version" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4.5l3 1.8"/></svg></span>
+            <label for="bugCreateVersion">发现版本</label>
+            <select id="bugCreateVersion" name="found_version_id" data-bug-version-picker><option value="0">未指定</option></select>
+          </div>
+          <section class="bug-create-attachment-section" aria-labelledby="bugCreateAttachmentLabel">
+            <div class="bug-create-attachment-row">
+              <span class="bug-create-field-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m8.2 12.7 6.1-6.1a3 3 0 0 1 4.2 4.2l-7.4 7.4a4.5 4.5 0 0 1-6.4-6.4l6.7-6.7"/></svg></span>
+              <span id="bugCreateAttachmentLabel" class="bug-create-field-label">附件</span>
+              <input type="file" name="attachments" data-bug-create-attachment-input multiple hidden />
+              <button type="button" class="bug-create-attachment-add" data-bug-create-attachment-trigger aria-label="添加附件" title="添加附件">+</button>
+            </div>
+            <div class="defect-attachment-draft bug-create-attachment-draft" data-bug-attachment-draft="create" aria-live="polite" hidden></div>
+          </section>
+          </aside>
+        </form>
+        <div class="modal-foot defect-create-modal-foot">
+          <p class="defect-form-error" data-bug-form-error="create" aria-live="polite" hidden></p>
+          <div class="defect-create-submit-actions">
+            <button type="button" form="bugForm" class="modal-btn-cancel" data-bug-submit-intent="continue">创建并继续</button>
+            <button type="button" form="bugForm" class="modal-btn-save" data-bug-submit-intent="close">创建缺陷</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="taskCreateModal" class="modal-overlay" hidden>
+      <div class="modal-box is-wide task-create-modal-box" role="dialog" aria-modal="true" aria-labelledby="taskCreateModalTitle">
+        <div class="modal-head">
+          <h3 id="taskCreateModalTitle">新建任务</h3>
+        </div>
+        <form id="taskForm" class="modal-body form-grid task-create-modal-form">
+          <div class="mac-template-bar mac-template-bar--full" role="group" aria-label="任务预设模板">
+            <span class="mac-template-label">快捷模板</span>
+            <button type="button" class="mac-template-pill" data-task-template="feature">功能开发</button>
+            <button type="button" class="mac-template-pill" data-task-template="release">发版 Checklist</button>
+            <button type="button" class="mac-template-pill" data-task-template="troubleshoot">问题排查</button>
+          </div>
+          <input name="project_id" type="hidden" />
+          <label>
+            任务标题
+            <input name="title" placeholder="输入任务标题，回车确认" required />
+          </label>
+          <label id="taskCreateAssigneeLabel">
+            负责人
+            <span class="global-assignee-field" data-global-assignee-field>
+              <select name="assignee_id" data-task-assignee-picker data-global-assignee-source hidden aria-hidden="true" tabindex="-1"></select>
+              <button type="button" class="global-assignee-trigger" data-global-assignee-trigger data-assignee-scope="task-create" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="taskCreateAssigneeLabel taskCreateAssigneeValue">
+                <span id="taskCreateAssigneeValue" data-global-assignee-value>-空-</span>
+              </button>
+            </span>
+          </label>
+          <label>
+            优先级
+            <select name="priority">
+              <option value="P0">P0</option>
+              <option value="P1">P1</option>
+              <option value="P2" selected>P2</option>
+              <option value="P3">P3</option>
+              <option value="P4">最低</option>
+            </select>
+          </label>
+          <label>
+            任务清单
+            <select name="task_list_id" data-task-list-picker></select>
+          </label>
+          <label>
+            开始时间
+            <input name="start_date" type="hidden" />
+            <button type="button" class="task-create-date-trigger" data-global-date-trigger data-date-scope="task-form" data-date-entity-type="task" data-date-entity-id="new" data-date-field-key="start_date" aria-label="选择开始时间">选择开始时间</button>
+          </label>
+          <label>
+            结束时间
+            <input name="due_date" type="hidden" />
+            <button type="button" class="task-create-date-trigger" data-global-date-trigger data-date-scope="task-form" data-date-entity-type="task" data-date-entity-id="new" data-date-field-key="due_date" aria-label="选择结束时间">选择结束时间</button>
+          </label>
+          <div data-task-custom-date-fields="create"></div>
+          <label>
+            创建人
+            <input name="created_by" readonly />
+          </label>
+          <label>
+            创建时间
+            <input name="created_at" type="datetime-local" readonly />
+          </label>
+        </form>
+        <div class="modal-foot task-create-modal-foot">
+          <button type="button" class="modal-btn-cancel" data-modal-close="taskCreateModal">取消</button>
+          <button type="submit" form="taskForm" class="modal-btn-save">创建任务</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="userCreateModal" class="modal-overlay" hidden>
+      <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="userCreateModalTitle">
+        <div class="modal-head">
+          <h3 id="userCreateModalTitle">新增用户</h3>
+          <button type="button" class="modal-close" data-modal-close="userCreateModal" title="关闭" aria-label="关闭新增用户弹窗">
+            <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
+        <form id="userForm">
+          <div class="modal-body">
+            <div class="form-group">
+              <label for="userUsername">用户名</label>
+              <input id="userUsername" name="username" placeholder="例如：charlie" required />
+              <p id="userUsernameError" role="alert" hidden></p>
+            </div>
+            <div class="form-group">
+              <label for="userDisplayName">显示名称</label>
+              <input id="userDisplayName" name="display_name" placeholder="例如：测试人员 Charlie" required />
+            </div>
+            <div class="form-group">
+              <label for="userEmail">邮箱</label>
+              <input id="userEmail" name="email" type="email" placeholder="charlie@example.local" required />
+            </div>
+            <div class="form-group" id="userPasswordGroup">
+              <label for="userPassword">初始密码</label>
+              <input id="userPassword" name="password" type="password" placeholder="至少 6 位" required />
+            </div>
+            <div class="form-group">
+              <label for="userCompanyRole">公司角色</label>
+              <select id="userCompanyRole" name="company_role">
+                <option value="member">成员</option>
+                <option value="guest">外部成员</option>
+                <option value="project_admin">项目管理员</option>
+                <option value="admin">项目拥有者</option>
+                <option value="super_admin">企业管理员</option>
+              </select>
+            </div>
+          </div>
+          <div class="modal-foot" style="display: flex; justify-content: flex-end; gap: 8px;">
+            <button type="button" class="modal-btn-cancel" data-modal-close="userCreateModal">取消</button>
+            <button id="userFormSubmitButton" class="primary-button" type="submit">创建用户</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <div id="projectCreateModal" class="modal-overlay" hidden>
+      <div class="modal-box is-wide project-edit-modal-box" role="dialog" aria-modal="true" aria-labelledby="projectCreateModalTitle">
+        <div class="modal-head project-edit-modal-head">
+          <div class="project-edit-modal-title">
+            <label class="project-edit-image-upload" for="projectCreateImageInput" title="上传项目图片">
+              <input id="projectCreateImageInput" class="sr-only" type="file" accept="image/png,image/jpeg,image/webp" />
+              <img id="projectCreateImagePreview" alt="项目图片预览" hidden />
+              <span id="projectCreateImagePlaceholder" class="project-edit-image-placeholder" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="22" height="22" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="4" width="18" height="16" rx="2" />
+                  <circle cx="8.5" cy="9" r="1.5" />
+                  <path d="m4 17 4.5-4.5 3.5 3 2.5-2.5 5.5 5" />
+                </svg>
+              </span>
+              <span class="project-edit-image-badge" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 4v12M4 10h12" /></svg></span>
+            </label>
+            <div class="project-edit-modal-copy">
+              <h3 id="projectCreateModalTitle">新建项目</h3>
+              <p>填写项目基础信息，创建后将同步更新项目列表。</p>
+            </div>
+          </div>
+          <button type="button" class="modal-close" data-modal-close="projectCreateModal" title="关闭" aria-label="关闭新建项目弹窗">
+            <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
+        <form id="projectCreateForm" class="modal-body project-edit-modal-form">
+          <label>
+            <span>项目名称</span>
+            <input name="name" placeholder="请输入项目名称" required />
+          </label>
+          <label>
+            <span>项目编码</span>
+            <input name="code" placeholder="请输入项目编码" required />
+          </label>
+          <label class="project-edit-field-full">
+            <span>项目描述</span>
+            <textarea name="description" rows="5" placeholder="请输入项目目标、范围或补充说明"></textarea>
+          </label>
+          <p id="projectCreateSaveFeedback" class="project-edit-save-feedback" role="alert" hidden></p>
+        </form>
+        <div class="modal-foot project-edit-modal-foot">
+          <button type="button" class="modal-btn-cancel" data-modal-close="projectCreateModal">取消</button>
+          <button id="projectCreateSaveButton" type="submit" form="projectCreateForm" class="modal-btn-save">创建项目</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="projectEditModal" class="modal-overlay" hidden>
+      <div class="modal-box is-wide project-edit-modal-box" role="dialog" aria-modal="true" aria-labelledby="projectEditModalTitle">
+        <div class="modal-head project-edit-modal-head">
+          <div class="project-edit-modal-title">
+            <label class="project-edit-image-upload" for="projectEditImageInput" title="上传项目图片">
+              <input id="projectEditImageInput" class="sr-only" type="file" accept="image/png,image/jpeg,image/webp" />
+              <img id="projectEditImagePreview" alt="项目图片预览" hidden />
+              <span id="projectEditImagePlaceholder" class="project-edit-image-placeholder" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="22" height="22" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="4" width="18" height="16" rx="2" />
+                  <circle cx="8.5" cy="9" r="1.5" />
+                  <path d="m4 17 4.5-4.5 3.5 3 2.5-2.5 5.5 5" />
+                </svg>
+              </span>
+              <span class="project-edit-image-badge" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 4v12M4 10h12" /></svg></span>
+            </label>
+            <div class="project-edit-modal-copy">
+              <h3 id="projectEditModalTitle">编辑项目</h3>
+              <p>维护项目基础信息，保存后将同步更新项目数据。</p>
+            </div>
+          </div>
+          <button type="button" class="modal-close" data-modal-close="projectEditModal" title="关闭" aria-label="关闭编辑项目弹窗">
+            <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
+        <form id="projectEditForm" class="modal-body project-edit-modal-form">
+          <input name="project_id" type="hidden" />
+          <input name="status" type="hidden" />
+          <label>
+            <span>项目名称</span>
+            <input name="name" placeholder="请输入项目名称" required />
+          </label>
+          <label>
+            <span>项目编码</span>
+            <input name="code" placeholder="请输入项目编码" required />
+          </label>
+          <label class="project-edit-field-full">
+            <span>项目描述</span>
+            <textarea name="description" rows="5" placeholder="请输入项目目标、范围或补充说明"></textarea>
+          </label>
+          <p id="projectEditSaveFeedback" class="project-edit-save-feedback" role="alert" hidden></p>
+        </form>
+        <div class="modal-foot project-edit-modal-foot">
+          <button type="button" class="modal-btn-cancel" data-modal-close="projectEditModal">取消</button>
+          <button id="projectEditSaveButton" type="submit" form="projectEditForm" class="modal-btn-save">保存修改</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="projectDeleteModal" class="modal-overlay" hidden>
+      <div class="modal-box project-delete-modal-box" role="dialog" aria-modal="true" aria-labelledby="projectDeleteModalTitle">
+        <div class="modal-head project-delete-modal-head">
+          <div>
+            <h3 id="projectDeleteModalTitle">删除项目</h3>
+            <p>删除后项目将从所有列表中移除。</p>
+          </div>
+          <button type="button" class="modal-close" data-modal-close="projectDeleteModal" title="关闭" aria-label="关闭删除项目弹窗">
+            <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
+        <div class="modal-body project-delete-modal-body">
+          <p>确认删除项目“<strong id="projectDeleteName"></strong>”吗？关联数据将保留，但无法在页面直接恢复。</p>
+        </div>
+        <div class="modal-foot project-delete-modal-foot">
+          <button type="button" class="modal-btn-cancel" data-modal-close="projectDeleteModal">取消</button>
+          <button id="projectDeleteConfirmButton" type="button" class="modal-btn-danger">确认删除</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="profileModal" class="modal-overlay" hidden>
+      <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="profileModalTitle">
+        <div class="modal-head">
+          <h3 id="profileModalTitle">修改资料</h3>
+          <button class="modal-close" data-modal-close="profileModal" title="关闭">
+            <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
+        <form id="profileForm" class="modal-body">
+          <div class="form-group">
+            <label for="profileName">显示名称</label>
+            <input type="text" id="profileName" name="profileName" placeholder="输入新的显示名称" required />
+          </div>
+          <div class="form-group">
+            <label for="profileRole">当前角色</label>
+            <input type="text" id="profileRole" name="profileRole" disabled value="项目拥有者" />
+          </div>
+        </form>
+        <div class="modal-foot">
+          <button type="button" class="modal-btn-cancel" data-modal-close="profileModal">取消</button>
+          <button type="submit" form="profileForm" class="modal-btn-save">保存修改</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="manageDashboardModal" class="modal-overlay" hidden>
+      <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="manageDashboardModalTitle" style="max-width: 400px;">
+        <div class="modal-head">
+          <h3 id="manageDashboardModalTitle">管理工作台卡片</h3>
+          <button class="modal-close" data-modal-close="manageDashboardModal" title="关闭">
+            <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
+        <div class="modal-body">
+          <p style="margin-bottom: 16px; color: var(--app-text-muted); font-size: 14px;">开启或关闭你不希望在工作台中显示的数据卡片模块。</p>
+
+          <div class="manage-cards-list" style="display: flex; flex-direction: column; gap: 12px; margin-bottom: 24px;">
+            <style>
+              .widget-toggle-item { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; background: var(--bg-surface); border: 1px solid var(--border-light); border-radius: 8px; transition: border-color 0.2s; }
+              .widget-toggle-item:hover { border-color: var(--border-medium); }
+              .widget-toggle-info { display: flex; align-items: center; gap: 12px; }
+              .widget-toggle-icon { display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 6px; background: var(--brand-50); color: var(--brand-600); }
+              .widget-toggle-name { font-weight: 500; color: var(--text-primary); font-size: 14px; }
+
+              .custom-switch { position: relative; display: inline-block; width: 36px; height: 20px; }
+              .custom-switch input { opacity: 0; width: 0; height: 0; }
+              .custom-switch .slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: var(--border-medium); transition: .3s; border-radius: 20px; }
+              .custom-switch .slider:before { position: absolute; content: ""; height: 16px; width: 16px; left: 2px; bottom: 2px; background-color: white; transition: .3s; border-radius: 50%; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+              .custom-switch input:checked + .slider { background-color: var(--app-brand); }
+              .custom-switch input:checked + .slider:before { transform: translateX(16px); }
+            </style>
+
+            <div class="widget-toggle-item">
+              <div class="widget-toggle-info">
+                <div class="widget-toggle-icon" style="background:var(--brand-50); color:var(--brand-600);">
+                  <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none"><path d="M3 3v18h18"/><path d="M18.7 8l-5.1 5.2-2.8-2.8L7 14.3"/></svg>
+                </div>
+                <span class="widget-toggle-name">工作概览</span>
+              </div>
+              <label class="custom-switch">
+                <input type="checkbox" class="toggle-card-checkbox" data-widget-id="metrics" checked>
+                <span class="slider"></span>
+              </label>
+            </div>
+
+            <div class="widget-toggle-item">
+              <div class="widget-toggle-info">
+                <div class="widget-toggle-icon">
+                  <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+                </div>
+                <span class="widget-toggle-name">我的待办</span>
+              </div>
+              <label class="custom-switch">
+                <input type="checkbox" class="toggle-card-checkbox" data-widget-id="work" checked>
+                <span class="slider"></span>
+              </label>
+            </div>
+
+            <div class="widget-toggle-item">
+              <div class="widget-toggle-info">
+                <div class="widget-toggle-icon">
+                  <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></svg>
+                </div>
+                <span class="widget-toggle-name">我的项目</span>
+              </div>
+              <label class="custom-switch">
+                <input type="checkbox" class="toggle-card-checkbox" data-widget-id="projects" checked>
+                <span class="slider"></span>
+              </label>
+            </div>
+
+            <div class="widget-toggle-item">
+              <div class="widget-toggle-info">
+                <div class="widget-toggle-icon">
+                  <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+                </div>
+                <span class="widget-toggle-name">最近动态</span>
+              </div>
+              <label class="custom-switch">
+                <input type="checkbox" class="toggle-card-checkbox" data-widget-id="activity" checked>
+                <span class="slider"></span>
+              </label>
+            </div>
+
+            <div class="widget-toggle-item">
+              <div class="widget-toggle-info">
+                <div class="widget-toggle-icon">
+                  <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+                </div>
+                <span class="widget-toggle-name">通知中心</span>
+              </div>
+              <label class="custom-switch">
+                <input type="checkbox" class="toggle-card-checkbox" data-widget-id="notifications" checked>
+                <span class="slider"></span>
+              </label>
+            </div>
+            <div class="widget-toggle-item">
+              <div class="widget-toggle-info">
+                <div class="widget-toggle-icon" style="background:var(--cyan-50); color:var(--cyan-600);">
+                  <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+                </div>
+                <span class="widget-toggle-name">快捷导航</span>
+              </div>
+              <label class="custom-switch">
+                <input type="checkbox" class="toggle-card-checkbox" data-widget-id="quicklinks">
+                <span class="slider"></span>
+              </label>
+            </div>
+
+            <div class="widget-toggle-item">
+              <div class="widget-toggle-info">
+                <div class="widget-toggle-icon" style="background:var(--purple-50); color:var(--purple-600);">
+                  <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+                </div>
+                <span class="widget-toggle-name">进度概览</span>
+              </div>
+              <label class="custom-switch">
+                <input type="checkbox" class="toggle-card-checkbox" data-widget-id="progress">
+                <span class="slider"></span>
+              </label>
+            </div>
+          </div>
+
+          <button type="button" class="ghost-button" id="btnResetDashboardLayout" style="width: 100%; justify-content: center; color: var(--text-tertiary); border: 1px dashed var(--border-medium);">
+            <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+            一键恢复默认布局
+          </button>
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="modal-btn-save" data-modal-close="manageDashboardModal" style="width: 100%;">完成</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="passwordModal" class="modal-overlay" hidden>
+      <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="passwordModalTitle">
+        <div class="modal-head">
+          <h3 id="passwordModalTitle">修改密码</h3>
+          <button class="modal-close" data-modal-close="passwordModal" title="关闭">
+            <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
+        <form id="passwordForm" class="modal-body" novalidate>
+          <div class="form-group">
+            <label for="oldPassword">旧密码</label>
+            <input type="password" id="oldPassword" name="oldPassword" autocomplete="current-password" placeholder="请输入当前密码" required />
+          </div>
+          <div class="form-group">
+            <label for="newPassword">新密码</label>
+            <input type="password" id="newPassword" name="newPassword" autocomplete="new-password" placeholder="请输入新密码" required />
+          </div>
+          <div class="form-group">
+            <label for="confirmPassword">确认新密码</label>
+            <input type="password" id="confirmPassword" name="confirmPassword" autocomplete="new-password" placeholder="请再次输入新密码" required />
+          </div>
+          <p id="passwordFormError" role="alert" hidden></p>
+        </form>
+        <div class="modal-foot">
+          <button type="button" class="modal-btn-cancel" data-modal-close="passwordModal">取消</button>
+          <button type="submit" form="passwordForm" class="modal-btn-save">提交修改</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="taskDetailBackdrop" class="task-detail-backdrop" hidden aria-hidden="true"></div>
+    <div id="taskContextMenu" class="task-context-menu" role="menu" hidden>
+      <button type="button" class="task-context-menu__item" role="menuitem" data-task-context-action="share">
+        <svg class="task-context-menu__icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M10.5 2.5 14 5.75 10.5 9V6.9H7.75a4.25 4.25 0 0 0-4.25 4.25v.35A5.8 5.8 0 0 1 9.3 5.3h1.2V2.5Z" fill="currentColor"/><path d="M3 13.5h8.5" fill="none" stroke="currentColor" stroke-linecap="round"/></svg>
+        <span>分享</span>
+      </button>
+      <button type="button" class="task-context-menu__item task-context-menu__item--danger" role="menuitem" data-task-context-action="delete">
+        <svg class="task-context-menu__icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3.5 4.5h9M6 2.5h4m-5.5 2v9h7v-9" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"/><path d="M6.75 7v4m2.5-4v4" fill="none" stroke="currentColor" stroke-linecap="round"/></svg>
+        <span>删除</span>
+      </button>
+    </div>
+    <div id="bugContextMenu" class="task-context-menu" role="menu" aria-label="缺陷操作" hidden>
+      <button type="button" class="task-context-menu__item" role="menuitem" data-bug-context-action="share">
+        <svg class="task-context-menu__icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M10.5 2.5 14 5.75 10.5 9V6.9H7.75a4.25 4.25 0 0 0-4.25 4.25v.35A5.8 5.8 0 0 1 9.3 5.3h1.2V2.5Z" fill="currentColor"/><path d="M3 13.5h8.5" fill="none" stroke="currentColor" stroke-linecap="round"/></svg>
+        <span>分享</span>
+      </button>
+      <button type="button" class="task-context-menu__item task-context-menu__item--danger" role="menuitem" data-bug-context-action="delete">
+        <svg class="task-context-menu__icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3.5 4.5h9M6 2.5h4m-5.5 2v9h7v-9" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"/><path d="M6.75 7v4m2.5-4v4" fill="none" stroke="currentColor" stroke-linecap="round"/></svg>
+        <span>删除</span>
+      </button>
+    </div>
+    <aside id="taskDetailDrawer" class="task-detail-drawer" role="dialog" aria-modal="true" aria-labelledby="taskDetailDrawerTitle" hidden>
+      <header class="task-detail-drawer-head">
+        <h2 id="taskDetailDrawerTitle" class="task-detail-drawer-heading">任务详情</h2>
+        <button type="button" class="task-detail-header-status" data-task-detail-header-status aria-label="编辑任务状态">任务状态</button>
+        <button class="modal-close task-detail-drawer-close" type="button" data-task-detail-close aria-label="关闭任务详情">×</button>
+      </header>
+      <div id="taskDetailDrawerBody" class="task-detail-drawer-body" role="region" aria-label="任务详情内容">
+        <p class="task-detail-empty">未设置</p>
+      </div>
+    </aside>
+    <div class="bug-detail-media-preview" data-task-detail-media-preview hidden>
+      <div class="bug-detail-media-preview-dialog" role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="taskDetailMediaPreviewTitle">
+        <header class="bug-detail-media-preview-head">
+          <h3 id="taskDetailMediaPreviewTitle">附件预览</h3>
+          <button class="modal-close" type="button" data-task-detail-media-preview-close aria-label="关闭附件预览">×</button>
+        </header>
+        <div class="bug-detail-media-preview-stage" data-task-detail-media-preview-stage aria-live="polite">
+          <span>正在加载...</span>
+        </div>
+      </div>
+    </div>
+
+    <div id="bugDetailBackdrop" class="task-detail-backdrop bug-detail-backdrop" hidden aria-hidden="true"></div>
+    <aside id="bugDetailDrawer" class="task-detail-drawer bug-detail-drawer" role="dialog" aria-modal="true" aria-labelledby="bugDetailDrawerTitle" hidden>
+      <header class="task-detail-drawer-head bug-detail-drawer-head">
+        <div class="bug-detail-heading-copy">
+          <h2 id="bugDetailDrawerTitle" class="task-detail-drawer-heading">缺陷详情</h2>
+          <span id="bugDetailDrawerNumber" class="bug-detail-number"></span>
+        </div>
+        <button class="modal-close task-detail-drawer-close" type="button" data-bug-detail-close aria-label="关闭缺陷详情">×</button>
+      </header>
+      <div id="bugDetailDrawerBody" class="task-detail-drawer-body bug-detail-drawer-body" role="region" aria-label="缺陷详情内容">
+        <p class="task-detail-empty">正在加载...</p>
+      </div>
+      <div class="bug-detail-media-preview" data-bug-detail-media-preview hidden>
+        <div class="bug-detail-media-preview-dialog" role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="bugDetailMediaPreviewTitle">
+          <header class="bug-detail-media-preview-head">
+            <h3 id="bugDetailMediaPreviewTitle">附件预览</h3>
+            <button class="modal-close" type="button" data-bug-detail-media-preview-close aria-label="关闭附件预览">×</button>
+          </header>
+          <div class="bug-detail-media-preview-stage" data-bug-detail-media-preview-stage aria-live="polite">
+            <span>正在加载...</span>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <div id="taskAttachmentDeleteDialog" class="modal-overlay task-attachment-delete-dialog" hidden>
+      <div class="modal-box task-attachment-delete-dialog-box" role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="taskAttachmentDeleteDialogTitle" aria-describedby="taskAttachmentDeleteDialogDescription" aria-busy="false">
+        <div class="modal-head">
+          <h3 id="taskAttachmentDeleteDialogTitle">删除附件</h3>
+        </div>
+        <div class="modal-body">
+          <p id="taskAttachmentDeleteDialogDescription">确定删除附件“<strong id="taskAttachmentDeleteDialogName"></strong>”吗？删除后无法恢复。</p>
+        </div>
+        <div class="modal-foot">
+          <button id="taskAttachmentDeleteCancelButton" type="button" class="modal-btn-cancel">取消</button>
+          <button id="taskAttachmentDeleteConfirmButton" type="button" class="modal-btn-danger">删除</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="bugAttachmentDeleteDialog" class="modal-overlay task-attachment-delete-dialog bug-attachment-delete-dialog" hidden>
+      <div class="modal-box task-attachment-delete-dialog-box" role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="bugAttachmentDeleteDialogTitle" aria-describedby="bugAttachmentDeleteDialogDescription" aria-busy="false">
+        <div class="modal-head">
+          <h3 id="bugAttachmentDeleteDialogTitle">删除附件</h3>
+        </div>
+        <div class="modal-body">
+          <p id="bugAttachmentDeleteDialogDescription">确定删除附件“<strong id="bugAttachmentDeleteDialogName"></strong>”吗？删除后无法恢复。</p>
+          <p id="bugAttachmentDeleteDialogError" class="bug-attachment-delete-dialog-error" role="alert"></p>
+        </div>
+        <div class="modal-foot">
+          <button id="bugAttachmentDeleteCancelButton" type="button" class="modal-btn-cancel">取消</button>
+          <button id="bugAttachmentDeleteConfirmButton" type="button" class="modal-btn-danger">删除</button>
+        </div>
+      </div>
+    </div>
+
+    <aside id="taskDesktopReminder" class="task-desktop-reminder" aria-label="系统通知" hidden>
+      <button type="button" class="task-reminder-open" data-task-reminder-open>
+        <img src="/task-assistant.svg?v=2" alt="" width="44" height="44" />
+        <span class="task-reminder-copy" role="status"><strong data-task-reminder-title>任务助手</strong><span data-task-reminder-message></span></span>
+      </button>
+      <button type="button" class="task-reminder-close" data-task-reminder-close aria-label="关闭提醒">×</button>
+    </aside>
+    <div id="dateReminderToasts" class="date-reminder-toasts" aria-label="日期提醒"></div>
+    <div id="sessionExpiredNotice" role="alert" popover="manual" hidden>登录已过期，请重新登录。</div>
+    <script defer src="/vendor/gridstack-all.js?v=10.1.2"></script>
+  <p id="fieldLayoutSaveStatus" role="alert" hidden></p>
+    <script type="module" src="/app.js?v=20261209-light-only-v524"></script>
+  </body>
+</html>

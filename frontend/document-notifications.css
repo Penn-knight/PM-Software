@@ -1,0 +1,23 @@
+#office-notifications {
+  position:fixed;z-index:15;box-sizing:border-box;width:min(400px,calc(100vw - 16px));height:550px;max-height:calc(100dvh - 64px);
+  display:flex;flex-direction:column;overflow:auto;background:var(--bg-surface);color:var(--text-primary);
+  border:0;border-radius:8px;box-shadow:0 0 0 1px #1f232917,0 6px 24px #1f232923;
+  font:400 14px/22px -apple-system,BlinkMacSystemFont,"Helvetica Neue",Tahoma,"PingFang SC","Microsoft Yahei",Arial,sans-serif;
+}
+#office-notifications[hidden],#office-notifications [hidden],#office-notifications [role=status]:empty {display:none;}
+#office-notifications header {display:flex;flex:none;align-items:center;gap:12px;box-sizing:border-box;height:40px;padding:0 12px;border-bottom:1px solid var(--border-subtle);}
+#office-notifications h2 {margin:0 auto 0 0;font-family:inherit;font-size:14px;line-height:22px;font-weight:500;}
+#office-notifications button {padding:0;border:0;background:transparent;color:inherit;font:inherit;cursor:pointer;}
+#office-notifications [data-mute] {display:inline-flex;align-items:center;gap:4px;}
+#office-notifications [data-mute] svg {width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round;}
+#office-notifications button:disabled {color:var(--text-muted);cursor:default;}
+#office-notifications button:enabled:hover {color:var(--accent-text);}
+#office-notifications .office-notification-list {display:grid;overflow:auto;}
+#office-notifications .office-notification-list button {position:relative;display:grid;gap:4px;text-align:start;padding:12px 20px;overflow-wrap:anywhere;white-space:normal;}
+#office-notifications .office-notification-list button[data-unread=true]::before {content:"";position:absolute;left:7px;top:21px;width:5px;height:5px;border-radius:50%;background:var(--accent-primary);}
+#office-notifications .office-notification-list span {color:var(--text-secondary);font-size:13px;}
+.office-notification-empty {flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;box-sizing:border-box;padding:12px 28px 24px;text-align:center;}
+.office-notification-empty svg {display:block;flex:none;margin-bottom:8px;}
+.office-notification-empty strong {font-size:16px;font-weight:500;}
+.office-notification-empty p {margin:8px 0 0;color:var(--text-secondary);white-space:normal;}
+#office-notifications [role=status],#office-notifications [data-retry] {margin:8px 16px;}

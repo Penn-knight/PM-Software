@@ -1,0 +1,314 @@
+/* Application palette. Component themes and native controls share the resolved appearance. */
+:root, body.ui-a-theme {
+  color-scheme: light;
+  --bg-canvas: #EEF7F6;
+  --bg-surface: #FFFFFF;
+  --bg-surface-hover: #E2EFED;
+  --bg-surface-sunken: #EEF7F6;
+  --text-primary: #090B10;
+  --text-secondary: #4B5366;
+  --text-muted: #949EB2;
+  --border-subtle: #DAE2E1;
+  --border-strong: #C3D0CE;
+  --accent-primary: #2563EB;
+  --accent-hover: #1D4ED8;
+  --accent-subtle: #D5E4FF;
+  --accent-text: #1A45C2;
+  --success-base: #16A34A;
+  --success-subtle: #ECFDF3;
+  --success-strong: #15803D;
+  --lime-base: #69B800;
+  --lime-subtle: #E3F6C8;
+  --lime-strong: #2B6100;
+  --warning-base: #D97706;
+  --warning-subtle: #FFFBEB;
+  --warning-strong: #B45309;
+  --danger-base: #DC2626;
+  --danger-subtle: #FEF2F2;
+  --danger-strong: #B91C1C;
+  --on-accent: #FFFFFF;
+  --card-shadow: 0 1px 3px rgb(35 52 85 / 6%);
+  --overlay-shadow: 0 6px 24px rgb(35 52 85 / 12%);
+}
+
+/* Existing base styles, workspace components and macOS-style controls consume these aliases. */
+:root, body.ui-a-theme[data-appearance] {
+  --bg-body: var(--bg-canvas);
+  --bg-page: var(--bg-canvas);
+  --app-bg: var(--bg-canvas);
+  --ui-page: var(--bg-canvas);
+  --main: var(--bg-canvas);
+  --mac-context-bg: var(--bg-canvas);
+  --ui-context-surface: var(--bg-canvas);
+  --theme-tree: var(--bg-canvas);
+  --mac-rail-bg: var(--bg-canvas);
+  --ui-navigation-surface: var(--bg-canvas);
+  --sidebar-bg: var(--bg-canvas);
+  --rail: var(--bg-canvas);
+  --side: var(--bg-canvas);
+  --surface: var(--bg-surface);
+  --bg-elevated: var(--bg-surface);
+  --bg-overlay: var(--bg-surface);
+  --app-surface: var(--bg-surface);
+  --ui-surface: var(--bg-surface);
+  --mac-surface: var(--bg-surface);
+  --mac-card-head-bg: var(--bg-surface);
+  --ui-button-secondary-background: var(--bg-surface);
+  --bg-hover: var(--bg-surface-hover);
+  --soft: var(--bg-surface-hover);
+  --gray-75: var(--bg-surface-hover);
+  --mac-hover: var(--bg-surface-hover);
+  --mac-hover-pill: var(--bg-surface-hover);
+  --mac-row-hover: var(--bg-surface-hover);
+  --sidebar-hover: var(--bg-surface-hover);
+  --mac-surface-muted: var(--bg-surface-hover);
+  --ui-surface-soft: var(--bg-surface-hover);
+  --ui-button-secondary-hover-background: var(--bg-surface-hover);
+  --bg-subtle: var(--bg-surface-sunken);
+  --gray-25: var(--bg-surface-sunken);
+  --mac-surface-subtle: var(--bg-surface-sunken);
+  --ui-surface-subtle: var(--bg-surface-sunken);
+  --mac-table-head-bg: var(--bg-surface-sunken);
+  --ui-table-heading: var(--bg-surface-sunken);
+  --gray-50: var(--bg-canvas);
+  --text: var(--text-primary);
+  --app-text: var(--text-primary);
+  --ui-text: var(--text-primary);
+  --ui-text-primary: var(--text-primary);
+  --mac-ink-primary: var(--text-primary);
+  --gray-900: var(--text-primary);
+  --gray-800: var(--text-primary);
+  --ui-button-secondary-foreground: var(--text-primary);
+  --ui-button-secondary-hover-foreground: var(--text-primary);
+  --ui-navigation-text: var(--text-secondary);
+  --sidebar-text: var(--text-secondary);
+  --sidebar-icon: var(--text-secondary);
+  --ui-table-text: var(--text-secondary);
+  --ui-table-heading-text: var(--text-secondary);
+  --mac-table-head-fg: var(--text-secondary);
+  --ui-text-secondary: var(--text-secondary);
+  --mac-ink-secondary: var(--text-secondary);
+  --mac-secondary: var(--text-secondary);
+  --gray-700: var(--text-secondary);
+  --gray-600: var(--text-secondary);
+  --gray-500: var(--text-secondary);
+  --muted: var(--text-muted);
+  --text-disabled: var(--text-muted);
+  --text-tertiary: var(--text-muted);
+  --app-text-muted: var(--text-muted);
+  --ui-text-muted: var(--text-muted);
+  --mac-ink-tertiary: var(--text-muted);
+  --mac-ink-quaternary: var(--text-muted);
+  --gray-400: var(--text-muted);
+  --gray-300: var(--text-muted);
+  --border: var(--border-subtle);
+  --line: var(--border-subtle);
+  --app-line: var(--border-subtle);
+  --border-light: var(--border-subtle);
+  --gray-100: var(--border-subtle);
+  --ui-border: var(--border-subtle);
+  --ui-table-border: var(--border-subtle);
+  --ui-shell-border: var(--border-subtle);
+  --mac-divider: var(--border-subtle);
+  --mac-hairline: var(--border-subtle);
+  --mac-hairline-soft: var(--border-subtle);
+  --mac-card-head-border: var(--border-subtle);
+  --mac-table-head-border: var(--border-subtle);
+  --line-strong: var(--border-strong);
+  --border-medium: var(--border-strong);
+  --border-heavy: var(--border-strong);
+  --gray-200: var(--border-strong);
+  --ui-border-strong: var(--border-strong);
+  --mac-hairline-strong: var(--border-strong);
+  --ui-button-secondary-border: var(--border-strong);
+  --ui-button-secondary-hover-border: var(--border-strong);
+  --primary: var(--accent-primary);
+  --info: var(--accent-primary);
+  --blue-400: var(--accent-primary);
+  --blue-500: var(--accent-primary);
+  --brand-500: var(--accent-primary);
+  --app-brand: var(--accent-primary);
+  --ui-brand: var(--accent-primary);
+  --ui-primary: var(--accent-primary);
+  --ui-accent: var(--accent-primary);
+  --ui-info: var(--accent-primary);
+  --ui-selection-mark-color: var(--accent-primary);
+  --theme-accent: var(--accent-primary);
+  --theme-btn-bg: var(--accent-primary);
+  --ui-button-primary-background: var(--accent-primary);
+  --ui-button-primary-border: var(--accent-primary);
+  --mac-icon-blue: var(--accent-primary);
+  --mac-icon-indigo: var(--accent-primary);
+  --primary-hover: var(--accent-hover);
+  --primary-dark: var(--accent-hover);
+  --app-brand-dark: var(--accent-hover);
+  --blue-600: var(--accent-hover);
+  --brand-600: var(--accent-hover);
+  --blue-700: var(--accent-hover);
+  --brand-700: var(--accent-hover);
+  --ui-brand-hover: var(--accent-hover);
+  --ui-brand-active: var(--accent-hover);
+  --ui-button-primary-hover-background: var(--accent-hover);
+  --ui-button-primary-active-background: var(--accent-hover);
+  --bg-active: var(--accent-subtle);
+  --primary-light: var(--accent-subtle);
+  --blue-50: var(--accent-subtle);
+  --blue-100: var(--accent-subtle);
+  --blue-200: var(--accent-subtle);
+  --brand-50: var(--accent-subtle);
+  --brand-100: var(--accent-subtle);
+  --theme-selected: var(--accent-subtle);
+  --theme-rail: var(--accent-subtle);
+  --mac-selected-pill: var(--accent-subtle);
+  --mac-selected-pill-hover: var(--accent-subtle);
+  --mac-tag-theme-bg: var(--accent-subtle);
+  --sidebar-active: var(--accent-subtle);
+  --rail-active: var(--accent-subtle);
+  --ui-navigation-selected: var(--accent-subtle);
+  --ui-primary-navigation-selected: var(--accent-subtle);
+  --ui-button-link-hover-background: var(--accent-subtle);
+  --theme-ink: var(--accent-text);
+  --ui-primary-navigation-selected-text: var(--accent-text);
+  --ui-navigation-selected-text: var(--accent-text);
+  --text-link: var(--accent-text);
+  --sidebar-text-hover: var(--accent-text);
+  --ui-button-link-foreground: var(--accent-text);
+  --success: var(--success-base);
+  --green: var(--success-base);
+  --green-500: var(--success-base);
+  --ui-success: var(--success-base);
+  --ui-priority-low: var(--success-base);
+  --ui-priority-medium: var(--accent-primary);
+  --ui-priority-lowest: var(--lime-base);
+  --board-border-high: color-mix(in srgb, var(--warning-base) 14%, var(--border-subtle));
+  --board-border-urgent: color-mix(in srgb, var(--danger-base) 14%, var(--border-subtle));
+  --mac-icon-green: var(--success-base);
+  --status-green: var(--success-base);
+  --success-bg: var(--success-subtle);
+  --success-light: var(--success-subtle);
+  --green-50: var(--success-subtle);
+  --green-100: var(--success-subtle);
+  --success-text: var(--success-strong);
+  --green-600: var(--success-strong);
+  --warning: var(--warning-base);
+  --amber: var(--warning-base);
+  --amber-500: var(--warning-base);
+  --ui-warning: var(--warning-base);
+  --ui-priority-high: var(--warning-base);
+  --mac-icon-amber: var(--warning-base);
+  --mac-icon-orange: var(--warning-base);
+  --status-orange: var(--warning-base);
+  --status-yellow: var(--warning-base);
+  --warning-bg: var(--warning-subtle);
+  --warning-light: var(--warning-subtle);
+  --amber-50: var(--warning-subtle);
+  --amber-100: var(--warning-subtle);
+  --warning-text: var(--warning-strong);
+  --amber-600: var(--warning-strong);
+  --danger: var(--danger-base);
+  --red: var(--danger-base);
+  --red-500: var(--danger-base);
+  --ui-danger: var(--danger-base);
+  --ui-priority-urgent: var(--danger-base);
+  --ui-severity-blocker: var(--danger-base);
+  --mac-icon-red: var(--danger-base);
+  --ui-button-danger-background: var(--danger-base);
+  --ui-button-danger-border: var(--danger-base);
+  --status-red: var(--danger-base);
+  --danger-bg: var(--danger-subtle);
+  --danger-light: var(--danger-subtle);
+  --red-50: var(--danger-subtle);
+  --red-100: var(--danger-subtle);
+  --danger-text: var(--danger-strong);
+  --red-600: var(--danger-strong);
+  --ui-button-danger-hover-background: var(--danger-strong);
+  --ui-button-danger-link-foreground: var(--danger-strong);
+  --ui-button-primary-foreground: var(--on-accent);
+  --ui-button-danger-foreground: var(--on-accent);
+  --theme-on-accent: var(--on-accent);
+  --mac-tag-lime-bg: var(--lime-subtle);
+  --mac-tag-lime-fg: var(--lime-strong);
+  --mac-tag-lime-dot: var(--lime-base);
+  --mac-tag-green-bg: var(--success-subtle);
+  --mac-tag-green-fg: var(--success-strong);
+  --mac-tag-green-dot: var(--success-base);
+  --mac-tag-blue-bg: var(--accent-subtle);
+  --mac-tag-blue-fg: var(--accent-text);
+  --mac-tag-blue-dot: var(--accent-primary);
+  --mac-tag-teal-bg: var(--success-subtle);
+  --mac-tag-teal-fg: var(--success-strong);
+  --mac-tag-teal-dot: var(--success-base);
+  --mac-tag-purple-bg: var(--accent-subtle);
+  --mac-tag-purple-fg: var(--accent-text);
+  --mac-tag-purple-dot: var(--accent-primary);
+  --mac-tag-amber-bg: var(--warning-subtle);
+  --mac-tag-amber-fg: var(--warning-strong);
+  --mac-tag-amber-dot: var(--warning-base);
+  --mac-tag-red-bg: var(--danger-subtle);
+  --mac-tag-red-fg: var(--danger-strong);
+  --mac-tag-red-dot: var(--danger-base);
+  --mac-tag-blocker-bg: var(--danger-subtle);
+  --mac-tag-blocker-fg: var(--danger-strong);
+  --mac-tag-blocker-dot: var(--danger-base);
+  --mac-tag-gray-bg: var(--bg-surface-hover);
+  --mac-tag-gray-fg: var(--text-secondary);
+  --mac-tag-gray-dot: var(--text-muted);
+  --ui-shadow-card: var(--card-shadow);
+  --ui-shadow-popover: var(--overlay-shadow);
+  --mac-shadow-sheet: var(--overlay-shadow);
+  --mac-shadow-inspector: var(--overlay-shadow);
+  --shadow: var(--card-shadow);
+  --shadow-sm: var(--card-shadow);
+  --shadow-md: var(--overlay-shadow);
+  --shadow-lg: var(--overlay-shadow);
+}
+
+html[data-appearance] {
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+}
+
+/* The context icons use a mask filled by --icon-color. Both navigation levels
+   follow the same ink as their label, including the selected state. */
+body.ui-a-theme[data-appearance] .rail .rail-item .rail-symbol,
+body.ui-a-theme[data-appearance] .side-panel .menu-item .menu-icon {
+  --icon-color: var(--text-secondary);
+  --nav-icon-accent: var(--icon-color);
+  color: var(--icon-color) !important;
+}
+body.ui-a-theme[data-appearance] .rail .rail-item.active .rail-symbol,
+body.ui-a-theme[data-appearance] .side-panel .menu-item.active .menu-icon {
+  --icon-color: var(--accent-text);
+  color: var(--icon-color) !important;
+}
+
+body.ui-a-theme[data-appearance="light"] :is(#taskStructureSection, #bugStructureSection)
+  :is(.task-tree-heading > span, .task-tree-item:not(.active)) {
+  color: #000 !important;
+}
+
+body.ui-a-theme[data-appearance] :is(input, textarea, select) {
+  accent-color: var(--accent-primary);
+}
+body.ui-a-theme[data-appearance] ::placeholder {
+  color: var(--text-muted);
+  opacity: 1;
+}
+
+#sessionExpiredNotice {
+  position: fixed;
+  inset: 16px 0 auto;
+  width: fit-content;
+  max-width: calc(100vw - 32px);
+  margin: 0 auto;
+  padding: 10px 18px;
+  border: 1px solid var(--danger-strong);
+  border-radius: 8px;
+  background: var(--danger-strong);
+  color: var(--on-accent);
+  box-shadow: var(--overlay-shadow);
+  font-size: 14px;
+  font-weight: 600;
+  pointer-events: none;
+  z-index: 10000;
+}

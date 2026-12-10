@@ -1,0 +1,22 @@
+.git
+.gitignore
+.cache
+backend/.cache
+.gocache
+**/.gocache*
+.tmp-go-cache*
+.tmp-gocache*
+**/.tmp-gocache*
+**/__pycache__
+**/*.pyc
+.env
+*.log
+frontend/tests/
+# Local tool output and host executables are never inputs to the Linux image.
+**/.codex-tmp/
+**/*.exe
+graphify-out/
+.superpowers/
+.pytest_cache/
+**/.pytest_cache/
+

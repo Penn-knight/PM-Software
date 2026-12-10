@@ -1,0 +1,24 @@
+#bugListAddButton[hidden] { display:none; }
+body.ui-a-theme .defect-create-actions[hidden] { display:none; }
+
+/* Match task navigation typography and center icons independently of font glyphs. */
+body.ui-a-theme #bugListGroup .task-tree-heading {
+  font-family:var(--font);
+  line-height:var(--ui-sidebar-line-height);
+}
+body.ui-a-theme #bugListGroup :is(.task-tree-add, .task-list-toggle, .task-list-more-button):not([hidden]) {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  padding:0;
+  line-height:1;
+}
+body.ui-a-theme #bugListGroup :is(.task-tree-add, .task-list-more-button) > svg {
+  display:block;
+  width:16px;
+  height:16px;
+  flex:0 0 16px;
+  margin:0;
+  color:inherit;
+}
+

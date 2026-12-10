@@ -1,0 +1,88 @@
+@import url('./document-word-timeline.css?v=2');
+@import url('./document-word-text-drawing.css?v=2');
+
+.word-widget-dialog {
+  width: min(480px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  color: var(--text-primary);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  box-shadow: 0 8px 32px #1f232924;
+}
+.word-widget-dialog::backdrop { background: #1f232940; }
+.word-widget-dialog.word-widget-link { width: min(542px, calc(100vw - 16px)); border-radius: 6px; }
+.word-widget-link::backdrop { background: transparent; }
+.word-widget-link form { padding:16px; }
+.word-widget-link h2 { font-size:16px; font-weight:500; }
+.word-widget-link label { font-size:0; gap:0; }
+.word-widget-link input { font-size:14px; }
+.word-widget-dialog .word-widget-close { position:absolute; right:12px; top:12px; border:0; font-size:20px; padding:0 6px; }
+.word-widget-empty { text-align:center; margin:30px 0; color:var(--text-secondary); }
+.word-widget-dialog form { display: grid; gap: 16px; padding: 20px 24px; }
+.word-widget-dialog h2 { font-size: 18px; font-weight: 600; line-height: 1.5; margin: 0; }
+.word-widget-dialog label { display: grid; gap: 6px; font-size: 14px; }
+.word-widget-dialog :is(input,textarea,select) {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 7px 10px;
+  font: inherit;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+}
+.word-widget-dialog textarea { min-height: 140px; resize: vertical; }
+.word-widget-dialog footer { display: flex; gap: 8px; justify-content: flex-end; }
+.word-widget-dialog button, .word-widget-edit {
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  cursor: pointer;
+  font: inherit;
+  padding: 5px 14px;
+}
+.word-widget-dialog [type=submit] { background: var(--accent-primary); border-color: var(--accent-primary); color: var(--on-accent); }
+.word-widget-dialog [type=submit]:disabled { opacity: .45; cursor: default; }
+.word-widget-dialog :focus-visible, [data-word-widget] :focus-visible { outline: 2px solid #3370ff; outline-offset: 1px; }
+.word-page [data-word-widget] {
+  position: relative;
+  box-sizing: border-box;
+  max-width: 100%;
+  margin-block: 8px;
+  padding: 12px 16px;
+  border: 1px solid #dee0e3;
+  border-radius: 6px;
+  overflow-wrap: anywhere;
+}
+.word-widget-edit { position: absolute; top: 4px; right: 4px; padding: 3px 9px; font-size: 12px; }
+[data-word-widget]:not(:hover, :focus-within) > .word-widget-edit { opacity: 0; }
+.word-widget-frame { display: block; border: 0; width: 100%; height: 260px; }
+.word-widget-count { display:flex; align-items:flex-start; justify-content:safe center; gap:4px; padding:6px 0 2px; overflow-x:auto; color:#f08b1f; font-variant-numeric:tabular-nums; }
+.word-widget-count > span:not(.word-widget-count-unit) { font-size:26px; font-weight:600; line-height:52px; }
+.word-widget-count-unit { display:inline-flex; flex:none; flex-direction:column; align-items:center; gap:4px; }
+.word-widget-count-unit b { display:grid; place-items:center; box-sizing:border-box; min-width:52px; height:52px; padding:0 6px; border-radius:4px; background:#f7941d; color:white; line-height:1; font-size:24px; }
+.word-widget-count-unit small { font-size:13px; line-height:20px; }
+.word-widget-toc { display: grid; gap: 6px; }
+.word-widget-toc button { border: 0; color: var(--accent-text); background: transparent; font: inherit; text-align: left; cursor: pointer; }
+
+.word-page [data-word-widget]:has(> .word-html-panel) { padding: 0; border: 0; border-radius: 8px; overflow: hidden; background: #fff; }
+.word-html-panel { position: relative; display: grid; box-sizing: border-box; min-height: 368px; color: var(--text-primary); background: var(--bg-surface-hover); border: 1px solid var(--border-subtle); border-radius: 8px; }
+.word-html-welcome { display: flex; flex-direction: column; min-width: 0; padding: 24px; box-sizing: border-box; text-align: left; }
+.word-html-heading { max-width: 572px; margin: 0; font-size: 20px; line-height: 27px; font-weight: 600; }
+.word-html-welcome p { margin: 14px 0 16px; font-size: 16px; line-height: 24px; color: var(--text-secondary); }
+.word-html-panel button { padding: 4px 8px; border: 1px solid var(--border-subtle); border-radius: 6px; color: var(--text-primary); background: var(--bg-surface); font: inherit; font-size: 13px; cursor: pointer; }
+.word-html-panel button:hover { background: var(--bg-surface-hover); }
+.word-html-panel .word-html-upload { display: grid; flex: 1; place-items: center; min-width: 0; padding: 12px; color: var(--text-secondary); border: 1px dashed var(--border-subtle); border-radius: 8px; background: var(--bg-surface); font-size: 16px; line-height: 24px; }
+.word-html-upload-group { display: grid; grid-template-rows: 132px auto; place-items: center; width: min(256px, 100%); text-align: center; }
+.word-html-upload-sheet { position: relative; box-sizing: border-box; width: 78px; height: 56px; transform: rotate(-7deg); border: 2px dashed var(--border-subtle); border-radius: 8px; background: var(--bg-surface); }
+.word-html-upload-sheet::before, .word-html-upload-sheet::after { content: ''; position: absolute; top: 50%; left: 50%; width: 22px; height: 3px; border-radius: 2px; background: var(--text-muted); transform: translate(-50%, -50%); }
+.word-html-upload-sheet::after { transform: translate(-50%, -50%) rotate(90deg); }
+.word-html-tools { position: absolute; right: 8px; top: 8px; display: flex; gap: 6px; align-items: center; }
+.word-html-panel:not(:hover, :focus-within) .word-html-tools { opacity: 0; }
+.word-html-tools .word-html-full { width: 28px; height: 28px; padding: 0; line-height: 1; font-size: 18px; }
+.word-html-preview { width: 100%; height: 100%; min-height: 366px; box-sizing: border-box; border: 0; background: var(--bg-surface); }
+.word-html-panel.word-html-dragging { outline: 2px solid var(--accent-primary); outline-offset: -2px; }
+.word-html-message { position: absolute; left: 12px; bottom: 6px; color: var(--danger-strong); font-size: 13px; }
+.word-page [data-word-widget]:fullscreen { width: 100%; height: 100%; margin: 0; border-radius: 0; }
+[data-word-widget]:fullscreen > .word-html-panel { height: 100%; }

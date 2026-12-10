@@ -1,0 +1,312 @@
+项目性能优化与清理独立复检报告
+日期：2026-11-06
+工作区：D:\项目\PM-Software
+
+1. 复检结论与证据边界
+
+本轮重新检查当前源码、前次优化前备份、工程配置、静态引用和测试结果，
+没有把前次报告中的“已完成”直接视为通过。发现遗漏后已实际修复并验证。
+
+结论：通过已执行的前端静态检查、1,063 项前端单元测试、Go 静态检查、
+全部 Go 包测试、Windows 本机构建和 Linux amd64 交叉构建。
+完整质量入口仍失败：AI HTTP 测试超过 120 秒。不能标记全项目最终验收通过。
+
+遵循用户要求，没有启动应用服务器、Redis、MinIO、MySQL 或 AI 服务，
+没有更改业务数据库、用户上传附件、权限数据。没有新增或升级依赖。
+没有浏览器真实会话验证，因此不能声称所有页面、按钮、弹窗、表单、导航、
+控制台、网络资源和视觉效果均经过端到端验收。
+
+工作区原先已有大量未提交修改。本轮保留这些修改，未自动提交或回滚。
+性能基线是 .cache/performance-cleanup-before/ 的文件快照，
+本轮开始快照是 .cache/independent-review-before/，不是 Git HEAD。
+本报告中的前后比较限于能取得这两份快照的改动，不冒充整个历史版本差异审计。
+
+2. 扫描范围与项目现状
+
+文件清单：.cache/independent-review-files.json。
+本次扫描得到 839 个非忽略文件，13,588,866 字节（生成本报告前）。
+根目录 7，.github 1，ai-service 6，backend 208，docs 344，
+frontend 253，nginx 1，scripts 19。
+遵守 Git 忽略规则，排除了 .git、缓存、工具输出、编译临时目录等。
+该数字不是磁盘总占用，也不包含被忽略的业务上传目录。
+
+技术结构：原生 JavaScript ESM/HTML/CSS 前端；Go 后端；Python AI 服务。
+前端没有独立 bundle 构建；后端 go.mod 使用 Go 1.26，Go 类型检查包含在编译内。
+package.json 声明 Node >=22；本机复测 Node v22.22.2。
+现有质量入口是 scripts/check-quality.ps1，未关闭检查或放宽规则。
+
+静态依赖图：58 个顶层自有 JS 模块，另有 vendor/pinyin-pro.js 被静态引用；
+共 71 条静态依赖边，未检出循环。app.js 静态加载闭包为 57 个模块。
+未发现同一本地静态模块存在不同查询参数的重复导入版本。
+入口引用 11 个 CSS 文件；动态文档预览与用例导入单独检查。
+
+引用核对：检查 38 处 HTML/CSS、本地字面量动态导入和运行时文档库路径，
+缺失 0。企业注册页面的 / 链接由 backend/internal/app/app.go:226 的
+http.FileServer 提供 index.html，不是缺失文件。
+此扫描不覆盖任意动态拼接路径或实际 HTTP 响应。
+
+资源：frontend 生产目录内发现 4 个图片/图标资源，SHA-256 无完全重复。
+  assets/dark-gold-halo-1080.webp：29,688 字节；登录背景脚本使用。
+  assets/qforge-project-management-logo-transparent.png：351,325 字节；登录页使用。
+  assets/qforge-project-management-logo.png：1,542,346 字节；原始设计源文件，
+    docs/superpowers/specs/2026-07-10-login-transparent-logo-design.md:11
+    明确要求保留，不能据“当前页面不直接引用”删除。
+  favicon.svg：498 字节；主页面及预览页面使用。
+未在上述生产静态目录发现独立字体、音视频文件。用户附件不属于此清理范围。
+
+依赖：package.json 没有 npm 运行依赖；Go 使用标准库；本地 vendor 中
+GridStack、pinyin-pro、SheetJS、Mammoth 都有实际入口，许可证保留。
+Python 的 FastAPI、Pydantic 用于服务，Uvicorn 用于启动，httpx 用于 HTTP 测试。
+没有确认可删除的依赖。没有进行版本升级或漏洞库在线扫描。
+
+3. 发现的问题、实际修复及状态
+
+R1 / P2 / 已完全解决（本次核实的旧控件残留）
+位置：frontend/app.js 的任务详情关注人、日期事件分支；
+      frontend/styles-ui-system.css 的旧 follower/deadline 专属选择器。
+问题：前次删除旧渲染函数后，对应事件处理、辅助函数、状态和样式仍残留。
+依据：全生产代码检索无对应 DOM 生成入口；当前页面使用 detail-followers.js
+和共享日期面板。删除前追踪了事件属性、字符串引用、CSS 和相关测试。
+处理：再删除 7 个函数、1 个日期日历状态、旧事件分支和 43 个独占 CSS 规则块。
+保留仍有调用的关注人 picker、保存函数、提醒铃铛、当前子任务日期样式。
+验证：前端静态检查、完整 1,063 项单元测试通过；删除符号无生产残留引用。
+风险边界：没有浏览器截图回归，不将静态 CSS 断言等同于逐像素视觉验证。
+
+R2 / P2 / 已完全解决（文档预览模块重复实例）
+位置：frontend/app.js:16674、16770 及既有通用预览入口。
+问题：三个入口对同一 attachment-document-preview.js 使用两种版本 URL。
+不同 URL 会形成不同 ESM 实例，分散模块内部的文档库加载缓存。
+处理：三个入口统一使用 v=20260915-sheet-layout-v3；更新入口 app/CSS 缓存版本。
+验证：字面量动态导入路径存在且三个地址一致；现有文档预览测试包含在完整测试中。
+预计收益：避免这三个入口之间因 URL 不同形成的重复模块实例；没有测网络节省量。
+保留问题：SheetJS 的用例导入和预览仍分别走 import/经典 script 加载，
+并发首次打开是否重复下载须用真实网络面板进一步确认，未据此冒险合并加载器。
+
+R3 / P1 / 已完全解决（本次确认的 Redis 异常响应崩溃/错位风险）
+位置：backend/internal/cache/redis.go:75 的 readResponse。
+问题：bulk 长度为非法负数或长度加 2 溢出时可能导致分配错误；结束符未验证；
+将数组头当标量返回会留下后续响应，可能污染下一条命令的结果。
+处理：校验长度与溢出，按实际到达字节增长缓冲，验证完整长度和 CRLF，
+对不支持的数组明确返回错误，让 do 丢弃连接。
+验证：redis_test.go 新增 8 种响应的表驱动测试，涵盖正常、空、null、负数、
+极大长度、错误结束符、截断、数组；完整 Go 测试及后续定向测试通过。
+未改变正常标量响应和现有 API 签名。大规模真实 Redis 负载未实测。
+
+R4 / P2 / 已补齐验证（流式下载回归覆盖不足）
+位置：backend/internal/storage/minio_test.go；
+      backend/internal/app/attachment_stream_test.go。
+补充验证：403/404/503 上游错误限制读取错误体并关闭；416 范围响应由调用方转发；
+取消请求不重试；非项目成员的范围下载仍拒绝；过期 If-Range 返回完整本地文件。
+此前 full/range/suffix/416/未登录、元数据、取消上下文与不提前读流测试仍保留。
+全部定向测试通过。测试使用注入 Transport、net.Pipe 或进程内 HTTP handler，
+不启动服务。不等同于真实 MinIO、代理或浏览器视频播放集成测试。
+
+R5 / P3 / 已完全解决（依赖说明失真）
+位置：frontend/vendor/README.md。
+原说明称所有库只在文档预览时加载；实际 GridStack 与拼音库有启动加载入口。
+已改为分别说明实际加载时机，没有改变脚本加载顺序或库版本。
+
+本轮未发现已证实由前次清理导致的正式页面或 API 删除回归。
+这只是当前静态检查及自动化覆盖内的结论，不是对未运行场景的保证。
+本轮 CSS 清理过程中，首次脚本漏处理逗号选择器，被测试检出；已从本轮备份
+恢复该文件并重新按完整规则块清理，完整复跑通过，未遗留该问题。
+
+4. 已完成优化及历史冗余清单
+
+前次优化经本轮重新验证：
+  a. 用例模块/job 查找每次渲染建立索引并复用分类筛选结果，避免反复线性查找和 JSON 解析。
+     保持重复 ID 首项优先、数字/字符串 ID、错误 JSON 回退等输出行为。
+  b. 服务端附件由整文件读入内存改为流式输出，本地文件使用 ServeContent，保留鉴权。
+  c. Redis 写失败重连不再重复锁定 mutex；读写截止时间与坏连接清理有回归测试。
+  d. .dockerignore 排除本地宿主机可执行文件和工具临时产物。
+     此项是构建上下文排除，不是删除文件，也没有实际测量 Docker 镜像体积。
+
+前次删除的 12 个函数，均位于 frontend/app.js：
+  openTaskCreator、renderTaskTableAssignees、bugDetailPlatformSummary、
+  renderBugDetailRichText、openBugDetailDatePanel、renderTaskDetailFollowerSummary、
+  renderTaskDetailFollowerPopover、renderTaskDetailComment、renderTaskDetailDeadlineCalendar、
+  renderTaskDetailDeadlineQuickActions、renderTaskDetailDeadlineRow、renderTaskDetailCustomDateRows。
+
+本轮追加删除的 7 个函数：
+  taskDetailFollowerAvatar、toggleTaskDetailFollowerSummary、removeTaskDetailFollower、
+  taskDetailISODateAfter、taskDetailDateFromISO、taskDetailDateISO、
+  taskDetailDeadlineCalendarMonthDate。
+另删除 taskDetailDeadlineCalendarMonth 状态及对应 reset、旧事件分支。
+CSS：前次 11 个规则块，本轮再清理 43 个规则块；本轮 CSS 只删减 364 行，没有新增规则。
+
+没有删除完整正式页面、兼容路由、图片、图标、字体、音视频、JSON 或第三方依赖。
+没有移动目录或文件。ui-preview.html、dark-gold-preview.html、login-particle-preview.html
+是仍可用于验证的独立页面，不因没有业务导航入口而认定废弃。
+兼容路由、迁移脚本、设计源图、业务上传文件和无法证明无用的公共 API 保留。
+
+本轮修改文件（不含前次已有改动）：
+  frontend/app.js
+  frontend/styles-ui-system.css
+  frontend/index.html
+  frontend/tests/ui-design-system.test.mjs
+  frontend/vendor/README.md
+  backend/internal/cache/redis.go
+  backend/internal/cache/redis_test.go
+  backend/internal/storage/minio_test.go
+  backend/internal/app/attachment_stream_test.go
+新增交付报告：docs/performance-independent-review-2026-11-06.txt。
+.cache 下新增快照、清单、扫描脚本和验证日志，不作为生产入口或发布资源。
+
+5. 优化前后性能数据
+
+统一口径：优化前快照 → 前次清理后 → 本轮复检修复后；单位字节。
+  app.js                      1,118,698 → 1,108,264 → 1,101,866
+  styles-ui-system.css          437,204 →   435,415 →   428,091
+  test-case-review.js             5,501 →     6,632 →     6,632
+  test-case-library.js            7,882 →     8,000 →     8,000
+  index.html                   184,165 →   184,160 →   184,150
+  上述五文件合计             1,753,450 → 1,742,471 → 1,728,739
+  五文件 gzip 合计             333,968 →   332,213 →   330,308
+
+gzip 两侧均重新使用 Node v22.22.2 的 zlib 默认参数计算，不混用历史压缩引擎。
+累计净减 24,711 原始字节、3,660 gzip 字节；本轮新增净减 13,732/1,905 字节。
+JS 中两处索引模块小幅增长属于换取重复计算减少，不是所有文件都缩小。
+
+主入口静态模块闭包 + 入口 HTML + CSS + GridStack：
+  2,715,909 → 2,691,198 字节，约减少 0.91%。
+不包括图像和条件请求；不是实际 HTTP 传输量或完整页面资源瀑布。
+
+模块解析 CPU 基准本轮重跑：
+  1,000 模块 + 1,000 job + 10,000 用例，3 次预热，9 次采样中位数，含索引创建。
+  旧算法 5.407 ms → 新算法 0.275 ms，约 19.66 倍；输出一致性断言通过。
+  前次测得 5.612 → 0.334 ms，波动符合本机小型微基准特征。
+  这不是整页 DOM 渲染或用户交互耗时。
+
+16 MiB 模拟对象下载（Windows/386 Go，本机 CPU i5-12490F）：
+  3 轮、每轮 3 次操作。
+  缓冲路径分配 36,231,525～36,232,888 B/op；流式路径 38,834 B/op。
+  每操作分配量下降约 99.89%。不代表 RSS 降幅、真实网络吞吐或视频首帧时间。
+
+生产构建：本轮 Linux amd64 可执行文件为 14,237,160 字节。
+没有同目标架构的优化前可执行文件基线，不做不可靠的跨架构大小比较。
+没有执行 Docker 构建。
+
+尚无可比实测数据的项目：FCP/LCP、首屏可用时间、整页渲染帧率、
+新建任务/缺陷的 p50/p95、附件视频首帧、真实 API 延迟和浏览器堆占用。
+没有使用微基准或文件体积数字替代这些用户体验指标。
+
+6. 实际验证命令与功能回归范围
+
+完整质量入口：
+  环境：TEMP/TMP 指向工作区 .cache/quality-temp；GOCACHE 指向 .cache/go-performance；
+        PYTHONPATH 指向已有 .cache/ai-python-packages，没有安装新依赖。
+  pwsh -NoProfile -File scripts/check-quality.ps1
+  结果：退出 1，唯一报告失败项为 AI service tests 超过 120s。
+  该入口本次实际执行以下检查：
+    node --test scripts/check-frontend.test.mjs：7/7 通过。
+    node scripts/check-frontend.mjs：221 个文件语法、静态模块路径、大小写、导出链接通过。
+    node --test frontend/tests/*.test.mjs：1,063/1,063 通过，0 失败、0 跳过。
+    python scripts/check-python.py：6 文件通过。
+    python ai-service/check_dependencies.py：已配置的固定依赖版本检查通过。
+    pwsh -NoProfile -File scripts/check-powershell.ps1：13 文件语法通过。
+    pwsh -NoProfile -File scripts/test-powershell.ps1：无服务 Windows 启动夹具通过。
+      日志中的模拟 PID/端口信息来自假命令，未实际启动应用服务。
+    gofmt -l：无未格式化文件。
+    cd backend; go vet ./...：通过。
+    cd backend; go test ./... -count=1：所有包通过。
+      app 54.198s，store 21.428s；没有真实数据库集成连接。
+    cd backend; go build ./...：通过。
+    python scripts/run-python-tests.py：未通过，首个 HTTP 测试超时。
+
+补充附件边界测试后再次执行：
+  go test ./internal/storage ./internal/cache ./internal/app
+    -run 'Test(OpenObject|AttachmentRangeDownload|BulkResponse|WriteFailure|ReadTimeout|WriteTimeout)' -count=1
+  通过：storage/cache/app 三包。
+  go vet ./internal/cache ./internal/storage ./internal/app：通过。
+  gofmt -l 修改的四个 Go 文件：无输出。
+  CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build
+    -o ../.cache/independent-review-server-linux-amd64 ./cmd/server：通过，未运行产物。
+  git diff --check -- 本轮修改文件：通过；只有 Git 换行策略提示，没有空白错误。
+  node scripts/benchmark-case-modules.mjs：通过输出一致性断言。
+  go test ./internal/storage -run '^$' -bench BenchmarkObjectDownload
+    -benchmem -benchtime=3x -count=3：通过。
+  .cache/independent-review-inventory.py、independent-review-graph.mjs：清单和引用结果见第二节。
+
+功能回归已覆盖的自动化范围：
+  既有任务/缺陷生命周期、权限、日期设置、删除、活动评论附件、用例导入等 Go handler 测试；
+  前端模块/模拟 DOM 测试中的分享定位、状态流转、字段设置、日期、关注人、附件/文档预览等。
+  本轮没有更改 API 路由、请求数据结构、权限规则或业务实体字段。
+  index.html 只更新缓存版本；现有 UI 结构没有因本轮修复被删除。
+
+测试完整性检查：
+  没有修改 check-quality、check-frontend、CI 或依赖版本配置来获取通过；
+  没有新增 skip/only 或关闭规则。前端测试数量仍为 1,063。
+  旧控件的静态断言改为检查现用日期面板/关注人组件；子任务导航测试仅移除
+  已删除的旧日历状态断言，其余交互断言保留；后端新增异常/授权边界测试。
+  项目没有 TypeScript 类型检查或 ESLint/Prettier，不能宣称执行了这些检查。
+
+7. 部分解决、尚未解决及需保留项
+
+P1 / 尚未解决：AI HTTP 测试环境无法完成。
+  位置：ai-service/tests/test_service.py、scripts/run-python-tests.py。
+  本轮复现 120 秒超时；前次诊断栈位于 Windows asyncio 创建 socketpair 的 accept，
+  在业务请求执行之前，见 .cache/performance-ai-diagnostic.log。
+  该诊断是前次证据，不冒称本轮重新采集线程栈；本轮日志只证明超时再次出现。
+  需在可正常初始化 asyncio 的环境复跑。保留超时/失败结果，不削弱测试。
+  另有 Starlette 对 httpx TestClient 的弃用警告；本轮未贸然更换固定依赖。
+
+P1 / 部分解决：首屏及大型页面负载仍偏大。
+  位置：frontend/index.html:8、frontend/app.js、frontend/styles-ui-system.css。
+  仍同步声明多个全局 CSS，app 静态依赖闭包包含 57 模块，入口约 2.69 MB 原始文本。
+  本轮可证明少量体积下降，不能证明首屏已达到目标。
+  建议按真实瀑布和覆盖率分离非当前模块初始化；需回归所有导航/权限/缓存路径，风险中高。
+
+P1 / 尚未解决的架构成本：数据库 CLI 每次查询启动进程。
+  位置：backend/internal/store/mysql_process.go:29。
+  已有并发槽和上下文超时，但仍存在进程/连接开销；没有真实负载延迟数据。
+  连接池迁移需要新驱动和事务/转义/权限回归，不在没有集成环境时直接替换。
+
+P2 / 部分解决：用例页面全量 DOM 创建。
+  位置：frontend/test-case-library.js:82，rows.innerHTML = items.map(...).join('')。
+  索引优化减少计算，但所有行和事件绑定成本仍在；需实测大数据量后采用分页/虚拟化，
+  注意选择、序号、独立列宽、筛选和键盘行为兼容。
+
+P2 / 部分解决：附件端到端性能。
+  位置：frontend/app.js:16580、16720；backend/internal/storage/minio.go:46。
+  两个详情预览仍同时处理按钮集合，前端认证 blob 路径仍可能下载完整文件；
+  MinIO 默认 HTTP 客户端 30 秒总超时在流式读取时仍有效，慢客户端/大文件需验证。
+  当前仅证明服务端不整文件缓冲和单元测试范围内的 Range 行为。
+  需真实 MinIO、代理、慢网和视频播放测试后确定并发/超时策略，避免改坏鉴权或下载行为。
+
+P2 / 尚未解决的既有配置问题：Redis Password/DB 未在连接初始化中应用。
+  位置：backend/internal/cache/redis.go:263。
+  HGetAll 也明确返回未实现错误（同文件:230），当前没有找到生产调用方。
+  本轮修复解析和死锁，不宣称 Redis 客户端所有能力完整。
+  AUTH/SELECT、重连认证及数据库隔离需要独立兼容验证；没有删除这些公共 API。
+
+P3 / 保留：测试运行有 Node MODULE_TYPELESS_PACKAGE_JSON 提示。
+  位置：package.json。直接添加全局 type:module 会影响 vendor UMD/CommonJS 测试加载，
+  因此没有为消除警告贸然改变模块规则；这不是浏览器页面运行错误的证据。
+
+未验证而非“通过”：真实 UI 视觉、所有弹窗和交互、浏览器控制台、实际网络资源响应、
+外部服务集成、生产 API 性能。当前仍有大文件和相似业务代码，未发现足够证据
+将它们一律判为废弃；不能声称无用 CSS、重复业务逻辑或旧兼容代码已全部清零。
+
+8. 最终质量评估与留存产物
+
+已完全解决：本轮确认的旧控件残留、文档预览版本地址不统一、Redis 异常长度解析；
+已补齐：流式附件权限/错误/取消边界的自动化验证。
+部分解决：代码体积、用例计算、附件服务端内存；未证明所有页面体验已优化完成。
+尚未解决：AI HTTP 质量门禁、真实环境回归、上述较高风险的架构/配置问题。
+新引入问题：当前已执行检查未发现仍遗留的确定业务回归；未测场景仍不能排除。
+
+最终评价：本轮有可重复的局部性能收益和可追踪的安全清理，主应用编译与既有
+自动化覆盖内的功能检查通过；仍不具备“整个项目全面验收通过”的证据。
+建议先补齐 AI 测试环境和用户启动后的真实浏览器回归，再评估模块懒加载、
+大列表和数据库访问重构。疑似废弃内容继续保留，避免以清理名义损坏正式功能。
+
+证据文件：
+  .cache/independent-review-quality.log
+  .cache/independent-review-boundaries.log
+  .cache/independent-review-case-benchmark.json
+  .cache/independent-review-download-benchmark.log
+  .cache/independent-review-inventory.json（体积 gzip 使用 Node 默认参数复算）
+  .cache/independent-review-files.json
+  .cache/independent-review-graph.json
+  .cache/independent-review-before/
+  docs/performance-cleanup-2026-11-06.txt（前次执行明细，本报告不替代其历史记录）

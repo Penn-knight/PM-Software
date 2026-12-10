@@ -1,0 +1,20 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+const source = fs.readFileSync(new URL('../app.js', import.meta.url), 'utf8');
+test('bug status menu excludes retired verification status and preserves custom and completed states', () => {
+  const start = source.indexOf('function bugStatusSelectionOptions(');
+  assert.ok(start >= 0);
+  const end = source.indexOf('\nfunction ', start + 1);
+  const ctx = vm.createContext({});
+  vm.runInContext(source.slice(start, end), ctx);
+  const options = ['new','assigned','in_progress','fixed','ready_for_test','verified','closed','reopened','rejected','deferred'].map(id => ({id, active:true, built_in:true, semantic:['verified','closed','rejected'].includes(id)?'done':'in_progress'}));
+  const allowed = ctx.bugStatusSelectionOptions('assigned', options).map(x=>x.id);
+  assert.deepEqual(Array.from(allowed), options.filter(option=>option.id !== 'ready_for_test').map(option=>option.id));
+  assert.ok(!ctx.bugStatusSelectionOptions('ready_for_test', options).some(x=>x.id==='ready_for_test'));
+  const custom = [...options, {id:'custom',active:true,built_in:false,semantic:'in_progress'}];
+  assert.ok(ctx.bugStatusSelectionOptions('assigned',custom).some(x=>x.id==='custom'));
+  assert.ok(ctx.bugStatusSelectionOptions('custom',custom).some(x=>x.id==='closed'));
+  assert.ok(ctx.bugStatusSelectionOptions('custom',custom).some(x=>x.id==='fixed'));
+});

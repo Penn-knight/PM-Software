@@ -1,0 +1,30 @@
+.word-page img[data-word-drawing] { cursor: pointer; border: 1px solid var(--border,#dee0e3); border-radius: 6px; box-sizing: border-box; }
+.word-page img[data-word-drawing]:focus-visible { outline: 2px solid #3370ff; }
+dialog.word-drawing-dialog {
+  width: min(960px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); box-sizing: border-box;
+  padding: 0; border: 1px solid var(--border-subtle); border-radius: 10px; box-shadow: 0 10px 40px #1f232924;
+  background: var(--surface,white); color: var(--text,#1f2329);
+}
+.word-drawing-dialog::backdrop { background: #1f232944; }
+.word-drawing-dialog > header { padding: 14px 18px; border-bottom: 1px solid var(--border-subtle); font-size: 16px; }
+.word-drawing-toolbar,.word-drawing-properties,.word-drawing-dialog > footer {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding: 8px 14px;
+}
+.word-drawing-dialog button,.word-drawing-dialog select,.word-drawing-dialog textarea {
+  border: 1px solid #d8dbe2; border-radius: 5px; background: var(--surface,white); color: inherit;
+  min-height: 30px; padding: 4px 9px; font: inherit;
+}
+.word-drawing-dialog button { cursor: pointer; }
+.word-drawing-dialog button:disabled { opacity:.5; cursor:default; }
+.word-drawing-dialog button[aria-pressed="true"] { background: var(--accent-subtle); border-color:#85a9ff; color:var(--accent-hover); }
+.word-drawing-dialog button.primary-button { background:var(--accent-primary); border-color:var(--accent-primary); color:var(--on-accent); }
+.word-drawing-dialog canvas {
+  display:block; width: min(100%, calc(59dvh * 1.875)); height:auto; margin:auto;
+  box-sizing: border-box; touch-action: none; outline-offset:-2px; outline-color:#a2bfff;
+  border:1px solid var(--border-subtle);
+}
+.word-drawing-properties[hidden] { display:none; }
+.word-drawing-properties select { flex: 0 1 160px; min-width:80px; }
+.word-drawing-properties textarea { flex:1 1 180px; min-width:0; resize:vertical; }
+.word-drawing-dialog > footer { justify-content:flex-end; border-top:1px solid var(--border-subtle); }
+.word-drawing-dialog > footer small { margin-right:auto; color:var(--text-secondary,#646a73); }

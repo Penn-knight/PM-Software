@@ -1,0 +1,13 @@
+{
+  "name": "pm-software-quality",
+  "private": true,
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "check:frontend": "node scripts/check-frontend.mjs",
+    "test:frontend": "node --test frontend/tests/*.test.mjs",
+    "test:quality": "node --test scripts/check-frontend.test.mjs",
+    "test:powershell": "pwsh -NoProfile -File scripts/test-powershell.ps1",
+    "check:python": "python scripts/check-python.py",
+    "quality": "pwsh -NoProfile -File scripts/check-quality.ps1"
+  }
+}

@@ -1,0 +1,144 @@
+const assert=require('node:assert/strict');
+const path=require('node:path');
+const fs=require('node:fs/promises');
+const {chromium}=require('playwright');
+const JSZip=require('jszip');
+
+(async()=>{
+  const browser=await chromium.launch({channel:'msedge',headless:true});
+  try{
+    const page=await browser.newPage({viewport:{width:1150,height:720}}),origin='http://chart.test';
+    await page.route('**/*',route=>{
+      const u=new URL(route.request().url());
+      if(u.origin!==origin)return route.abort();
+      if(u.pathname==='/')return route.fulfill({contentType:'text/html',body:'<!doctype html><meta charset="utf-8"><main style="height:650px"></main>'});
+      return route.fulfill({path:path.join(__dirname,'..',u.pathname)});
+    });
+    await page.goto(origin);
+    await page.evaluate(async()=>{
+      const {createSpreadsheetEditor}=await import('/document-spreadsheet.js');
+      window.mount=async opts=>{window.book?.destroy();window.edits=0;window.book=await createSpreadsheetEditor({root:document.querySelector('main'),onChange:()=>window.edits++,...opts});};
+      const s={name:"项目'一",cells:{}};
+      for(const [i,row] of [['阶段','计划','完成'],['开发',18,15],['测试',12,14],['发布',4,2]].entries())
+        row.forEach((v,c)=>s.cells['ABC'[c]+(i+1)]={t:typeof v==='number'?'n':'s',v});
+      s.cells.A2.c=[{a:'测试',t:'共存的批注'}];
+      await mount({content:{version:1,order:['sheet-1'],sheets:{'sheet-1':s}}});
+    });
+    const grid=page.getByRole('grid');
+    await grid.locator('[data-address=A1]').click();
+    await grid.press('Shift+ArrowRight');await grid.press('Shift+ArrowRight');
+    for(let i=0;i<3;i++)await grid.press('Shift+ArrowDown');
+    await page.getByRole('button',{name:'菜单',exact:true}).click();
+    await page.getByRole('menuitem',{name:'插入',exact:true}).click();
+    await page.getByRole('menuitem',{name:'图表',exact:true}).click();
+    const panel=page.getByRole('dialog',{name:'工作表图表'}),range=panel.getByLabel('图表数据区域');
+    assert.equal(await range.inputValue(),'A1:C4');
+    await panel.getByLabel('图表标题').fill('用例 & 计划');
+    await panel.getByRole('button',{name:'保存图表'}).click();
+    await panel.locator('[data-chart-picker]').selectOption('');
+    await panel.getByLabel('图表类型').selectOption('line');await panel.getByLabel('图表标题').fill('完成趋势');
+    await panel.getByRole('button',{name:'保存图表'}).click();
+    await panel.getByRole('button',{name:'关闭图表'}).click();
+    const firstChart=grid.getByRole('region',{name:'用例 & 计划'}),secondChart=grid.getByRole('region',{name:'完成趋势'});
+    await secondChart.getByRole('img').waitFor();
+    await grid.evaluate(el=>{el.scrollTop=0;el.scrollLeft=0;});
+    const before=await firstChart.boundingBox();assert.ok(before&&before.width===560&&before.height===320);
+    assert.ok(await firstChart.evaluate(el=>{const r=el.getBoundingClientRect();return el.contains(document.elementFromPoint(r.left+40,r.top+60));}),'chart painted above normal cells');
+    await firstChart.locator('svg').dblclick();assert.equal(await panel.getByLabel('图表标题').inputValue(),'用例 & 计划');
+    await panel.getByRole('button',{name:'关闭图表'}).click();
+    await firstChart.locator('svg').evaluate(svg=>window.lastChartSVG=svg);
+    await grid.press('ArrowRight');await grid.press('ArrowLeft');
+    assert.equal(await firstChart.locator('svg').evaluate(svg=>svg===window.lastChartSVG),true,'ordinary selection reuses the plot');
+    await grid.evaluate(el=>{el.scrollLeft=80;el.scrollTop=64;});
+    const after=await firstChart.boundingBox();assert.equal(Math.round(before.x-after.x),80);assert.equal(Math.round(before.y-after.y),64);
+    await grid.evaluate(el=>{el.scrollTop=0;el.scrollLeft=0;});
+    await grid.locator('[data-address=B2]').click();const input=page.getByLabel('单元格内容或公式');
+    await input.fill('36');await input.press('Enter');
+    assert.equal(await firstChart.locator('svg').evaluate(svg=>svg===window.lastChartSVG),false,'values invalidate the saved chart plot');
+    await page.evaluate(()=>book.runChart());
+    assert.match(await panel.locator('output').innerText(),/计划 36/);
+    await panel.getByRole('button',{name:'关闭图表'}).click();
+    const lineOrigin=await secondChart.evaluate(n=>[n.offsetLeft,n.offsetTop]);
+    await firstChart.getByRole('button').click();
+    await panel.getByRole('button',{name:'删除图表'}).click();
+    await panel.getByRole('button',{name:'关闭图表'}).click();
+    assert.deepEqual(await secondChart.evaluate(n=>[n.offsetLeft,n.offsetTop]),lineOrigin,'deleting a sibling preserves this drawing anchor');
+    await grid.press('Control+z');
+    await page.locator('[data-action=add-sheet]').click();
+    assert.equal(await grid.locator('.sheet-grid-chart').count(),0,'charts belong to their worksheet');
+    await page.getByRole('tab',{name:"项目'一",exact:true}).click();
+    await firstChart.getByRole('img').waitFor();
+    // Capture the application's print document without invoking an OS printer.
+    await page.evaluate(()=>{
+      const editor=document.querySelector('.document-spreadsheet'),append=editor.append;
+      editor.append=function(...nodes){
+        append.apply(this,nodes);
+        const frame=nodes.find(n=>n.tagName==='IFRAME'&&n.title==='打印工作表');
+        if(frame){frame.contentWindow.print=()=>{window.printCalled=true;};delete this.append;}
+      };
+    });
+    await page.getByRole('button',{name:'菜单',exact:true}).click();
+    await page.getByRole('menuitem',{name:'表格',exact:true}).click();
+    await page.getByRole('menuitem',{name:'打印当前工作表',exact:true}).click();
+    await page.waitForFunction(()=>window.printCalled);
+    const printed=page.frameLocator('iframe[title="打印工作表"]');
+    assert.deepEqual(await printed.locator('table ~ section h2').allTextContents(),['用例 & 计划','完成趋势']);
+    assert.equal(await printed.locator('section svg').count(),2);
+    assert.deepEqual(await printed.locator('section figcaption').allTextContents(),['计划完成','计划完成']);
+    await page.locator('iframe[title="打印工作表"]').evaluate(el=>el.contentWindow.dispatchEvent(new Event('afterprint')));
+    const bytes=await page.evaluate(async()=>Array.from(new Uint8Array(await (await book.exportFile()).arrayBuffer())));
+    const zip=await JSZip.loadAsync(bytes);
+    const chart=await zip.file('xl/charts/pm1-1.xml').async('string');
+    assert.match(chart,/<c:barChart>/);assert.ok(chart.includes("'项目''一'!$B$2:$B$4"));assert.match(chart,/<c:v>36<\/c:v>/);
+    assert.match(await zip.file('xl/charts/pm1-2.xml').async('string'),/<c:lineChart>/);
+    if(process.argv[2])await fs.writeFile(process.argv[2],Buffer.from(bytes));
+    await page.evaluate(async bytes=>mount({blob:new Blob([new Uint8Array(bytes)])}),bytes);
+    assert.equal(await page.locator('.sheet-object-notice').count(),0,'known charts and ordinary comments are supported');
+    assert.equal((await firstChart.boundingBox()).x,before.x,'the XLSX drawing reopens at the same anchor');
+    await page.evaluate(()=>book.runChart());
+    assert.equal(await panel.getByLabel('图表标题').inputValue(),'用例 & 计划');
+    await panel.getByRole('button',{name:'删除图表'}).click();
+    assert.equal(await panel.getByLabel('图表标题').inputValue(),'完成趋势');
+    await panel.getByRole('button',{name:'关闭图表'}).click();
+    await grid.press('Control+z');assert.equal(await page.evaluate(()=>book.getContent().sheets['sheet-1'].charts.length),2);
+    await page.evaluate(async bytes=>mount({blob:new Blob([new Uint8Array(bytes)]),readOnly:true}),bytes);
+    await firstChart.getByRole('button',{name:'查看图表 用例 & 计划'}).click();
+    assert.equal(await panel.getByLabel('图表标题').getAttribute('readonly'),'');
+    await panel.getByRole('button',{name:'关闭图表'}).click();
+    await page.getByRole('button',{name:'菜单',exact:true}).click();
+    await page.getByRole('menuitem',{name:'查看',exact:true}).click();
+    await page.getByRole('menuitem',{name:'查看图表',exact:true}).click();
+    await panel.locator('[data-chart-picker]').selectOption({label:'完成趋势'});
+    assert.equal(await panel.getByLabel('图表类型').inputValue(),'line');assert.equal(await panel.getByRole('button',{name:'删除图表'}).count(),0);
+    assert.equal(await page.evaluate(()=>edits),0);
+    const drawingPart='xl/drawings/pm1.xml',chartPart='xl/charts/pm1-1.xml';
+    const xml=await zip.file(drawingPart).async('string');
+    zip.file(drawingPart,xml.replace(/ descr="PM-Software spreadsheet chart v1 [^"]*"/g,'').replace('5334000','6000000'));
+    zip.file(chartPart,chart.replace('<c:legendPos val="b"/>','<c:legendPos val="r"/>'));
+    const importFile=async bytes=>page.evaluate(async bytes=>mount({blob:new Blob([new Uint8Array(bytes)])}),Array.from(bytes));
+    const roundTrip=async()=>Buffer.from(await page.evaluate(async()=>Array.from(new Uint8Array(await (await book.exportFile()).arrayBuffer()))));
+    await importFile(await zip.generateAsync({type:'nodebuffer'}));
+    assert.equal(await page.locator('.sheet-object-notice').count(),0);
+    assert.equal(Math.round((await firstChart.boundingBox()).width),630,'applies external drawing size in EMUs');
+    assert.equal(await page.evaluate(()=>book.getContent().sheets['sheet-1'].charts.length),2);
+    await page.evaluate(()=>book.runChart());await panel.getByLabel('图表标题').fill('修改后的标题');
+    await panel.getByRole('button',{name:'保存图表'}).click();await panel.getByRole('button',{name:'关闭图表'}).click();
+    const changed=await JSZip.loadAsync(await roundTrip());
+    assert.match(await changed.file(chartPart).async('string'),/legendPos val="r"/);
+    assert.match(await changed.file(chartPart).async('string'),/修改后的标题/);
+    assert.match(await changed.file(drawingPart).async('string'),/cx="6000000"/);
+    zip.file(chartPart,chart.replace('<c:barDir val="col"/>','<c:barDir val="bar"/>'));
+    await importFile(await zip.generateAsync({type:'nodebuffer'}));
+    await page.locator('.sheet-object-notice').waitFor();
+    assert.deepEqual(await page.evaluate(()=>book.getContent().sheets['sheet-1'].charts.map(chart=>chart.type)),['line']);
+    if(process.argv[3]){
+      await importFile(await fs.readFile(process.argv[3]));
+      assert.equal(await page.locator('.sheet-object-notice').count(),0,'independent Excel writer');
+      assert.deepEqual(await page.evaluate(()=>book.getContent().sheets['sheet-1'].charts.map(c=>[c.type,c.range])),[['column','A1:C4'],['line','A1:C4']]);
+      await page.evaluate(()=>book.runChart());await panel.getByLabel('图表标题').fill('更新标题');
+      await panel.getByRole('button',{name:'保存图表'}).click();await panel.getByRole('button',{name:'关闭图表'}).click();
+      if(process.argv[4])await fs.writeFile(process.argv[4],await roundTrip());
+    }
+    console.log('PASS worksheet-anchored charts, visible grid SVG, scrolling, double-click, selection cache, worksheets, read-only, Excel round trip and advanced chart warning');
+  }finally{await browser.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});

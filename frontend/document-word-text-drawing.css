@@ -1,0 +1,95 @@
+.word-page [data-word-widget]:has(> .word-text-drawing) {
+  width: min(100%, 818px);
+  height: 280px;
+  padding: 0;
+  border: 1px solid var(--border-subtle);
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--bg-surface);
+}
+.word-text-drawing {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0,1fr) minmax(0,1fr);
+  height: 100%;
+  min-width: 0;
+}
+.word-text-drawing [hidden] { display:none; }
+.word-text-drawing[data-view=code],.word-text-drawing[data-view=diagram] {grid-template-columns:minmax(0,1fr);}
+.word-text-drawing[data-view=code] .word-text-drawing-code {border:0;}
+.word-text-drawing:fullscreen {width:100%;height:100%;background:var(--bg-surface);}
+.word-text-drawing-tools {
+  position:absolute;z-index:1;top:5px;right:7px;
+  display:flex;align-items:center;gap:8px;
+  color:var(--text-secondary);background:var(--bg-surface);
+  opacity:0;
+}
+.word-text-drawing:is(:hover,:focus-within,:fullscreen) .word-text-drawing-tools { opacity:1;pointer-events:auto; }
+.word-text-drawing-tools button,.word-text-drawing-menu button {
+  width:auto;height:24px;padding:2px 6px;border:0;border-radius:4px;
+  background:transparent;color:inherit;font:13px/20px -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif;cursor:pointer;
+}
+.word-text-drawing-tools button {width:22px;height:22px;padding:0;}
+.word-text-drawing-tools button svg {height:16px;width:16px;display:block;margin:auto;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;}
+.word-text-drawing-tools .word-text-drawing-select {
+  display:flex;align-items:center;justify-content:center;gap:5px;width:54px;height:26px;margin-right:9px;
+}
+.word-text-drawing-select::after {
+  content:'';display:inline-block;width:5px;height:5px;border-right:1px solid;border-bottom:1px solid;transform:translateY(-1px) rotate(45deg);
+}
+.word-text-drawing-tools button:hover,.word-text-drawing-menu button:hover,.word-text-drawing-tools [aria-expanded=true] {background:var(--bg-surface-hover);}
+.word-text-drawing-menu {
+  position:absolute;z-index:2;top:33px;display:grid;max-height:calc(100% - 41px);overflow-y:auto;
+  min-width:116px;padding:4px;background:var(--bg-surface);border:1px solid var(--border-subtle);border-radius:6px;box-shadow:0 4px 16px #1f232919;
+}
+.word-text-drawing-menu button {text-align:start;height:28px;white-space:nowrap;}
+.word-text-drawing-menu [aria-current=true] {color:var(--accent-hover);background:var(--accent-subtle);}
+.word-text-drawing-preview:focus {outline:0;}
+.word-text-drawing-code {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  border-right: 1px solid var(--border-subtle);
+}
+.word-text-drawing-code textarea,.word-text-drawing-gutter {
+  box-sizing: border-box;
+  font: 13px/22px Consolas, "SFMono-Regular", monospace;
+  letter-spacing: normal;
+  white-space: pre;
+}
+.word-text-drawing-gutter {
+  flex: none;
+  min-width: 37px;
+  padding: 24px 4px 0 8px;
+  text-align: right;
+  overflow: hidden;
+  color: var(--text-muted);
+  user-select: none;
+}
+.word-text-drawing-code textarea {
+  min-width: 0;
+  flex: 1;
+  height: 100%;
+  margin: 0;
+  padding: 24px 12px 16px 7px;
+  tab-size: 2;
+  border: 0;
+  border-radius: 0;
+  resize: none;
+  outline: none;
+  color: var(--text-primary);
+  background: transparent;
+}
+.word-page .word-text-drawing textarea:focus-visible { outline: none; }
+.word-text-drawing-preview {
+  position:relative;
+  z-index:0;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: 0;
+  color: var(--text-muted);
+  font: 14px/22px -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif;
+  text-align: center;
+}
+.word-text-drawing-preview iframe { display:block; width:100%; height:100%; border:0; }

@@ -1,0 +1,78 @@
+# ==========================================
+# 1. 屏蔽所有 AI 编程助手与工作流配置（不暴露 AI 工具链）
+# ==========================================
+.agents/
+.codex/
+.impeccable/
+.superpowers/
+.claude/
+.cursor/
+.windsurf/
+.gemini/
+GEMINI.md
+CLAUDE.md
+AGENTS.md
+graphify-out/
+.tmp-go*
+
+# ==========================================
+# 2. 屏蔽敏感环境变量与密钥（最高安全级别）
+# ==========================================
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.crt
+secrets.json
+
+# ==========================================
+# 3. 屏蔽本地缓存、日志与运行输出产物
+# ==========================================
+.cache/
+output/
+logs/
+setup.log
+*.log
+
+# ==========================================
+# 4. 屏蔽子目录 (frontend / backend / ai-service) 的依赖与构建产物
+# ==========================================
+# Node.js / 前端依赖与打包产物
+node_modules/
+dist/
+dist-ssr/
+build/
+.next/
+.nuxt/
+.vite/
+.turbo/
+
+# Python / AI-Service 虚拟环境与缓存
+venv/
+.venv/
+env/
+ENV/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Go / Java / Rust 后端编译产物
+bin/
+target/
+*.exe
+*.dll
+*.so
+
+# ==========================================
+# 5. 屏蔽操作系统与本地编辑器个人配置
+# ==========================================
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/
+*.swp

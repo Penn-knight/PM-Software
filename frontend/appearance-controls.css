@@ -1,0 +1,88 @@
+body.ui-a-theme .topbar .top-actions { justify-content: flex-end; }
+body.ui-a-theme #appearanceToggle {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid var(--border-subtle);
+  border-radius: 50%;
+  color: var(--text-secondary);
+  background: var(--bg-surface);
+  cursor: pointer;
+}
+body.ui-a-theme #appearanceToggle:hover {
+  background: var(--bg-surface-hover);
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+}
+#appearanceToggle svg {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#appearanceToggle .appearance-sun,
+html[data-appearance="dark"] #appearanceToggle .appearance-moon { display: none; }
+html[data-appearance="dark"] #appearanceToggle .appearance-sun { display: block; }
+
+body.ui-a-theme #accountThemeDialog {
+  box-sizing: border-box;
+  width: min(350px, calc(100vw - 32px));
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--ui-radius-dialog, 12px);
+  color: var(--text-primary);
+  background: var(--bg-surface);
+}
+#accountThemeDialog header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+#accountThemeTitle { margin: 0; color: var(--text-primary); font-size: 16px; }
+#accountThemeDialog .account-theme-options {
+  display: grid;
+  gap: 6px;
+  padding: 12px;
+  grid-template-columns: 1fr;
+}
+#accountThemeDialog [data-appearance-choice] {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 38px;
+  padding: 0 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--ui-radius-control, 8px);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+#accountThemeDialog [data-appearance-choice]:hover { background: var(--bg-surface-hover); }
+#accountThemeDialog [data-appearance-choice][aria-pressed="true"] {
+  background: var(--accent-subtle);
+  border-color: var(--accent-primary);
+  color: var(--accent-text);
+}
+#accountThemeDialog [aria-pressed="true"]::after {
+  content: "";
+  width: 14px;
+  height: 14px;
+  background: currentColor;
+  mask: var(--ui-selection-mark-icon) center / contain no-repeat;
+}
+body.ui-a-theme :is(#appearanceToggle, #accountThemeDialog [data-appearance-choice]):focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 2px;
+}

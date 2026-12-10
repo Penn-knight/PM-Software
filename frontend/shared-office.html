@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>共享文件</title>
+  <script src="/appearance.js?v=2"></script>
+  <link rel="stylesheet" href="/styles.css?v=20261204-semantic-appearance-v3">
+  <link rel="stylesheet" href="/styles-mac-colors.css?v=workbench-v20">
+  <link rel="stylesheet" href="/mac-interface.css?v=240">
+  <link rel="stylesheet" href="/document-office.css?v=49">
+  <link rel="stylesheet" href="/document-word-team.css?v=5">
+  <link rel="stylesheet" href="/document-word-base.css?v=5">
+  <link rel="stylesheet" href="/document-word-widgets.css?v=4">
+  <link rel="stylesheet" href="/document-word-drawing.css?v=2">
+  <style>
+    body.ui-a-theme { background: var(--bg-canvas); color: var(--text-primary); }
+    .share-entry {
+      max-width: 32rem; margin: 12vh auto; padding: 1.5rem; border-radius: 12px;
+      border: 1px solid var(--border-subtle); background: var(--bg-surface); box-shadow: var(--ui-shadow-card);
+    }
+    .share-entry [role="status"] { color: var(--text-secondary); }
+    .share-entry [role="status"][data-error] { color: var(--danger-strong); }
+    .share-entry input { background: var(--bg-surface-sunken); color: var(--text-primary); border-color: var(--border-strong); }
+    .share-entry .primary-button { background: var(--accent-primary); color: var(--on-accent); }
+    .share-entry .primary-button:hover { background: var(--accent-hover); }
+    .share-entry h1 { font-size: 1.25rem; overflow-wrap: anywhere; }
+  </style>
+  <link rel="stylesheet" href="/account-theme.css?v=18">
+</head>
+<body class="ui-a-theme">
+  <script>window.appAppearance.apply();</script>
+  <div id="sessionExpiredNotice" role="alert" popover="manual" hidden>登录已过期，请重新登录。</div>
+  <main class="share-entry">
+    <h1>共享文件</h1>
+    <p role="status">正在打开文件…</p>
+    <form hidden><label>分享密码 <input name="password" type="password" maxlength="64" autocomplete="off" required></label>
+      <button type="submit" class="primary-button">打开文件</button></form>
+  </main>
+  <script type="module" src="/shared-office.js?v=32"></script>
+</body>
+</html>

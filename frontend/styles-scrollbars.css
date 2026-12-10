@@ -1,0 +1,116 @@
+/* Shared native scrollbar appearance. Native scrolling, drag and keyboard
+   behavior stay intact; the grip is centered in the moving thumb itself. */
+:root {
+  --scrollbar-track:#eff4fa;
+  /* The 11px track has a 7px painted thumb. Matching its cross-axis
+     dimension keeps the grip centered without rounding a half-pixel offset. */
+  --scrollbar-grip:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='7' height='9' viewBox='0 0 7 9'%3E%3Cpath d='M1.5 1.5h4M1.5 4.5h4M1.5 7.5h4' fill='none' stroke='%2332536d' stroke-width='1' stroke-linecap='round'/%3E%3C/svg%3E");
+  --scrollbar-grip-horizontal:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='7' viewBox='0 0 9 7'%3E%3Cpath d='M1.5 1.5v4M4.5 1.5v4M7.5 1.5v4' fill='none' stroke='%2332536d' stroke-width='1' stroke-linecap='round'/%3E%3C/svg%3E");
+  --scrollbar-fill:linear-gradient(180deg,#8eb4ef 0%,#80cbd0 100%);
+  --scrollbar-fill-hover:linear-gradient(180deg,#78a3e0 0%,#65b7c1 100%);
+  --scrollbar-fill-active:linear-gradient(180deg,#5c8dce 0%,#459eac 100%);
+}
+
+/* Use the WebKit painting API in Chromium so standard scrollbar-color does
+   not replace the gradient and centered grip with a solid system thumb. */
+@supports selector(::-webkit-scrollbar) {
+  html, body, body * {
+    scrollbar-width:auto !important;
+    scrollbar-color:auto !important;
+  }
+}
+html::-webkit-scrollbar,
+body::-webkit-scrollbar,
+body *::-webkit-scrollbar {
+  width:11px !important;
+  height:11px !important;
+}
+html::-webkit-scrollbar-track,
+body::-webkit-scrollbar-track,
+body *::-webkit-scrollbar-track {
+  background:var(--scrollbar-track) !important;
+  border:0 !important;
+  border-radius:999px !important;
+}
+/* Start the native vertical track below the measured sticky table header. */
+.table-wrap.table-row-extension-surface::-webkit-scrollbar-track:vertical {
+  margin-top:var(--list-header-height, 0px);
+}
+.table-wrap.table-row-extension-surface::-webkit-scrollbar:vertical {
+  background:linear-gradient(to bottom,
+    var(--list-header-background, transparent) 0 calc(var(--list-header-height, 0px) - var(--list-header-border-width, 1px)),
+    var(--list-header-border-color, transparent) 0 var(--list-header-height, 0px),
+    transparent 0);
+}
+html::-webkit-scrollbar-thumb,
+body::-webkit-scrollbar-thumb,
+body *::-webkit-scrollbar-thumb {
+  min-height:32px !important;
+  min-width:32px !important;
+  border:2px solid transparent !important;
+  border-radius:999px !important;
+  background-color:transparent !important;
+  background-image:var(--scrollbar-grip),var(--scrollbar-fill) !important;
+  background-position:center center,center center !important;
+  background-size:auto,100% 100% !important;
+  background-repeat:no-repeat !important;
+  background-origin:padding-box !important;
+  background-clip:padding-box !important;
+  box-shadow:none !important;
+}
+html::-webkit-scrollbar-thumb:hover,
+body::-webkit-scrollbar-thumb:hover,
+body *::-webkit-scrollbar-thumb:hover {
+  background-image:var(--scrollbar-grip),var(--scrollbar-fill-hover) !important;
+}
+html::-webkit-scrollbar-thumb:active,
+body::-webkit-scrollbar-thumb:active,
+body *::-webkit-scrollbar-thumb:active {
+  background-image:var(--scrollbar-grip),var(--scrollbar-fill-active) !important;
+}
+/* Rotate only the grip on horizontal thumbs, including hover and drag. */
+html::-webkit-scrollbar-thumb:horizontal,
+body::-webkit-scrollbar-thumb:horizontal,
+body *::-webkit-scrollbar-thumb:horizontal {
+  background-image:var(--scrollbar-grip-horizontal),var(--scrollbar-fill) !important;
+}
+html::-webkit-scrollbar-thumb:horizontal:hover,
+body::-webkit-scrollbar-thumb:horizontal:hover,
+body *::-webkit-scrollbar-thumb:horizontal:hover {
+  background-image:var(--scrollbar-grip-horizontal),var(--scrollbar-fill-hover) !important;
+}
+html::-webkit-scrollbar-thumb:horizontal:active,
+body::-webkit-scrollbar-thumb:horizontal:active,
+body *::-webkit-scrollbar-thumb:horizontal:active {
+  background-image:var(--scrollbar-grip-horizontal),var(--scrollbar-fill-active) !important;
+}
+html::-webkit-scrollbar-button,
+body::-webkit-scrollbar-button,
+body *::-webkit-scrollbar-button {
+  display:none !important;
+  width:0 !important;
+  height:0 !important;
+}
+html::-webkit-scrollbar-corner,
+body::-webkit-scrollbar-corner,
+body *::-webkit-scrollbar-corner {
+  background:transparent !important;
+}
+
+/* Reveal each sidebar list's scrollbar on hover or keyboard focus. */
+body :is(#taskListItems, #bugListItems):not(:hover, :focus-visible, :has(:focus-visible)) {
+  scrollbar-color:transparent transparent;
+}
+body :is(#taskListItems, #bugListItems):not(:hover, :focus-visible, :has(:focus-visible))::-webkit-scrollbar-track,
+body.is-testcase-review #testCaseStructureSection .review-sidebar-slots:not(:hover, :focus-visible, :has(:focus-visible))::-webkit-scrollbar-track {
+  background:transparent !important;
+}
+body :is(#taskListItems, #bugListItems):not(:hover, :focus-visible, :has(:focus-visible))::-webkit-scrollbar-thumb,
+body.is-testcase-review #testCaseStructureSection .review-sidebar-slots:not(:hover, :focus-visible, :has(:focus-visible))::-webkit-scrollbar-thumb {
+  background:transparent !important;
+}
+
+@media (forced-colors:active) {
+  html::-webkit-scrollbar-track, body::-webkit-scrollbar-track, body *::-webkit-scrollbar-track { background:Canvas !important; }
+  html::-webkit-scrollbar-thumb, body::-webkit-scrollbar-thumb, body *::-webkit-scrollbar-thumb { background:ButtonText !important; background-clip:padding-box !important; }
+}

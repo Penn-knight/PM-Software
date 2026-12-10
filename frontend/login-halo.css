@@ -1,0 +1,123 @@
+/* Sign-in has its own dark-gold palette, independent of the workspace appearance. */
+body.is-login { background: #080706; height: auto; min-height: 100svh; overflow-y: auto; }
+body.is-login .app-shell { height: auto; min-height: 100svh; overflow: visible; }
+body.is-login .main-area { height: auto; min-height: 100svh; overflow: visible; }
+body.is-login .content-area { padding: 0; overflow: visible; }
+body.is-login #loginView { margin: 0; padding: 0; }
+#loginView {
+  --halo-base: #080706;
+  --halo-text: #f2ece0;
+  --halo-muted: #b4a794;
+  --halo-gold: #d4b582;
+  --halo-line: #55524d;
+  color-scheme: dark;
+  font-family: var(--font);
+  color: var(--halo-text);
+}
+#loginView * { box-sizing: border-box; }
+#loginView :is(button,input) { font: inherit; touch-action: manipulation; }
+#loginView button { cursor: pointer; }
+#loginView button:disabled { cursor: default; }
+#loginView button svg { color: inherit; }
+#loginView :focus-visible { outline: 2px solid #dcc194; outline-offset: 4px; }
+#loginView ::selection { background: #b8955d55; color: #fff5df; }
+#loginView .halo-screen { position: relative; isolation: isolate; min-height: 100svh; display: flex; flex-direction: column; overflow: hidden; background: var(--halo-base); }
+#loginView .halo-header { position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; padding: 28px clamp(24px,5vw,76px); gap: 24px; }
+#loginView .halo-brand { display: inline-flex; align-items: center; text-decoration: none; }
+#loginView .halo-brand-image { display: block; width: 230px; height: auto; filter: brightness(0) saturate(100%) invert(84%) sepia(26%) saturate(492%) hue-rotate(351deg) brightness(91%) contrast(86%); }
+#loginView .halo-layout { position: relative; z-index: 1; flex: 1; display: grid; grid-template-columns: minmax(0,1.08fr) minmax(0,1fr); align-items: center; gap: clamp(32px,7vw,104px); width: min(1130px,calc(100% - 128px)); margin: 0 auto 24px; padding: 24px 0 40px; }
+#loginView .halo-intro { position: absolute; left: clamp(24px,5vw,76px); bottom: 24px; }
+#loginView .halo-card { grid-column: 2; }
+#loginView .halo-intro h1 { margin: 0; color: #eee4d2; font-size: clamp(28px,3vw,43px); font-weight: 400; line-height: 1.48; letter-spacing: 1.1px; }
+#loginView .halo-intro p { color: var(--halo-muted); margin: 16px 0 0; font-size: 13px; line-height: 1.8; letter-spacing: .8px; }
+#loginView .halo-card { width: 100%; max-width: 410px; justify-self: end; padding: 38px 36px 29px; background: #201f1e; border: 1px solid #41403e; border-radius: 18px; box-shadow: 0 12px 36px rgb(0 0 0 / 18%); }
+#loginView .halo-card-heading { margin: -16px 0 8px; }
+#loginView .halo-card h2 { margin: 0 0 11px; color: var(--halo-text); font-size: 29px; line-height: 1.35; letter-spacing: 1px; font-weight: 500; }
+#loginView .halo-card-heading p { margin: 0; color: var(--halo-muted); font-size: 13px; line-height: 1.8; }
+#loginView #loginForm { display: block; padding: 0; margin: 0; }
+#loginView .halo-field { margin-top: 20px; }
+#loginView .halo-field:first-child { margin-top: 0; }
+#loginView .halo-field > label { display: block; color: #c1b8a9; font-size: 13px; line-height: 1.6; letter-spacing: .3px; margin-bottom: 9px; }
+#loginView .halo-input-wrap { position: relative; border: 1px solid var(--halo-line); border-radius: 8px; background: #292827; transition: border-color .18s,box-shadow .18s; }
+#loginView .halo-input-wrap:has(input[aria-invalid=true]) { border-color: #c58075; }
+#loginView .halo-input-wrap input { width: 100%; height: 48px; min-height: 48px; padding: 0 48px 0 42px; border: 0; outline: none; border-radius: 8px; background: transparent; box-shadow: none; color: #ede7dc; font-size: 14px; line-height: 1.4; caret-color: #dbc393; }
+#loginView .halo-input-wrap input::placeholder { color: #9e907d; opacity: 1; font-size: 13px; }
+/* The login form supplies its own accessible password visibility control. */
+#halo-password::-ms-reveal { display: none; }
+#loginView .halo-input-wrap input:-webkit-autofill { -webkit-text-fill-color: #ede7dc; caret-color: #dbc393; box-shadow: 0 0 0 60px #15110c inset; }
+#loginView .halo-field-icon { position: absolute; width: 17px; height: 17px; left: 14px; top: 15px; color: #ab9879; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+#loginView .halo-password-toggle { position: absolute; right: 1px; top: 1px; width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 5px; background: transparent; box-shadow: none; color: #b8a78e; }
+#loginView .halo-password-toggle:hover { color: #e1c99e; background: #e2c38c0a; }
+#loginView .halo-password-toggle svg { width: 18px; height: 18px; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+#loginView .halo-password-toggle .halo-eye-closed,
+#loginView .halo-password-toggle[aria-pressed=true] .halo-eye-open { display: none; }
+#loginView .halo-password-toggle[aria-pressed=true] .halo-eye-closed { display: block; }
+#loginView .halo-field-error { margin: 7px 0 0; color: #e5a295; font-size: 12px; line-height: 1.6; }
+#loginView .halo-form-options { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 12px 0 18px; }
+#loginView .halo-remember { display: inline-flex; align-items: center; gap: 8px; color: var(--halo-muted); font-size: 12px; cursor: pointer; min-height: 44px; margin: 0; }
+#loginView .halo-remember input { appearance: none; display: grid; place-content: center; flex: 0 0 16px; width: 16px; height: 16px; min-height: 0; margin: 0; padding: 0; border: 1px solid var(--halo-gold); border-radius: 3px; background: #0c0b09; cursor: pointer; box-shadow: none; }
+#loginView .halo-remember input::before { content: ""; width: 9px; height: 5px; border-left: 2px solid #251b0e; border-bottom: 2px solid #251b0e; transform: translateY(-1px) rotate(-45deg); visibility: hidden; }
+#loginView .halo-remember input:checked { background: var(--halo-gold); border-color: var(--halo-gold); }
+#loginView .halo-remember input:checked::before { visibility: visible; }
+#loginView .halo-remember input:disabled { opacity: .6; cursor: default; }
+@media (forced-colors: active) {
+  #loginView .halo-remember input { appearance: auto; }
+  #loginView .halo-remember input::before { display: none; }
+}
+#loginView .halo-text-button { border: 0; background: none; padding: 8px 0; min-height: 44px; color: #d1b98f; font-size: 12px; line-height: 1.4; text-underline-offset: 4px; box-shadow: none; }
+#loginView .halo-text-button:hover { text-decoration: underline; color: #e2cba3; }
+#loginView #shareRegisterLink:not([hidden]) { display: flex; align-items: center; justify-content: center; margin-top: 8px; }
+#loginView .halo-submit { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 48px; padding: 12px 18px; border: 1px solid transparent; border-radius: 8px; background: var(--halo-gold); color: #251b0e; font-size: 14px; font-weight: 600; letter-spacing: 1px; box-shadow: none; transition: background-color .18s,transform .18s; }
+#loginView .halo-submit:hover:not(:disabled) { background: #d1b98f; }
+#loginView .halo-submit:active:not(:disabled) { transform: translateY(1px); }
+#loginView .halo-submit:disabled { opacity: .7; }
+#loginView .halo-submit-arrow { width: 17px; height: 17px; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+#loginView .halo-spinner { width: 16px; height: 16px; border: 1.5px solid transparent; border-inline-end-color: currentColor; border-top-color: #251b0e; border-radius: 50%; animation: halo-spin .8s linear infinite; }
+@keyframes halo-spin { to { transform: rotate(360deg); } }
+#loginView .halo-notice-slot { min-height: 38px; padding-bottom: 8px; }
+#loginView .halo-notice { margin: 0; padding: 0; color: #d1bea1; font-size: 13px; line-height: 22px; overflow-wrap: anywhere; }
+#loginView .halo-notice[data-kind=error] { color: #e4b0a5; text-align: center; }
+#loginView .halo-card-bottom { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 28px; color: #ac9d87; font-size: 12px; letter-spacing: 1px; }
+#loginView .halo-small-line { height: 1px; background: #8e74424d; flex: 1; max-width: 31px; }
+#loginView .halo-footer { position: relative; z-index: 1; min-height: 84px; }
+#loginView .halo-motion { position: absolute; right: clamp(24px,5vw,76px); bottom: 16px; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: #bba98c; box-shadow: none; }
+#loginView .halo-motion:hover { color: #dac29b; background: #e2c38c0a; }
+#loginView .halo-motion svg { width: 16px; height: 16px; stroke: currentColor; stroke-width: 1.2; stroke-linecap: round; stroke-linejoin: round; }
+#loginView .halo-motion .halo-play-symbol,
+#loginView .halo-motion[aria-pressed=false] .halo-pause-symbol { display: none; }
+#loginView .halo-motion[aria-pressed=false] .halo-play-symbol { display: block; }
+@media (min-width:1600px) {
+  #loginView .halo-layout { width: min(1320px,calc(100% - 160px)); grid-template-columns: 1.1fr 1fr; gap: 130px; }
+  #loginView .halo-card { max-width: 430px; padding: 43px 40px 32px; }
+  #loginView .halo-intro h1 { font-size: 47px; }
+}
+@media (max-width:1000px) {
+  #loginView .halo-layout { width: calc(100% - 72px); gap: 32px; grid-template-columns: 1fr 1.08fr; }
+  #loginView .halo-card { padding: 32px 28px 27px; }
+  #loginView .halo-intro h1 { font-size: 32px; }
+}
+@media (max-width:760px) {
+  #loginView .halo-header { padding: 20px 24px; }
+  #loginView .halo-brand-image { width: 185px; }
+  #loginView .halo-layout { display: flex; flex-direction: column; width: calc(100% - 42px); gap: 26px; margin: 4px auto 0; padding: 20px 0 28px; justify-content: center; }
+  #loginView .halo-intro { position: static; text-align: left; }
+  #loginView .halo-intro h1 { font-size: 24px; line-height: 1.5; }
+  #loginView .halo-intro h1 br { display: none; }
+  #loginView .halo-intro p { max-width: calc(100% - 48px); margin-top: 8px; font-size: 12px; letter-spacing: 0; }
+  #loginView .halo-card { max-width: 400px; align-self: center; padding: 29px 27px 25px; }
+  #loginView .halo-notice-slot { min-height: 32px; }
+  #loginView .halo-card h2 { font-size: 27px; }
+  #loginView .halo-card-bottom { margin-top: 24px; }
+  #loginView .halo-footer { min-height: 0; padding: 10px 24px 24px; }
+  #loginView .halo-input-wrap input { font-size: 16px; }
+}
+@media (max-width:380px) {
+  #loginView .halo-layout { width: calc(100% - 32px); }
+  #loginView .halo-card { padding: 26px 22px; }
+  #loginView .halo-intro h1 { font-size: 21px; }
+  #loginView .halo-form-options { gap: 8px; }
+}
+@media (prefers-reduced-motion:reduce) {
+  #loginView .halo-spinner { animation: none; }
+  #loginView :is(.halo-submit,.halo-input-wrap) { transition: none; }
+}

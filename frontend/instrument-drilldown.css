@@ -1,0 +1,60 @@
+#dashboardView dialog.instrument-drilldown {
+  --drilldown-surface: var(--bg-surface);
+  width: min(1080px, calc(100vw - 32px));
+  max-width: none;
+  max-height: min(84dvh, 900px);
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  color: var(--text-primary);
+  background: var(--drilldown-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--ui-radius-dialog, 14px);
+  box-shadow: var(--mac-shadow-sheet);
+}
+
+#dashboardView .instrument-drilldown[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.instrument-drilldown::backdrop { background: var(--mac-modal-scrim); }
+
+.instrument-drilldown-head, .instrument-drilldown-foot {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 18px;
+}
+.instrument-drilldown-head { border-bottom: 1px solid var(--border-subtle); }
+.instrument-drilldown-head h2 { margin: 0; font-size: 16px; font-weight: 650; }
+.instrument-drilldown-head .modal-close { margin-inline-start: auto; }
+.instrument-drilldown [data-drilldown-count],
+.instrument-drilldown [data-drilldown-page] { color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+
+.instrument-drilldown-body {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+#dashboardView .instrument-drilldown .instrument-table-wrap {
+  margin: 0;
+  overflow: visible;
+}
+body.ui-a-theme #dashboardView dialog.instrument-drilldown .instrument-table-wrap thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  /* Keep scrolled rows behind the sticky heading. */
+  background-color: var(--bg-surface-sunken) !important;
+}
+#dashboardView .instrument-drilldown th:first-child { width: 15%; }
+#dashboardView .instrument-drilldown th:nth-child(3),
+#dashboardView .instrument-drilldown th:nth-child(4) { width: 12%; }
+#dashboardView .instrument-drilldown th:last-child { width: 15%; }
+.instrument-drilldown .instrument-empty { margin: 0; padding: 40px 16px; text-align: center; }
+.instrument-drilldown-foot {
+  justify-content: flex-end;
+  border-top: 1px solid var(--border-subtle);
+}
