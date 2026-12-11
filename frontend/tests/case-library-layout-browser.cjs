@@ -1,15 +1,22 @@
 const fs = require('node:fs'), path = require('node:path'), assert = require('node:assert/strict');
 const { chromium } = require('playwright');
 (async () => {
- const browser = await chromium.launch({channel:'msedge',headless:true});
+ const browser = await chromium.launch({channel:process.env.PLAYWRIGHT_CHANNEL || 'msedge',headless:true});
  try {
-  const page = await browser.newPage({viewport:{width:1800,height:1000}});
+  const page = await browser.newPage({viewport:{width:2560,height:1271}});
   let user = {id:1,username:'alice',company_role:'admin'};
-  const source={id:1,project_id:1,module_id:1,title:'绩效测试',priority:'P1',precondition:'已登录',case_type:'functional',status:'in_library',created_by:1};
+  const source={id:1,project_id:1,module_id:1,title:'绩效测试',priority:'P1',precondition:'已登录',case_type:'functional',remark:'来源：《培养模块》魔器系统.docx 2.3.1节',status:'in_library',created_by:1};
   const items=[source,{...source,id:2,source_case_id:1,assignee_id:1,assigned_by:1,status:'execution_pending'},
    {...source,id:3,source_case_id:1,assignee_id:1,assigned_by:1,status:'execution_completed',execution_result:'passed',actual_result:'正常',completed_at:'2026-10-27T08:00:00Z'}];
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.addInitScript(()=>{if(!localStorage.getItem('user'))localStorage.setItem('user',JSON.stringify({id:1,username:'alice',company_role:'admin'}));localStorage.setItem('token','fixture');localStorage.setItem('activeProjectId','1');localStorage.setItem('activeView','testcases');});
+  await page.addInitScript(()=>{
+   if (!localStorage.getItem('global-table-column-widths:1:case-library')) {
+    localStorage.setItem('global-table-column-widths:1:case-library', JSON.stringify({type:90}));
+    localStorage.setItem('global-table-column-widths:1:case-library:completed', JSON.stringify({type:355}));
+    localStorage.setItem('global-table-column-widths:1:case-library:assigned', JSON.stringify({remark:160}));
+   }
+  });
   await page.route('https://**',r=>r.abort());
   const selectCategory=async filter=>{
    const category=page.locator('[data-testcase-center-filter="'+filter+'"]');
@@ -23,13 +30,23 @@ const { chromium } = require('playwright');
    const file=path.join(process.cwd(),'frontend',p==='/'?'index.html':p);
    await route.fulfill({body:fs.readFileSync(file),contentType:({'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css'})[path.extname(file)]||'text/plain'});
   });
-  const open = async()=>{await page.goto('http://layout.test/');await page.waitForLoadState('networkidle');await page.locator('.rail-item[data-view="testcases"]').click();};
+  const open = async()=>{await page.goto('http://layout.test/');await page.waitForLoadState('networkidle');await page.locator('.rail-item[data-view="testcases"]').click();await selectCategory('all');};
   await open();
   const table=page.locator('#caseLibraryWorkspace table');
   const order=()=>table.locator('th[data-case-column]').evaluateAll(cells=>cells.map(cell=>cell.dataset.caseColumn));
   const header=key=>table.locator(`th[data-case-column="${key}"]`);
   const width=key=>header(key).evaluate(el=>parseFloat(el.style.width));
   const baseline=await order();
+  const note=table.locator('tbody tr:first-child td[data-case-column="type"]');
+  const noteWidth=await note.evaluate(cell=>cell.getBoundingClientRect().width);
+  assert(noteWidth >= 235, `Source note uses only ${noteWidth}px`);
+  assert.equal(await note.innerText(),source.remark);
+  const lineCount=await note.evaluate(cell=>{
+   const text=document.createRange();text.selectNodeContents(cell);
+   return new Set([...text.getClientRects()].map(rect=>rect.top)).size;
+  });
+  assert(lineCount<=2,`Short source wraps to ${lineCount} lines`);
+  console.log(`Source remark at 2560px: ${noteWidth}px wide, ${lineCount} line(s)`);
   await table.locator('[data-case-select="1"]').check();
   await header('title').dragTo(header('id'));
   assert.deepEqual((await order()).slice(0,3),['title','id','module']);
@@ -52,6 +69,8 @@ const { chromium } = require('playwright');
    assert.equal(await table.getAttribute('data-global-column-resize-table'),tableKey);
    if(filter==='all') assert.equal(await width('title'),resized);
    else {
+    if(filter==='completed') assert.equal(await width('type'),355);
+    if(filter==='assigned') assert.equal(await width('type'),160);
     assert.notEqual(await width('title'),resized,'An untouched tab must not inherit All widths');
     const tabHandle=table.locator('[data-global-column-resize-key="title"]');
     const initial=await width('title');

@@ -3367,6 +3367,7 @@ func (store *MemoryStore) createTestCaseLocked(input CreateTestCaseInput, actor 
 	testCase := domain.TestCase{
 		ImportModule:  input.ImportModule,
 		ImportFeature: input.ImportFeature,
+		Remark:        input.Remark,
 		ID:            store.nextTestCaseID,
 		ProjectID:     input.ProjectID,
 		ModuleID:      input.ModuleID,
@@ -5576,6 +5577,7 @@ func normalizeBugDates(startDate string, dueDate string) (string, string, error)
 }
 
 type CreateTestCaseInput struct {
+	Remark        *string                   `json:"remark,omitempty"`
 	ImportModule  string                    `json:"-"`
 	ImportFeature string                    `json:"-"`
 	ProjectID     int64                     `json:"project_id"`

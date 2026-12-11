@@ -40,6 +40,7 @@ const http = require('node:http');
       } else if (pathname.endsWith('/ai/test-cases/generate')) {
         assert.equal(route.request().postDataJSON().feature_name, '回归验证');
         assert.equal(route.request().postDataJSON().module_id, undefined);
+        assert.equal(route.request().postDataJSON().source_url, 'https://docs.test/design#4');
         assert.deepEqual(route.request().postDataJSON().source_modules, generationCount === 0 ? ['Android画质', 'IOS画质'] : undefined);
         generationCount++;
         cases = Array.from({ length: generationCount === 1 ? 3 : 31 }, (_, i) => makeCase(i + 1));
@@ -62,8 +63,19 @@ const http = require('node:http');
     });
     await page.goto(`http://127.0.0.1:${server.address().port}/`);
     await page.waitForLoadState('networkidle');
+    const assertToast = async (tone, background) => {
+      const toast = page.locator(`[data-app-toast][data-tone="${tone}"]`);
+      await toast.waitFor();
+      const appearance = await toast.evaluate(el => {
+        const rect = el.getBoundingClientRect();
+        return { x: rect.left + rect.width / 2, top: rect.top, width: innerWidth, color: getComputedStyle(el).backgroundColor };
+      });
+      assert.ok(Math.abs(appearance.x - appearance.width / 2) < 2 && appearance.top >= 0 && appearance.top < 28, JSON.stringify(appearance));
+      assert.equal(appearance.color, background);
+    };
     const initialNavigations = navigations;
     await page.locator('#aiGenerateForm [name="feature_name"]').fill('回归验证');
+    await page.locator('#aiGenerateForm [name="source_url"]').fill('https://docs.test/design#4');
     await page.locator('#aiConfigModelName').filter({ hasText: /^DeepSeek$/ }).waitFor();
     assert.equal(await page.locator('#aiConfigStatusText').innerText(), '已连接');
     const [chooser] = await Promise.all([
@@ -74,6 +86,7 @@ const http = require('node:http');
     assert.equal(await page.locator('#aiSourceFileName').innerText(), '画质.csv');
     await page.locator('#aiGenerateForm button[type="submit"]').click();
     await page.waitForFunction(() => document.querySelector('[data-app-toast]')?.textContent.includes('生成 3 条用例'));
+    await assertToast('success', 'rgb(22, 101, 52)');
     assert.equal(await page.locator('#aiJobRows tr').count(), 3);
     assert.match(await page.locator('#aiJobRows tr').last().innerText(), /操作步骤 4/);
     const short = await page.locator('#aiJobRows').evaluate(el => {
@@ -122,6 +135,23 @@ const http = require('node:http');
     assert.equal(await page.locator('#aiJobRows tr').count(), 0);
     assert.ok(await remove.isHidden());
     assert.equal(navigations, initialNavigations, 'generation must not reload the page');
+    let releaseRequest;
+    let response = { job: { id: 3, status: 'failed' }, error: '生成任务失败' };
+    await page.route('**/ai/test-cases/generate', async route => {
+      await new Promise(resolve => { releaseRequest = resolve; });
+      await route.fulfill({ status: 502, json: response });
+    });
+    const generate = page.locator('#aiGenerateForm button[type="submit"]');
+    const submitAndHold = async () => {
+      await Promise.all([page.waitForRequest('**/ai/test-cases/generate'), generate.click()]);
+      await assertToast('progress', 'rgb(29, 78, 216)');
+      releaseRequest();
+    };
+    await submitAndHold();
+    await assertToast('failure', 'rgb(154, 73, 16)');
+    response = { error: '服务不可用' };
+    await submitAndHold();
+    await assertToast('error', 'rgb(185, 28, 28)');
     assert.deepEqual(errors, []);
     console.log('PASS: generated cases and all steps appear before success; short tables fit, long tables scroll; job-history failure does not block; repeated selection works; no reload or browser errors.');
   } finally {

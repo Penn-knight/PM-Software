@@ -17,7 +17,7 @@ const http = require('node:http');
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   let browser;
   try {
-    browser = await chromium.launch({ channel: 'msedge', headless: true, ignoreDefaultArgs: ['--hide-scrollbars'] });
+    browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL || 'msedge', headless: true, ignoreDefaultArgs: ['--hide-scrollbars'] });
     const page = await browser.newPage({ viewport: { width: 2560, height: 800 } });
     const user = { id: 1, username: 'alice', display_name: '测试用户', company_role: 'admin' };
     const errors = [], submissions = [];
@@ -50,7 +50,7 @@ const http = require('node:http');
         selected.forEach(item => { item.status = destination; });
         data = { test_cases: selected };
       } else if (pathname.endsWith('/test-cases')) {
-        data = { test_cases: cases, steps_by_test_case: Object.fromEntries(cases.map(item => [item.id, [{ action: '执行操作', expected_result: '结果正确' }]])) };
+        data = { test_cases: cases, steps_by_test_case: Object.fromEntries(cases.map(item => [item.id, [{ action: '执行操作', expected_result: '结果正确' }, { action: '2. 查看记录', expected_result: '显示记录' }]])) };
       }
       await route.fulfill({ contentType: 'application/json', body: JSON.stringify(data) });
     });
@@ -58,6 +58,12 @@ const http = require('node:http');
     await page.waitForLoadState('networkidle');
     assert.equal(await page.locator('[data-ai-case-select]').count(), 3);
     assert.match(await page.locator('#aiJobRows').innerText(), /绩效/);
+    const assertNumbering = async table => {
+      const cells = page.locator(table + ' tr').first().locator('td');
+      assert.equal(await cells.nth(6).innerText(), '1. 执行操作\n2. 查看记录');
+      assert.equal(await cells.nth(7).innerText(), '1. 结果正确\n2. 显示记录');
+    };
+    await assertNumbering('#aiJobRows');
     await page.locator('#moveAICases').click();
     assert.match(await page.locator('[data-app-toast]').innerText(), /需要选择用例/);
     assert.equal(await page.locator('#caseMoveDialog').count(), 0);
@@ -80,6 +86,7 @@ const http = require('node:http');
     assert.equal(await page.locator('#caseReviewWorkspace').isVisible(), true);
     assert.equal(await page.locator('#caseReviewTitle').innerText(), '待评审 · 绩效');
     assert.equal(await page.locator('#caseReviewRows tr').count(), 3);
+    await assertNumbering('#caseReviewRows');
     await page.locator('#caseReviewRows [data-case-select]').first().check();
     assert.equal(await page.locator('#caseReviewWorkspace [data-case-select-all]').evaluate(el => el.indeterminate), true);
     await page.locator('#caseReviewWorkspace [data-case-select-all]').check();
@@ -99,6 +106,7 @@ const http = require('node:http');
     await page.waitForSelector('body.is-testcase-review');
     await page.locator('#pendingReviewList button').filter({ hasText: '绩效' }).click();
     assert.equal(await page.locator('#caseReviewRows tr').count(), 3, 'server-saved review status survives reload');
+    await assertNumbering('#caseReviewRows');
     const geometry = await page.locator('#caseReviewWorkspace .table-wrap').evaluate(el => ({width:el.clientWidth,scroll:el.scrollWidth,headers:[...el.querySelectorAll('th')].map(h=>({width:h.getBoundingClientRect().width,css:h.style.width,padding:getComputedStyle(h).padding}))}));
     await page.screenshot({ path: '.cache/ai-case-review.png' });
     await page.locator('.rail-item[data-view="ai"]').click();

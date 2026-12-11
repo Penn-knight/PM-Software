@@ -11,6 +11,7 @@ from tempfile import TemporaryDirectory
 from unittest.mock import MagicMock, patch
 
 from fastapi.testclient import TestClient
+from app.case_table import HEADER, read_case_table
 from app.service import (
     AIConfig,
     TestCaseGenerateRequest,
@@ -215,13 +216,67 @@ class TestAIService(unittest.TestCase):
         self.assertEqual(result.source, "deepseek")
         self.assertEqual(captured["url"], "https://api.deepseek.com/v1/chat/completions")
         self.assertEqual(captured["headers"]["Authorization"], "Bearer sk-live-test-key")
-        self.assertIn("资深游戏测试架构师", captured["json"]["messages"][0]["content"])
+        self.assertEqual(prompt_text, captured["json"]["messages"][0]["content"])
+        self.assertNotIn("response_format", captured["json"])
         self.assertIn("抽卡策划案.docx", captured["json"]["messages"][1]["content"])
         self.assertIn("每10抽必出SR", captured["json"]["messages"][1]["content"])
         self.assertEqual(len(result.test_cases), 1)
         self.assertEqual(result.test_cases[0].priority, "P0")
         self.assertEqual(result.test_cases[0].case_type, "functional")
         self.assertEqual(result.test_cases[0].module_name, "抽卡系统")
+
+    def test_markdown_batches_preserve_cells_and_keep_richer_duplicate_before_numbering(self):
+        header = HEADER + "\n|" + "---|" * 8 + "\n"
+        batches = [
+            (header + "| 7 | 商城 | [功能]领取首充奖励 | P1 | 已充值 | 点击 | 收到 | 旧备注 |\n"
+             "| 9 | 画质 | 切换阴影 | P2 | 默认设置 | 切换 | 生效 | |\n"
+             "剩余未覆盖模块：断线处理，请继续生成。", "stop"),
+            (header + r"| 1 | 商城-重试 | [弱网]领取首充奖励校验 | P0 | 已重连 | 1. 打开邮件<br>2. 领取 | 1. 显示附件<br>2. 余额增加10 | [依赖GM] A\|B<br>[策划案](https://doc.test/p#3) |"
+             + "\n| 2 | 战斗 | 断线重登回到出生点 | P1 | 在线 | 断线重登 | 回到出生点 | 见第4章 |", "stop"),
+        ]
+        request = TestCaseGenerateRequest(
+            requirement_title="回归", requirement_description="覆盖商城和战斗", expert_role="mobile_game",
+            source_file_name="商城策划案.docx", source_url="https://doc.test/p",
+            preferences={"max_cases": 3}, ai_config=AIConfig(ai_name="DeepSeek", api_key="test"),
+        )
+        prompt = read_role_prompt(request)
+        with patch.object(llm_client._live, "_request_completion", side_effect=batches) as complete:
+            response = llm_client.generate_test_cases(request, system_prompt=prompt)
+        messages = complete.call_args_list[1].args[-1]
+        self.assertEqual(messages[0]["content"], prompt)
+        for source in (request.source_file_name, request.source_url):
+            self.assertIn(source, messages[1]["content"])
+        for title in ("[功能]领取首充奖励", "切换阴影"):
+            self.assertIn(title, messages[2]["content"])
+        self.assertIn("跳过", messages[3]["content"])
+        richer, blank, third = response.test_cases
+        self.assertEqual([richer.serial, blank.serial, third.serial], [1, 2, 3])
+        self.assertEqual((richer.title, richer.module_name, richer.priority, richer.case_type, richer.precondition),
+                         ("[弱网]领取首充奖励校验", "商城-重试", "P0", "compatibility", "已重连"))
+        self.assertEqual(richer.steps[1].expected_result, "2. 余额增加10")
+        self.assertEqual(richer.remark, "[依赖GM] A|B\n[策划案](https://doc.test/p#3)")
+        self.assertEqual(blank.remark, "")
+        self.assertEqual(third.remark, "见第4章")
+
+    def test_similarity_threshold_is_inclusive_and_keeps_distinct_cases(self):
+        from app.service import GeneratedTestCase, _deduplicate_cases
+        def case(title, action):
+            return GeneratedTestCase(title=title, case_type="functional", priority="P1",
+                                     steps=[{"step_order": 1, "action": action, "expected_result": "完成"}])
+        before = case("甲乙丙丁戊", "打开")
+        at_threshold = case("甲乙丙丁己", "打开并复核")
+        below_threshold = case("甲乙丙庚辛", "提交")
+        self.assertEqual(_deduplicate_cases([before, below_threshold, at_threshold]), [at_threshold, below_threshold])
+
+    def test_markdown_invalid_columns_fail_and_truncated_last_row_is_not_imported(self):
+        header = HEADER + "\n|" + ":---|" * 8 + "\n"
+        complete_row = "| 2 | 商城 | 购买 | P0 | 登录 | 下单 | 扣款 | |"
+        with self.assertRaisesRegex(ValueError, "八列"):
+            read_case_table(header + complete_row.replace("扣款 | |", "扣款 |"), False)
+        with self.assertRaisesRegex(ValueError, "表头"):
+            read_case_table(header.replace("备注", "类型") + complete_row, False)
+        rows, _ = read_case_table(header + complete_row + "\n| 3 | 商城 | 半条 |", True)
+        self.assertEqual([row["title"] for row in rows], ["购买"])
 
     def test_extract_uploaded_document_parses_docx_and_pdf(self):
         # Build a minimal valid DOCX in memory with a heading and a table.

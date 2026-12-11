@@ -55,6 +55,6 @@ Import-Module (Join-Path $PSScriptRoot 'setup-local-mysql.helpers.psm1') -Force
     }
 }
 $source = Get-Content (Join-Path $PSScriptRoot 'start-local.ps1') -Raw
-if ($source -notmatch 'if \(Test-LocalBackendAlreadyRunning[^\r\n]+\) \{\s+return\s+\}') { throw 'Healthy backend must return before service startup.' }
+if ($source -notmatch 'if \(Test-LocalBackendAlreadyRunning[^\r\n]+\) \{\s+& [^\r\n]+start-ai-service.ps1[^\r\n]+\s+return\s+\}') { throw 'Healthy backend must check the AI service and return before MySQL or backend startup.' }
 if ($source.IndexOf('Test-LocalBackendAlreadyRunning') -gt $source.IndexOf('$serviceCandidates =')) { throw 'Existing backend check must precede service mutations.' }
 Write-Host 'All existing-backend tests passed (no services contacted or started).'

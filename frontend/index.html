@@ -9,17 +9,17 @@
     <link href="/vendor/gridstack.min.css?v=10.1.2" rel="stylesheet"/>
     <link rel="stylesheet" href="/styles.css?v=20261204-semantic-appearance-v3" />
     <link rel="stylesheet" href="/styles-v2.css?v=20261204-mac-interface-v4" />
-    <link rel="stylesheet" href="/styles-ui-system.css?v=20261204-semantic-appearance-v31" />
+    <link rel="stylesheet" href="/styles-ui-system.css?v=20261211-case-remarks-v32" />
   <link rel="stylesheet" href="/styles-global-date-panel.css?v=20261204-mac-interface-v3" />
   <link rel="stylesheet" href="/task-desktop-reminders.css?v=2" />
   <link rel="stylesheet" href="/styles-date-reminder-toasts.css?v=20261204-semantic-appearance-v14" />
-    <link rel="stylesheet" href="/styles-mac-colors.css?v=workbench-v21" />
+    <link rel="stylesheet" href="/styles-mac-colors.css?v=workbench-v22" />
     <link rel="stylesheet" href="/login-halo.css?v=dark-gold-v4" />
     <link rel="stylesheet" href="/styles-scrollbars.css?v=20261123-v7" />
   <link rel="stylesheet" href="/styles-field-layout-picker.css?v=field-type-v8" />
     <link rel="stylesheet" href="/styles-status-transition.css?v=12" />
     <link rel="stylesheet" href="/styles-bug-lists.css?v=6" />
-  <link rel="stylesheet" href="/mac-interface.css?v=240" />
+  <link rel="stylesheet" href="/mac-interface.css?v=241" />
   <link rel="stylesheet" href="/instrument-card-layout.css?v=10" />
   <link rel="stylesheet" href="/instrument-drilldown.css?v=3" />
   <link rel="stylesheet" href="/document-office.css?v=49" />
@@ -304,7 +304,7 @@
             <label id="aiRoleField" class="ai-work-child">
               <span class="ai-work-child-label"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="10" cy="6" r="3"/><path d="M4 18v-2a6 6 0 0 1 12 0v2"/></svg>角色</span>
               <select name="expert_role" required aria-label="角色">
-                <option value="mobile_game">手游资深专家</option>
+                <option value="mobile_game">资深游戏测试架构师</option>
                 <option value="game_platform">平台资深专家</option>
                 <option value="h5_web">H5,Wbe资深专家</option>
                 <option value="indie_game">独立游戏资深专家</option>
@@ -331,6 +331,10 @@
                 功能
               </span>
               <input name="feature_name" maxlength="128" placeholder="请输入功能名称" autocomplete="off" required />
+            </label>
+            <label class="ai-work-child">
+              <span class="ai-work-child-label">策划案链接（可选）</span>
+              <input name="source_url" type="url" maxlength="4096" placeholder="https://" />
             </label>
             <input id="aiSourceFile" name="source_file" type="file" accept=".xlsx,.xls,.csv,.docx,.doc,.pdf,.md,.txt" hidden />
             <div class="ai-source-panel">
@@ -1426,7 +1430,7 @@
 
           <section id="testcasesView" class="view">
             <section id="caseLibraryWorkspace" class="data-panel">
-              <div class="panel-head"><h2 id="caseLibraryTitle">全部用例</h2><span id="librarySelectionSummary" class="case-selection-summary" aria-live="polite" hidden></span><button id="deleteLibraryCases" type="button" class="ghost-button danger-link" title="删除选中的用例" hidden>删除</button><button id="assignLibraryCases" type="button" class="primary-button" hidden>分配</button><button id="completeLibraryCases" type="button" class="primary-button" hidden>完成</button></div>
+              <div class="panel-head"><h2 id="caseLibraryTitle">全部用例</h2><span id="librarySelectionSummary" class="case-selection-summary" aria-live="polite" hidden></span><button id="deleteLibraryCases" type="button" class="ghost-button danger-link" title="删除选中的用例" hidden>删除</button><button id="assignLibraryCases" type="button" class="primary-button" hidden>分配</button><button id="exportLibraryCases" type="button" class="ghost-button" hidden>导出用例</button><button id="completeLibraryCases" type="button" class="primary-button" hidden>完成</button></div>
               <div class="table-wrap"><table data-global-column-resize-table="case-library">
                   <thead><tr><th class="case-selection-cell"><input type="checkbox" data-case-select-all aria-label="全选当前用例" /></th><th>序号</th><th>模块</th><th>测试点</th><th>等级</th><th>前置条件</th><th>操作步骤</th><th>预期结果</th><th>备注</th></tr></thead>
                 <tbody id="caseLibraryRows"></tbody>
@@ -3127,6 +3131,6 @@
     <div id="sessionExpiredNotice" role="alert" popover="manual" hidden>登录已过期，请重新登录。</div>
     <script defer src="/vendor/gridstack-all.js?v=10.1.2"></script>
   <p id="fieldLayoutSaveStatus" role="alert" hidden></p>
-    <script type="module" src="/app.js?v=20261209-light-only-v524"></script>
+    <script type="module" src="/app.js?v=20261211-case-remarks-v530"></script>
   </body>
 </html>

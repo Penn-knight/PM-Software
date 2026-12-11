@@ -11,6 +11,8 @@ import logging
 import os
 import re
 import time
+import unicodedata
+from difflib import SequenceMatcher
 import xml.etree.ElementTree as ET
 import zipfile
 import zlib
@@ -22,10 +24,12 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, field_validator
 
+from .case_table import HEADER, read_case_table
+
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger("ai-service")
 
-app = FastAPI(title="AI Service", version="1.4.0")
+app = FastAPI(title="AI Service", version="1.5.0")
 
 app.add_middleware(
     CORSMiddleware,
@@ -54,7 +58,7 @@ GENERATION_TYPE_LABELS = {
 }
 
 EXPERT_ROLE_LABELS = {
-    "mobile_game": "手游资深专家",
+    "mobile_game": "资深游戏测试架构师",
     "game_platform": "平台资深专家",
     "h5_web": "H5/Web资深专家",
     "indie_game": "独立游戏资深专家",
@@ -95,6 +99,7 @@ class TestCaseGenerateRequest(BaseModel):
     feature_name: str = Field(default="", max_length=128)
     source_modules: list[str] = Field(default_factory=list)
     source_file_name: str = Field(default="", max_length=255)
+    source_url: str = Field(default="", max_length=4096)
     source_content: str = Field(default="")
     source_file_base64: str = Field(default="")
     expert_role: Literal["", "mobile_game", "game_platform", "h5_web", "indie_game"] = ""
@@ -130,6 +135,8 @@ class TestCaseStep(BaseModel):
 
 
 class GeneratedTestCase(BaseModel):
+    serial: int = 0
+    remark: str = ""
     module_name: str = ""
     title: str
     priority: str
@@ -697,49 +704,6 @@ def build_llm_messages(request: TestCaseGenerateRequest, system_prompt: str, sou
     gen_label = GENERATION_TYPE_LABELS.get(request.generation_type, "用例生成")
     max_cases = request.preferences.max_cases
 
-    output_contract = f"""
----
-## 系统结构化输出格式要求（必须严格遵守）
-
-请你严格遵循上述专家角色提示词中的分析方法、质量标准与可执行性要求（包括：事实与建议分离、不编造未提供契约、按风险评估 P0-P3 优先级、结合功能特点覆盖适用的功能/弱网/中断/协议/接口/安全/性能/兼容性场景、步骤编号清晰且每步有可观察的具体预期结果、禁止出现“正常/正确/无异常”等空洞预期），并将最终生成的测试用例直接输出为 **严格的 JSON 对象**（不要输出 JSON 以外的解释文字）：
-
-{{
-  "test_points": ["核心测试点/风险点摘要1", "核心测试点/风险点摘要2"],
-  "has_more": false,
-  "test_cases": [
-    {{
-      "module_name": "所属模块名（业务功能写具体模块名；配置表写“配置表”；专项分别写“弱网”“中断”“接口与协议”“安全”“性能”“兼容性”）",
-      "title": "对象+条件/操作+主要检查目标（纯中文测试点描述，禁止带 TC-xxx 编号前缀）",
-      "priority": "P0",
-      "case_type": "functional",
-      "precondition": "具体账号、角色、业务状态、测试数据与环境前置条件",
-      "steps": [
-        {{"step_order": 1, "action": "具体操作对象、输入与触发动作", "expected_result": "可观察的状态、数值、文案或持久化预期结果"}},
-        {{"step_order": 2, "action": "下一步操作", "expected_result": "对应的具体预期结果"}}
-      ],
-      "risk_point": "关联需求/风险点及依据性质（如 A原文明示 / B确定推导 / D通用风险建议）",
-      "confidence": 0.9
-    }}
-  ]
-}}
-
-硬性约束：
-1. 本次为系统接口调用，不要在 JSON 外输出 Markdown 表格、脑图或解释说明；将角色提示词要求的需求核对要点、缺失契约与风险摘要凝练写入 `test_points`，将全部可执行/候选用例完整输出到 `test_cases` 数组中，使输出 token 充分用于生成高质量详细用例。
-2. `title`（测试点）**严禁**添加 `TC-xxx-FUNC-0001`、`[FUNC]`、`[NET]` 等编号或英文标签前缀（系统表格自带序号列与模块列），直接写清晰的「对象+条件/操作+检查目标」。
-3. **严格分区顺序，严禁穿插**：必须按以下顺序分块连续输出，**绝对不能在功能用例中间穿插配置表或任何专项用例，也不能在写完专项后又回头补功能用例**：
-   - 第 1 块：**业务功能测试**（按策划案章节从头到尾依次写完所有业务功能模块与系统开关，同一模块全部用例写完后再进入下一个模块）；
-   - 第 2 块：**配置表**（`module_name` 统一为 `配置表`，集中写完所有配置表字段与关联校验）；
-   - 第 3 块：**专项测试**（严格按顺序逐类集中写完：`弱网` → `中断` → `接口与协议` → `安全` → `性能` → `兼容性` → `跨类别高风险链路`）。
-4. `priority` 只能取 `P0`、`P1`、`P2`、`P3` 之一；`case_type` 只能取 `functional`、`api`、`ui`、`performance`、`security`、`compatibility`、`other` 之一（弱网/中断/兼容归类为 `compatibility`，协议/接口归类为 `api`，安全归类为 `security`，性能归类为 `performance`）。
-5. 每条用例至少包含 2 个可执行步骤，步骤 `action` 与 `expected_result` 均不得为空；`precondition` 中写明具体账号/角色/道具/数值/环境条件及依据性质（A原文明示/B确定推导/C待确认假设/D通用风险建议）。
-6. 完整覆盖原则：必须系统覆盖策划案中的**全部章节、子模块、配置表、公式、边界、异常**以及角色提示词要求的所有适用专项测试类别。若因单次回复长度限制无法一次输出全部用例，请优先保证每条用例完整、JSON 闭合，并在 JSON 中设置 `"has_more": true`（系统会自动发起下一轮续写，总上限 {max_cases} 条）；仅当全部章节与适用类别均已覆盖完毕时设置 `"has_more": false`。
-7. 全部使用简体中文，保留必要技术字段原文；JSON 输出保持紧凑（避免多余缩进空格），字符串内容中如需引号请使用中文引号「」或“”，避免未转义的英文双引号 `"` 破坏 JSON 格式。
-"""
-    if system_prompt.strip():
-        full_system = f"{system_prompt.strip()}\n\n{output_contract.strip()}"
-    else:
-        full_system = f"你是一名{role_label}，擅长需求分析与高质量测试用例设计。\n\n{output_contract.strip()}"
-
     user_sections = [
         f"任务类型：{gen_label}",
         f"专家角色：{role_label}",
@@ -758,21 +722,19 @@ def build_llm_messages(request: TestCaseGenerateRequest, system_prompt: str, sou
         criteria_text = "\n".join(f"- {item}" for item in request.acceptance_criteria)
         user_sections.append(f"验收标准：\n{criteria_text}")
     if request.source_modules:
-        mod_list = "、".join(request.source_modules)
-        user_sections.append(
-            f"指定模块清单（每条用例的 `module_name` 必须严格从以下模块名称中选取，不可自行改名）：\n{mod_list}"
-        )
+        user_sections.append("指定模块清单：\n" + "、".join(request.source_modules))
+    if request.source_file_name:
+        user_sections.append(f"需求文档文件名：{request.source_file_name}")
+    if request.source_url:
+        user_sections.append(f"策划案链接：{request.source_url}")
+    if request.source_file_name or request.source_url:
+        user_sections.append("可在备注中引用以上来源和文档中实际提供的章节。")
     if source_text:
-        file_label = request.source_file_name or "上传资料"
-        user_sections.append(f"已上传策划案/需求文档（{file_label}）内容如下：\n\n{source_text}")
-    else:
-        user_sections.append("未上传附加文档，请基于上述项目、功能名称与需求描述结合角色提示词进行系统化测试设计，未提供的细节明确标注“<待提供：...>”或依据性质。")
-    user_sections.append(
-        f"请严格依据上述系统提示词与已上传资料，全面拆解各个模块与适用测试类别，生成详细、可执行的测试用例 JSON（单批最多 {max_cases} 条，不要敷衍只给少量示例，同时确保 JSON 完整闭合）。"
-    )
+        user_sections.append(f"上传文档正文：\n{source_text}")
+    user_sections.append(f"请按所选角色要求生成用例，总数上限 {max_cases} 条。平台接收的 Markdown 表头为：\n{HEADER}")
 
     return [
-        {"role": "system", "content": full_system},
+        {"role": "system", "content": system_prompt or f"你是一名{role_label}。"},
         {"role": "user", "content": "\n\n".join(user_sections)},
     ]
 
@@ -802,9 +764,32 @@ def _clean_case_title(title: str) -> str:
 
 
 def _case_dedupe_key(title: str) -> str:
-    cleaned = _clean_case_title(title)
-    cleaned = re.sub(r"[\s，。、；：！？（）()【】\[\]「」“”\"'·\-]+", "", cleaned).lower()
-    return cleaned or (title or "").strip().lower()
+    cleaned = unicodedata.normalize("NFKC", _clean_case_title(title)).casefold()
+    cleaned = re.sub(r"^(?:\s*(?:\[[^\]]+\]|【[^】]+】)\s*)+", "", cleaned)
+    cleaned = re.sub(r"[\s，。、；：！？（）()【】\[\]「」“”·-]+", "", cleaned)
+    cleaned = cleaned.rstrip(".,;:!?")
+    return re.sub(r"(?:校验|验证)+$", "", cleaned) or cleaned or title
+
+
+def _deduplicate_cases(cases: list[GeneratedTestCase]) -> list[GeneratedTestCase]:
+    keys = [_case_dedupe_key(case.title) for case in cases]
+
+    def detail(index: int) -> tuple[int, int]:
+        case = cases[index]
+        step_length = sum(len(step.action.strip()) + len(step.expected_result.strip()) for step in case.steps)
+        return step_length, len(case.precondition.strip()) + len(case.remark.strip())
+
+    kept: dict[int, int] = {}
+    threshold = 0.80
+    for index in sorted(range(len(cases)), key=detail, reverse=True):
+        for winner in kept:
+            matcher = SequenceMatcher(None, keys[index], keys[winner], autojunk=False)
+            if matcher.real_quick_ratio() >= threshold and matcher.quick_ratio() >= threshold and matcher.ratio() >= threshold:
+                kept[winner] = min(kept[winner], index)
+                break
+        else:
+            kept[index] = index
+    return [cases[winner] for winner in sorted(kept, key=kept.get)]
 
 
 def _classify_case_bucket(raw_title: str, module_name: str, case_type: str) -> tuple[int, str]:
@@ -897,6 +882,7 @@ def _parse_generated_cases(
     request: TestCaseGenerateRequest,
     *,
     start_index: int = 0,
+    markdown: bool = False,
 ) -> list[tuple[int, str, GeneratedTestCase]]:
     cases: list[tuple[int, str, GeneratedTestCase]] = []
     for offset, item in enumerate(raw_cases):
@@ -905,7 +891,7 @@ def _parse_generated_cases(
         raw_title = str(item.get("title") or "").replace("\x00", "").strip()
         if not raw_title:
             continue
-        clean_title = _clean_case_title(raw_title)
+        clean_title = raw_title if markdown else _clean_case_title(raw_title)
         raw_steps = item.get("steps") if isinstance(item.get("steps"), list) else []
         steps: list[TestCaseStep] = []
         for step in raw_steps:
@@ -923,8 +909,12 @@ def _parse_generated_cases(
             steps.append(TestCaseStep(step_order=1, action=f"执行「{clean_title}」对应测试操作", expected_result="实际结果与需求规则一致"))
 
         raw_mod = str(item.get("module_name") or request.module_name or "").replace("\x00", "").strip()
-        module_name = _match_source_module(raw_mod, request.source_modules, start_index + offset)
-        normalized_type = _normalize_case_type(item.get("case_type"))
+        if markdown and (len(raw_title) > 255 or len(raw_mod) > 255):
+            raise ValueError("测试点和模块名称最多支持 255 个字符")
+        module_name = raw_mod if markdown else _match_source_module(raw_mod, request.source_modules, start_index + offset)
+        tag = re.match(r"^(?:\[([^\]]+)\]|【([^】]+)】)", raw_title) if markdown else None
+        category = (tag.group(1) or tag.group(2)) if tag else raw_mod
+        normalized_type = _normalize_case_type(category if markdown else item.get("case_type"))
         bucket, canonical_mod = _classify_case_bucket(raw_title, module_name, normalized_type)
         try:
             conf = float(item.get("confidence", 0.9))
@@ -937,6 +927,7 @@ def _parse_generated_cases(
             title=clean_title[:255],
             priority=_normalize_priority(item.get("priority")),
             case_type=normalized_type,
+            remark=str(item.get("remark") or ""),
             precondition=str(item.get("precondition") or "").replace("\x00", "").strip(),
             steps=steps,
             risk_point=str(item.get("risk_point") or "").replace("\x00", "").strip(),
@@ -948,45 +939,16 @@ def _parse_generated_cases(
 
 def _build_continuation_messages(
     base_messages: list[dict[str, str]],
-    existing_cases: list[GeneratedTestCase],
+    generated_titles: list[str],
     *,
-    max_cases: int,
+    remaining: int,
     round_idx: int,
     max_rounds: int,
-    last_truncated: bool,
 ) -> list[dict[str, str]]:
-    remaining = max(1, max_cases - len(existing_cases))
-    covered_modules = list(dict.fromkeys(c.module_name or "未分类" for c in existing_cases))
-    type_counts: dict[str, int] = {}
-    for c in existing_cases:
-        type_counts[c.case_type] = type_counts.get(c.case_type, 0) + 1
-    recap_lines = [
-        f"{idx}. [{c.module_name or '未分类'}]({c.case_type}/{c.priority}) {c.title}"
-        for idx, c in enumerate(existing_cases, 1)
-    ]
-    last_case = existing_cases[-1]
-
-    recap_assistant = (
-        f"已完成前 {round_idx - 1} 批，共生成 {len(existing_cases)} 条用例（摘要清单）：\n"
-        + "\n".join(recap_lines)
-    )
-    truncation_note = (
-        "上一批回复已触及单次输出长度上限而截断，后续内容尚未输出完。"
-        if last_truncated
-        else "请检查是否仍有未覆盖的策划案章节、配置表或专项测试类别。"
-    )
-    type_summary = "、".join(f"{k}:{v}" for k, v in sorted(type_counts.items()))
+    recap_assistant = "前面各批次已生成的测试点：\n" + "\n".join(dict.fromkeys(generated_titles))
     user_followup = (
-        f"【第 {round_idx}/{max_rounds} 批续写指令】{truncation_note}\n"
-        f"- 已覆盖模块（共 {len(covered_modules)} 个）：{'、'.join(covered_modules)}\n"
-        f"- 已生成最后一条用例：第 {len(existing_cases)} 条 [{last_case.module_name or '未分类'}] {last_case.title}\n"
-        f"- 当前用例类型分布：{type_summary}\n"
-        f"- 本批请继续补充输出（剩余额度 {remaining} 条），严格遵守分区顺序与格式要求：\n"
-        "  1. 若策划案还有未覆盖完的**业务功能章节/子模块/系统开关**，先一次性全部写完业务功能；\n"
-        "  2. 业务功能全部写完后，集中写 **配置表**（`module_name` 写 `配置表`）；\n"
-        "  3. 最后按固定顺序集中写尚未覆盖完的适用专项测试：**弱网 → 中断 → 接口与协议 → 安全 → 性能 → 兼容性 → 跨类别高风险链路**，严禁在专项写完后又回头重复写功能用例；\n"
-        "  4. `title`（测试点）严禁加 `TC-xxx` 编号前缀，严禁与上述清单中的测试点语义重复；\n"
-        "  5. 若本批结束后全部章节、配置表和适用专项均已覆盖完成，返回 `\"has_more\": false`；否则返回 `\"has_more\": true`。"
+        f"继续生成第 {round_idx}/{max_rounds} 批，最多补充 {remaining} 条。"
+        "跳过上述测试点及其同义改写，仅输出未覆盖的用例，沿用相同的表头。"
     )
     # Keep base_messages[0..1] identical byte-for-byte to benefit from provider KV prefix caching.
     return [
@@ -1012,13 +974,9 @@ class OpenAICompatibleLLMClient:
             "messages": messages,
             "temperature": 0.3,
             "max_tokens": 8192,
-            "response_format": {"type": "json_object"},
         }
         try:
             resp = client.post(settings["base_url"], headers=headers, json=payload)
-            if resp.status_code == 400 and "response_format" in resp.text.lower():
-                payload.pop("response_format", None)
-                resp = client.post(settings["base_url"], headers=headers, json=payload)
         except httpx.TimeoutException as exc:
             raise RuntimeError("AI 模型响应超时，请稍后重试或精简上传文档内容") from exc
         except httpx.HTTPError as exc:
@@ -1074,9 +1032,8 @@ class OpenAICompatibleLLMClient:
         all_tagged_cases: list[tuple[int, str, GeneratedTestCase]] = []
         all_cases: list[GeneratedTestCase] = []
         all_points: list[str] = []
-        seen_title_keys: set[str] = set()
+        used_markdown = False
         seen_points: set[str] = set()
-        last_truncated = False
 
         with httpx.Client(timeout=httpx.Timeout(timeout_sec, connect=15.0)) as client:
             for round_idx in range(1, max_rounds + 1):
@@ -1085,11 +1042,10 @@ class OpenAICompatibleLLMClient:
                     if round_idx == 1
                     else _build_continuation_messages(
                         base_messages,
-                        all_cases,
-                        max_cases=max_cases,
+                        [case.title for _, _, case in all_tagged_cases],
+                        remaining=max_cases - len(all_cases),
                         round_idx=round_idx,
                         max_rounds=max_rounds,
-                        last_truncated=last_truncated,
                     )
                 )
                 try:
@@ -1101,7 +1057,6 @@ class OpenAICompatibleLLMClient:
                         len(content or ""),
                         finish_reason,
                     )
-                    parsed = _extract_json_object(content)
                 except Exception as exc:
                     if round_idx == 1 or not all_cases:
                         raise
@@ -1114,6 +1069,14 @@ class OpenAICompatibleLLMClient:
                     )
                     break
 
+                markdown = not re.match(r"^\s*(?:```(?:json)?\s*)?\{", content, re.I)
+                if markdown:
+                    table, more = read_case_table(content, finish_reason == "length")
+                    parsed = {"test_cases": table, "has_more": more}
+                    used_markdown = True
+                else:
+                    parsed = _extract_json_object(content)
+
                 raw_points = parsed.get("test_points")
                 if isinstance(raw_points, list):
                     for pt in raw_points:
@@ -1124,21 +1087,14 @@ class OpenAICompatibleLLMClient:
 
                 raw_cases = parsed.get("test_cases")
                 round_tagged = (
-                    _parse_generated_cases(raw_cases, request, start_index=len(all_cases))
+                    _parse_generated_cases(raw_cases, request, start_index=len(all_cases), markdown=markdown)
                     if isinstance(raw_cases, list)
                     else []
                 )
-                added = 0
-                for bucket, canonical_mod, case in round_tagged:
-                    if len(all_cases) >= max_cases:
-                        break
-                    dedupe_key = _case_dedupe_key(case.title)
-                    if dedupe_key in seen_title_keys:
-                        continue
-                    seen_title_keys.add(dedupe_key)
-                    all_tagged_cases.append((bucket, canonical_mod, case))
-                    all_cases.append(case)
-                    added += 1
+                previous_count = len(all_cases)
+                all_tagged_cases.extend(round_tagged)
+                all_cases = _deduplicate_cases([case for _, _, case in all_tagged_cases])
+                added = len(all_cases) - previous_count
 
                 has_more_flag = parsed.get("has_more")
                 last_truncated = finish_reason == "length"
@@ -1155,35 +1111,23 @@ class OpenAICompatibleLLMClient:
 
                 if round_idx == 1 and not all_cases:
                     raise RuntimeError(f"{settings['ai_name']} 未返回有效的测试用例列表，请重试")
-                if len(all_cases) >= max_cases or round_idx >= max_rounds or added == 0:
+                if len(all_cases) >= max_cases or not (last_truncated or has_more_flag is True):
                     break
-                # Stop early if a later continuation round is mostly repeating existing cases.
-                if round_idx >= 3 and len(round_tagged) >= 10 and added <= 4 and (added / len(round_tagged)) < 0.2:
-                    logger.info("Stopping continuation early due to high duplicate ratio (%d/%d new)", added, len(round_tagged))
-                    break
-                if last_truncated or has_more_flag is True:
-                    continue
-                # On round 1 for long design docs under mobile_game role, ensure specialty categories are checked.
-                if (
-                    round_idx == 1
-                    and request.expert_role == "mobile_game"
-                    and len(source_text) >= 1500
-                    and has_more_flag is not False
-                    and all(c.case_type == "functional" for c in all_cases)
-                ):
-                    continue
-                break
 
         if not all_cases:
             raise RuntimeError(f"{settings['ai_name']} 返回的用例缺少有效标题或步骤")
 
-        organized_cases = _organize_generated_cases(
-            all_tagged_cases,
-            preserve_module_names=bool(request.source_modules),
-        )
+        organized_cases = all_cases[:max_cases]
+        if not used_markdown:
+            metadata = {id(case): (bucket, canonical, case) for bucket, canonical, case in all_tagged_cases}
+            organized_cases = _organize_generated_cases(
+                [metadata[id(case)] for case in organized_cases], preserve_module_names=bool(request.source_modules)
+            )
+        for serial, case in enumerate(organized_cases, 1):
+            case.serial = serial
         return TestCaseGenerateResponse(
             source=settings["provider"],
-            test_points=all_points[:max_cases],
+            test_points=([case.title for case in organized_cases] if used_markdown else all_points[:max_cases]),
             test_cases=organized_cases,
         )
 
@@ -1292,6 +1236,9 @@ class MockLLMClient:
                 confidence=round(0.88 - i * 0.03, 2),
             ))
 
+        cases = _deduplicate_cases(cases)
+        for serial, case in enumerate(cases, 1):
+            case.serial = serial
         return TestCaseGenerateResponse(
             source="local-mock",
             test_points=test_points[:max_cases],

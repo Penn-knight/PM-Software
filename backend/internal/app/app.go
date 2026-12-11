@@ -580,7 +580,7 @@ func (app *App) health(w http.ResponseWriter, r *http.Request) {
 		"redis":   app.redis != nil,
 		"minio":   app.minio != nil,
 		"capabilities": map[string]bool{
-			"worklog_date_range":     false,
+			"worklog_date_range":    false,
 			"group_workflow_matrix": true,
 		},
 	}
@@ -2824,7 +2824,11 @@ func (app *App) projectAIGenerateTestCases(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
-	testCases := make([]domain.TestCase, 0, len(aiResult.TestCases))
+	type numberedCase struct {
+		domain.TestCase
+		Serial int `json:"serial"`
+	}
+	testCases := make([]numberedCase, 0, len(aiResult.TestCases))
 	for _, generated := range aiResult.TestCases {
 		created, _, err := app.store.CreateTestCase(store.CreateTestCaseInput{
 			ProjectID:     projectID,
@@ -2836,6 +2840,7 @@ func (app *App) projectAIGenerateTestCases(w http.ResponseWriter, r *http.Reques
 			Precondition:  generated.Precondition,
 			Priority:      generated.Priority,
 			CaseType:      generated.CaseType,
+			Remark:        &generated.Remark,
 			Source:        domain.TestCaseSourceAI,
 			AIJobID:       job.ID,
 			Steps:         generated.toStoreSteps(),
@@ -2848,7 +2853,7 @@ func (app *App) projectAIGenerateTestCases(w http.ResponseWriter, r *http.Reques
 			writeJSON(w, http.StatusBadGateway, map[string]any{"job": job, "error": err.Error()})
 			return
 		}
-		testCases = append(testCases, created)
+		testCases = append(testCases, numberedCase{TestCase: created, Serial: len(testCases) + 1})
 	}
 
 	summary := fmt.Sprintf("generated %d test cases from %s", len(testCases), aiResult.Source)
@@ -3053,6 +3058,7 @@ func (app *App) buildAIGenerationPayload(project domain.Project, input aiGenerat
 		FeatureName:            strings.TrimSpace(input.FeatureName),
 		SourceModules:          trimStrings(input.SourceModules),
 		SourceFileName:         strings.TrimSpace(input.SourceFileName),
+		SourceURL:              strings.TrimSpace(input.SourceURL),
 		SourceContent:          sourceContent,
 		SourceFileBase64:       sourceFileBase64,
 		ProjectName:            project.Name,
@@ -6101,6 +6107,7 @@ func limitActivityLogs(items []domain.ActivityLog, limit int) []domain.ActivityL
 type aiGenerateTestCasesRequest struct {
 	SourceModules          []string `json:"source_modules,omitempty"`
 	SourceFileName         string   `json:"source_file_name,omitempty"`
+	SourceURL              string   `json:"source_url,omitempty"`
 	SourceContent          string   `json:"source_content,omitempty"`
 	SourceFileBase64       string   `json:"source_file_base64,omitempty"`
 	FeatureName            string   `json:"feature_name"`
@@ -6129,6 +6136,7 @@ type aiServiceConfig struct {
 type aiGenerateTestCasesPayload struct {
 	SourceModules          []string                `json:"source_modules,omitempty"`
 	SourceFileName         string                  `json:"source_file_name,omitempty"`
+	SourceURL              string                  `json:"source_url,omitempty"`
 	SourceContent          string                  `json:"source_content,omitempty"`
 	SourceFileBase64       string                  `json:"source_file_base64,omitempty"`
 	FeatureName            string                  `json:"feature_name,omitempty"`
@@ -6155,6 +6163,7 @@ type aiGenerateTestCasesResponse struct {
 }
 
 type aiGeneratedTestCase struct {
+	Remark       string                `json:"remark"`
 	ModuleName   string                `json:"module_name"`
 	Title        string                `json:"title"`
 	Priority     string                `json:"priority"`

@@ -26349,7 +26349,7 @@ test("defect field errors clear only for the edited native or rich-text field", 
 test("application toast stays globally visible, safe, reusable, and timer-owned", () => {
   const body = extractFunctionBody(
     appJs,
-    /function\s+showAppToast\s*\(\s*message\s*,\s*isError\s*=\s*false\s*,\s*dependencies\s*=\s*\{\}\s*\)\s*\{/,
+    /function\s+showAppToast\s*\(\s*message\s*,\s*kind\s*=\s*"success"\s*,\s*dependencies\s*=\s*\{\}\s*\)\s*\{/,
   );
   assert.notEqual(body, "", "global feedback must expose an executable body-level toast helper");
   const timers = [];
@@ -26390,7 +26390,7 @@ test("application toast stays globally visible, safe, reusable, and timer-owned"
     "document", "setTimeout", "clearTimeout",
     `let appToastHideTimer = null;
      let appToastRevision = 0;
-     return function showAppToast(message, isError = false, dependencies = {}) {${body}}`,
+     return function showAppToast(message, kind = "success", dependencies = {}) {${body}}`,
   )(document, setTimeoutFake, clearTimeoutFake);
 
   const modal = { hidden: false };
@@ -26423,6 +26423,7 @@ test("application toast stays globally visible, safe, reusable, and timer-owned"
   const statusToast = show("已保存", false);
   assert.strictEqual(statusToast, toast);
   assert.equal(statusToast.className, "toast");
+  assert.equal(statusToast.dataset.tone, "success");
   assert.equal(statusToast.attributes.role, "status");
   assert.equal(statusToast.attributes["aria-live"], "polite");
   assert.equal(document.body.children.length, 1);

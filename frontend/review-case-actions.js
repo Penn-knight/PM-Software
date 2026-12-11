@@ -1,4 +1,4 @@
-import { caseRemark, renderReviewPriority } from './test-case-review.js?v=16';
+import { caseRemark, renderReviewPriority } from './test-case-review.js?v=19';
 
 function openActionDialog({ id, title, content, submitText, run, onComplete, setup, destructive = false, className = '' }) {
   if (document.getElementById(id)) return;
@@ -135,6 +135,36 @@ export function openReviewCaseDelete({ item, escapeHTML, remove, onComplete }) {
   });
 }
 
+// Preserve existing step pairs when the edited text still identifies their boundaries.
+function reviewStepParts(value, originals) {
+  const lines = value.split('\n');
+  const parts = [...originals];
+  let first = 0, last = parts.length - 1;
+  let start = 0, end = lines.length;
+  while (first < last) {
+    const size = parts[first].split('\n').length;
+    if (lines.slice(start, start + size).join('\n') !== parts[first]) break;
+    start += size;
+    first++;
+  }
+  while (first < last) {
+    const size = parts[last].split('\n').length;
+    if (end - size < start || lines.slice(end - size, end).join('\n') !== parts[last]) break;
+    end -= size;
+    last--;
+  }
+  for (let i = first; i <= last; i++) {
+    const size = parts[i].split('\n').length;
+    const next = i === last ? end : start + size;
+    if (next <= start || next > end) return null;
+    // With multiple changed steps, a changed line count makes their boundary ambiguous.
+    if (i === last && first < last && next - start !== size) return null;
+    parts[i] = lines.slice(start, next).join('\n');
+    start = next;
+  }
+  return parts.every(part => part.trim() && part === part.trim()) ? parts : null;
+}
+
 export function openReviewCaseEdit({ item, steps, modules, moduleName, escapeHTML: esc, save, onComplete }) {
   const text = value => esc(String(value ?? ''));
   const priorities = ['P0', 'P1', 'P2'];
@@ -144,9 +174,11 @@ export function openReviewCaseEdit({ item, steps, modules, moduleName, escapeHTM
       : text(value || '—');
     return `<tr><th scope="row">${label}</th><td class="review-case-original-value">${current}</td><td class="review-case-edit-value">${editor}</td></tr>`;
   };
-  const stepsRow = (label, field, attribute) => `<tr><th scope="row">${label}</th>
-    <td class="review-case-original-value"><ol class="review-case-existing-values">${steps.map(step => `<li>${text(step[field] || '—')}</li>`).join('')}</ol>${steps.length ? '' : '—'}</td>
-    <td class="review-case-edit-value"><ol class="review-case-existing-values">${steps.map((step, index) => `<li><textarea ${attribute} aria-label="修改${label} ${index + 1}" required rows="2">${text(step[field])}</textarea></li>`).join('')}</ol>${steps.length ? '' : '—'}</td></tr>`;
+  const stepValues = field => steps.map(step => String(step[field] ?? '').replace(/\r\n?/g, '\n'));
+  const stepsRow = (label, field, attribute) => {
+    const content = stepValues(field).join('\n');
+    return fieldRow(label, content, `<textarea ${attribute} aria-label="修改${label}" required rows="2">\n${text(content)}</textarea>`);
+  };
   const remark = caseRemark(item);
   openActionDialog({ id: 'reviewCaseEditDialog', title: '更新用例', submitText: '保存更新', className: 'review-case-edit-dialog',
     content: `<table class="review-case-edit-table" aria-label="用例逐项修改" data-edit-steps>
@@ -186,12 +218,6 @@ export function openReviewCaseEdit({ item, steps, modules, moduleName, escapeHTM
         control.style.paddingTop = `${padding}px`;
         control.style.paddingBottom = `${padding}px`;
         fittedHeights.set(control, control.offsetHeight);
-        const entry = control.closest('.review-case-existing-values li');
-        if (entry) {
-          const index = [...entry.parentElement.children].indexOf(entry);
-          const original = control.closest('tr').querySelectorAll('.review-case-original-value li')[index];
-          if (original) original.style.minHeight = `${control.offsetHeight}px`;
-        }
       };
       let lastWidth = 0;
       const resize = new ResizeObserver(entries => {
@@ -219,10 +245,14 @@ export function openReviewCaseEdit({ item, steps, modules, moduleName, escapeHTM
     },
     run: form => {
       const value = name => form.elements[name].value.trim();
-      const actions = [...form.querySelectorAll('[data-action]')];
-      const expected = [...form.querySelectorAll('[data-expected]')];
-      const updatedSteps = steps.map((step, index) => ({ step_order: step.step_order || index + 1, action: actions[index].value.trim(), expected_result: expected[index].value.trim() }));
-      if (!value('title') || updatedSteps.some(step => !step.action || !step.expected_result)) throw new Error('请填写测试点、操作步骤和预期结果');
+      const action = form.querySelector('[data-action]').value.trim();
+      const expectedResult = form.querySelector('[data-expected]').value.trim();
+      if (!value('title') || !action || !expectedResult) throw new Error('请填写测试点、操作步骤和预期结果');
+      const actions = reviewStepParts(action, stepValues('action'));
+      const results = reviewStepParts(expectedResult, stepValues('expected_result'));
+      const updatedSteps = steps.length && actions && results
+        ? steps.map((step, i) => ({ step_order: step.step_order || i + 1, action: actions[i], expected_result: results[i] }))
+        : [{ step_order: 1, action, expected_result: expectedResult }];
       if (!priorities.includes(value('priority'))) throw new Error('请选择 P0、P1 或 P2');
       const name = value('module_name');
       const moduleFields = name === moduleName ? { module_id: item.module_id || 0 }

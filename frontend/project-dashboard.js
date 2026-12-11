@@ -1,6 +1,6 @@
 import {groupStatusLabel} from './task-group-status.js?v=5';
 import {severityPriority} from './field-option-config.js?v=7';
-import {renderReviewPriority} from './test-case-review.js?v=16';
+import {renderReviewPriority} from './test-case-review.js?v=17';
 import {createGlobalDatePanel} from './global-date-panel.js?v=20261030-permission-close-v32';
 import {DEFAULT_INSTRUMENT_CARDS, createInstrumentCardLayout, gridMarkup} from './instrument-card-layout.js?v=10';
 import {createInstrumentDrilldown} from './instrument-drilldown.js?v=1';

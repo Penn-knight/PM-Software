@@ -13958,8 +13958,8 @@ body.ui-a-theme #testCaseStructureSection [data-testcase-center-filter] { displa
 body.ui-a-theme #testCaseStructureSection .case-library-count { flex:none; margin-left:auto; padding-left:8px; font-size:12px; line-height:inherit; color:inherit; font-variant-numeric:tabular-nums; }
 #caseLibraryWorkspace th[data-case-column="id"] { width:104px; }
 #caseLibraryWorkspace th[data-case-column="priority"] { width: 64px; }
-#caseLibraryWorkspace th[data-case-column="module"],
-#caseLibraryWorkspace th[data-case-column="type"] { width: 90px; }
+#caseLibraryWorkspace th[data-case-column="module"] { width: 90px; }
+#caseLibraryWorkspace th[data-case-column="type"] { width: clamp(240px, 16vw, 400px); }
 #caseLibraryWorkspace th[data-case-column="execution-result"] { width: 100px; }
 #caseLibraryWorkspace th[data-case-column="execution-status"] { width: 112px; }
 body.ui-a-theme #caseLibraryWorkspace select[data-case-execution-status] { appearance:auto; box-sizing:border-box; width:100%; min-width:0; height:var(--ui-button-height); min-height:var(--ui-button-height); padding:0 4px; margin:0; font:inherit; color:var(--ui-text); border:0; background:transparent; cursor:pointer; }

@@ -15,7 +15,7 @@ export function moduleSerialPrefix(name) {
 
 // Display ordinals are independent of database IDs and saved case codes.
 // Count the entire category before selecting a module so both views agree.
-export function caseLibrarySerials(items, moduleName) {
+export function caseLibrarySerials(items, moduleName, visible = items) {
   const counters = new Map();
   const serials = new Map();
   for (const item of [...items].sort((a, b) => Number(a.id) - Number(b.id))) {
@@ -23,6 +23,10 @@ export function caseLibrarySerials(items, moduleName) {
     const number = (counters.get(name) || 0) + 1;
     counters.set(name, number);
     serials.set(item.id, `${moduleSerialPrefix(name)}-${String(number).padStart(4, '0')}`);
+  }
+  let aiOrdinal = 0;
+  for (const item of visible) {
+    if (item.source === 'ai') serials.set(item.id, ++aiOrdinal);
   }
   return serials;
 }

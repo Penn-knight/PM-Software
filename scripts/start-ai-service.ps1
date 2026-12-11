@@ -26,18 +26,18 @@ if (Test-Path -LiteralPath $serviceScriptPath -PathType Leaf) {
         $expectedVersion = $Matches[1]
     }
 }
-function Test-AIServiceReady {
+function Get-LocalAIServiceState {
     try {
         $health = Invoke-RestMethod -Uri "$($serviceURL.TrimEnd('/'))/health" -TimeoutSec 2
-        if ($health.status -ne 'ok' -or $health.service -ne 'ai-service') { return $false }
-    } catch { return $false }
+        if ($health.status -ne 'ok' -or $health.service -ne 'ai-service') { return 'Unavailable' }
+    } catch { return 'Unavailable' }
     $spec = Invoke-RestMethod -Uri "$($serviceURL.TrimEnd('/'))/openapi.json" -TimeoutSec 3
     $fields = $spec.components.schemas.TestCaseGenerateRequest.properties
     if ($null -eq $fields.PSObject.Properties['feature_name'] -or
         $null -eq $fields.PSObject.Properties['source_modules'] -or
         $null -eq $fields.PSObject.Properties['ai_config'] -or
         $null -eq $fields.PSObject.Properties['source_content']) {
-        throw "The AI service on port $($address.Port) is outdated (missing feature_name, source_modules, ai_config, or source_content). Stop that AI service and run scripts\start-ai-service.ps1 again."
+        return 'Outdated'
     }
     if ($expectedVersion) {
         $runningVersion = $null
@@ -45,17 +45,42 @@ function Test-AIServiceReady {
             $runningVersion = [string]$spec.info.version
         }
         if ($runningVersion -ne $expectedVersion) {
-            throw "The AI service on port $($address.Port) is outdated (running version '$runningVersion', expected '$expectedVersion'). Stop that AI service (taskkill /F /PID <pid> or Stop-Process) and run scripts\start-local.ps1 again."
+            Write-Verbose "Local AI service version '$runningVersion'; checkout version '$expectedVersion'."
+            return 'Outdated'
         }
     }
-    return $true
+    return 'Ready'
 }
-if (Test-AIServiceReady) { Write-Host 'Local AI service is already ready.'; return }
-if (Get-NetTCPConnection -LocalPort $address.Port -State Listen -ErrorAction SilentlyContinue) {
-    throw "Port $($address.Port) is occupied by another service; the AI service was not started."
-}
-if (-not (Test-Path -LiteralPath $PythonPath -PathType Leaf)) {
-    $PythonPath = (Get-Command python -ErrorAction Stop).Source
+
+function Stop-OutdatedLocalAIService {
+    $owners = @(Get-NetTCPConnection -LocalPort $address.Port -State Listen -ErrorAction SilentlyContinue |
+        ForEach-Object { $_.OwningProcess } | Sort-Object -Unique)
+    if ($owners.Count -ne 1) { throw "The outdated AI listener on port $($address.Port) has no unique process owner." }
+    $listener = Get-Process -Id $owners[0] -ErrorAction Stop
+    try {
+        # Pin the handle before checking ownership so a recycled PID cannot be stopped.
+        $null = $listener.Handle
+        $command = Get-CimInstance Win32_Process -Filter "ProcessId = $($listener.Id)"
+        $unverified = "The outdated listener (PID $($listener.Id), port $($address.Port)) could not be verified as this checkout's AI service. Stop it in its own launcher and retry."
+        if ($listener.ProcessName -notin @('python', 'pythonw') -or $command.CommandLine -notmatch '\s-m\s+"?app\.service"?\s*$') { throw $unverified }
+        $startupBanner = "^INFO:\s+Started server process \[$($listener.Id)\]\s*$"
+        if (-not ((Get-Content -LiteralPath $stderr -TotalCount 64 -ErrorAction SilentlyContinue) -match $startupBanner)) { throw $unverified }
+
+        # Older launchers wrote no PID file. A fresh access-log entry connects
+        # this specific listener to the checkout, even after PID reuse.
+        $probe = 'startup_probe=' + [Guid]::NewGuid().ToString('N')
+        $null = Invoke-RestMethod -Uri "$($serviceURL.TrimEnd('/'))/health?$probe" -TimeoutSec 3
+        for ($attempt = 0; $attempt -lt 20; $attempt++) {
+            if ((Get-Content -LiteralPath $stdout -Tail 128 -ErrorAction SilentlyContinue) -match $probe) { break }
+            Start-Sleep -Milliseconds 100
+        }
+        if ($attempt -eq 20) { throw $unverified }
+        Write-Host "Upgrading the local AI service on port $($address.Port) to $expectedVersion (old PID $($listener.Id))."
+        if (-not $listener.HasExited) {
+            $listener.Kill()
+            if (-not $listener.WaitForExit(5000)) { throw "The old AI service has not yet exited." }
+        }
+    } finally { $listener.Dispose() }
 }
 $packages = Join-Path $projectRoot '.cache\ai-python-packages'
 $requirements = Join-Path $projectRoot 'ai-service\requirements.txt'
@@ -67,7 +92,22 @@ foreach ($name in @('AI_PROVIDER','AI_API_KEY','AI_MODEL','AI_BASE_URL','AI_TIME
 }
 $process = $null
 $ready = $false
+$stdout = Join-Path $projectRoot '.cache\ai-service.stdout.log'
+$stderr = Join-Path $projectRoot '.cache\ai-service.stderr.log'
+$startupLock = [Threading.Mutex]::new($false, "Local\PM-Software-AI-start-$($address.Port)")
+$lockHeld = $false
 try {
+    try { $lockHeld = $startupLock.WaitOne(30000) }
+    catch [Threading.AbandonedMutexException] { $lockHeld = $true }
+    if (-not $lockHeld) { throw "Another local AI startup is still in progress on port $($address.Port)." }
+    $state = Get-LocalAIServiceState
+    if ($state -eq 'Ready') { Write-Host 'Local AI service is already ready.'; return }
+    if ($state -eq 'Unavailable' -and (Get-NetTCPConnection -LocalPort $address.Port -State Listen -ErrorAction SilentlyContinue)) {
+        throw "Port $($address.Port) is occupied by another service; the AI service was not started."
+    }
+    if (-not (Test-Path -LiteralPath $PythonPath -PathType Leaf)) {
+        $PythonPath = (Get-Command python -ErrorAction Stop).Source
+    }
     # Dependencies may already exist globally, so pip need not create this directory.
     [void][System.IO.Directory]::CreateDirectory((Join-Path $projectRoot '.cache'))
     foreach ($name in $overrides.Keys) {
@@ -80,13 +120,12 @@ try {
         & $PythonPath -m pip install --upgrade --target $packages -r $requirements
         if ($LASTEXITCODE -ne 0) { throw 'Unable to install AI service dependencies.' }
     }
-    $stdout = Join-Path $projectRoot '.cache\ai-service.stdout.log'
-    $stderr = Join-Path $projectRoot '.cache\ai-service.stderr.log'
+    if ($state -eq 'Outdated') { Stop-OutdatedLocalAIService }
     $process = Start-Process -FilePath $PythonPath -ArgumentList @('-m','app.service') `
         -WorkingDirectory (Join-Path $projectRoot 'ai-service') -WindowStyle Hidden `
         -RedirectStandardOutput $stdout -RedirectStandardError $stderr -PassThru
     for ($attempt = 0; $attempt -lt 20; $attempt++) {
-        if (Test-AIServiceReady) {
+        if ((Get-LocalAIServiceState) -eq 'Ready') {
             $ready = $true
             Write-Host "Local AI service is ready at $serviceURL (PID $($process.Id))."
             return
@@ -116,4 +155,6 @@ try {
     foreach ($name in $previous.Keys) {
         Restore-EnvironmentVariableState -State $previous[$name]
     }
+    if ($lockHeld) { $startupLock.ReleaseMutex() }
+    $startupLock.Dispose()
 }

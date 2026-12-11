@@ -69,6 +69,7 @@ if ($ValidateOnly) {
 }
 
 if (Test-LocalBackendAlreadyRunning -Address ([string]$environmentValues['BACKEND_ADDR'])) {
+    & (Join-Path $PSScriptRoot 'start-ai-service.ps1') -EnvFile $EnvFile
     return
 }
 

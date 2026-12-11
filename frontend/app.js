@@ -26,10 +26,10 @@ import { createActivityChangeMonitor, readActivityChanges } from './activity-cha
 import { filterByGroupCompletion, indexWorkItemGroups, workItemNavigationCounts, renderWorkItemNavigationCounts } from './work-item-navigation-counts.js?v=3';
 import { createActivityUnreadTracker } from './activity-unread.js?v=2';
 import { aiActivityReference, aiActivityDisplay } from './activity-ai.js?v=2';
-import { caseFeatureName, caseModuleName, caseRemark, renderReviewPriority, renderCaseReview, openCaseMoveConfirmation } from './test-case-review.js?v=16';
-import { renderCaseLibrary } from './test-case-library.js?v=33';
+import { caseFeatureName, caseModuleName, caseRemark, renderReviewPriority, renderCaseStepLines, renderCaseReview, openCaseMoveConfirmation } from './test-case-review.js?v=19';
+import { renderCaseLibrary } from './test-case-library.js?v=36';
 import { readExecutionStatuses, writeExecutionStatus, isExecutionResult } from './case-execution-status.js?v=1';
-import { openCaseExecution, openCaseAssignment, openReviewCaseMove, openReviewCaseImport, openReviewCaseEdit, openReviewCaseDelete } from './review-case-actions.js?v=21';
+import { openCaseExecution, openCaseAssignment, openReviewCaseMove, openReviewCaseImport, openReviewCaseEdit, openReviewCaseDelete } from './review-case-actions.js?v=23';
 import { prepareTestCaseImport, readGenerationModules, readGenerationSource } from './test-case-import.js?v=5';
 import { bindProjectAPISettings } from './project-api-settings.js?v=9';
 import { bindCaseSelection, getSelectedCaseIDs, isAllCasesSelected, clearCaseSelection } from './table-selection.js?v=2';
@@ -1346,9 +1346,9 @@ const bugListWorkspace=setupBugListWorkspace({
      if (switcher.getAttribute('aria-expanded') !== 'true') switcher.click();
    } else if (canCreateProject()) {
      openProjectCreator();
-     showAppToast("请先创建项目，再添加缺陷清单。");
+     showAppToast("请先创建项目，再添加缺陷清单。", "error");
    } else {
-     showAppToast("请先加入项目，再添加缺陷清单。");
+     showAppToast("请先加入项目，再添加缺陷清单。", "error");
    }
  },
  select:id=>{state.bugCenterListID=id;state.bugCenterFilter=id?'list':'all';state.bugStatusScope='all';state.bugGroupMode=id?'custom-group':'none';renderBugCenterNavigation();renderBugStatusMenu();renderBugGroupMenu();renderBugs(state.bugs);},
@@ -4197,6 +4197,14 @@ function globalColumnWidthsForTable(tableKey) {
     // Missing or invalid saved widths fall back to the measured table layout.
   }
 
+  if (tableKey === 'case-library' || tableKey.startsWith('case-library:')) {
+    // The old type column defaulted to 90px. Keep custom widths when upgrading to remarks.
+    const legacyWidth = widths.get('type');
+    if (legacyWidth !== undefined && legacyWidth !== 90 && !widths.has('remark')) {
+      widths.set('remark', legacyWidth);
+    }
+    widths.delete('type');
+  }
   globalColumnWidthsByTable.set(storageKey, widths);
   return widths;
 }
@@ -7644,7 +7652,7 @@ async function handleAIGenerationSubmit(event) {
 		submitButton.setAttribute("aria-label", "生成用例中");
 		if (!hasCustomLoader) submitButton.textContent = "生成用例中......";
 	}
-	showAppToast("正在生成用例，请稍候…");
+	showAppToast("正在生成用例，请稍候…", "progress");
 	try {
 		let result;
 		try {
@@ -7657,6 +7665,7 @@ async function handleAIGenerationSubmit(event) {
 				body: {
 					feature_name: featureName,
 					...(sourceData.modules.length ? { source_modules: sourceData.modules } : {}),
+					...(form.get("source_url")?.trim() ? { source_url: form.get("source_url").trim() } : {}),
 					...(sourceData.fileName ? { source_file_name: sourceData.fileName } : {}),
 					...(sourceData.content ? { source_content: sourceData.content } : {}),
 					...(sourceData.base64 ? { source_file_base64: sourceData.base64 } : {}),
@@ -7680,7 +7689,7 @@ async function handleAIGenerationSubmit(event) {
 			} else if (/failed to fetch|networkerror|load failed/i.test(reason)) {
 				reason = "网络连接异常，请检查网络后重试";
 			}
-			showAppToast(`「${featureName}」用例生成失败：${reason}`, true);
+			showAppToast(`「${featureName}」用例生成失败：${reason}`, error.data?.job ? "failure" : "error");
 			if (!syncAIGenerationFormAfterRequest(projectID)) {
 				return;
 			}
@@ -7703,7 +7712,7 @@ async function handleAIGenerationSubmit(event) {
 			await loadTestCases(generationContext);
 			if (state.token !== requestToken || !generationContext.isCurrent()) return;
 			const roleLabels = {
-				mobile_game: "手游资深专家",
+				mobile_game: "资深游戏测试架构师",
 				game_platform: "平台资深专家",
 				h5_web: "H5/Web资深专家",
 				indie_game: "独立游戏资深专家",
@@ -7713,11 +7722,11 @@ async function handleAIGenerationSubmit(event) {
 			const aiSource = String(result.source || "").trim();
 			const aiDisplayName = String(result.ai_name || aiSource || "大模型").trim();
 			if (!count) {
-				showAppToast(`「${featureName}」生成已完成，未生成用例，请补充需求后重试`);
+				showAppToast(`「${featureName}」生成已完成，未生成用例，请补充需求后重试`, "failure");
 			} else if (aiSource === "local-mock") {
-				showAppToast(`「${featureName}」仅生成 ${count} 条本地模拟用例（未启用大模型 API Key）`, true);
+				showAppToast(`「${featureName}」仅生成 ${count} 条本地模拟用例（未启用大模型 API Key）`, "failure");
 			} else {
-				showAppToast(`「${featureName}」已通过 ${aiDisplayName}（${roleLabel}）生成 ${count} 条用例`);
+				showAppToast(`「${featureName}」已通过 ${aiDisplayName}（${roleLabel}）生成 ${count} 条用例`, "success");
 			}
 			// Job history must not delay or prevent the generated cases from appearing.
 			void loadAIJobs(generationContext).catch(error => writeLog(error.message, true));
@@ -8646,6 +8655,7 @@ function renderCaseLibraryWorkspace() {
   const initializeLayout = () => initializeGlobalColumnResizers(document.getElementById('caseLibraryWorkspace'));
   renderCaseLibrary({
     renderPage: renderCaseLibraryWorkspace,
+    onExportError: error => showAppToast(error.message || "导出失败，请重试", true),
     canDelete: canDeleteLibraryCases(), canAssign: canProjectAction('testcase:assign'), canExecute: canProjectAction('testcase:execute'), canCreateBug: canProjectAction('bug:create'),
     onCreateBug: (caseItem, serial, caseSteps, trigger) => { void openBugFromFailedCase(caseItem, serial, caseSteps, trigger); },
     cases: state.testCases, projectID: state.activeProjectId, userID: state.user?.id,
@@ -10712,7 +10722,7 @@ async function submitTaskQuickCreate() {
     }
     showAppToast(`任务 #${result.task.id} 已创建并保存`);
   } catch (error) {
-    if (createdTask) showAppToast(`任务 #${createdTask.id} 已创建并保存，列表显示失败，请刷新查看。`);
+    if (createdTask) showAppToast(`任务 #${createdTask.id} 已创建并保存，列表显示失败，请刷新查看。`, "error");
     else fail(error.message || "创建任务失败，请重试");
   } finally {
     if (taskQuickCreateDraft === draft || !taskQuickCreateDraft) taskQuickCreateSubmitting = false;
@@ -16675,11 +16685,7 @@ function renderAIJobs() {
   const page = paginateCaseItems(generatedCases, 'caseGeneration', `${state.user?.id}:${state.activeProjectId}`, '', table, renderAIJobs);
   const renderSteps = (testCaseID, field) => {
     const steps = state.testCaseStepsByID[String(testCaseID)] || [];
-    return steps.length
-      ? steps
-          .map((step, index) => `${index + 1}. ${escapeHTML(step[field] || "-")}`)
-          .join("<br>")
-      : "-";
+    return renderCaseStepLines(steps, field, escapeHTML, true);
   };
 
   elements.aiJobRows.innerHTML =
@@ -17181,7 +17187,7 @@ function writeLog(message, isError = false) {
 let appToastHideTimer = null;
 let appToastRevision = 0;
 
-function showAppToast(message, isError = false, dependencies = {}) {
+function showAppToast(message, kind = "success", dependencies = {}) {
   const documentRef = dependencies.documentRef || document;
   const root = dependencies.root || documentRef.body;
   if (!root) return null;
@@ -17189,20 +17195,26 @@ function showAppToast(message, isError = false, dependencies = {}) {
   if (!toast) {
     toast = documentRef.createElement("div");
     toast.dataset.appToast = "";
+    toast.popover = "manual";
     root.append(toast);
   }
   const cancelTimer = dependencies.clearTimeoutFn || clearTimeout;
   const scheduleTimer = dependencies.setTimeoutFn || setTimeout;
   if (appToastHideTimer !== null) cancelTimer(appToastHideTimer);
   const revision = ++appToastRevision;
+  const tone = kind === true ? "error" : kind || "success";
+  const isError = tone === "error" || tone === "failure";
+  toast.dataset.tone = tone;
   toast.className = isError ? "toast error" : "toast";
   toast.setAttribute("role", isError ? "alert" : "status");
   toast.setAttribute("aria-live", isError ? "assertive" : "polite");
   toast.setAttribute("aria-atomic", "true");
   toast.textContent = String(message || "");
   toast.hidden = false;
+  toast.showPopover?.();
   appToastHideTimer = scheduleTimer(() => {
     if (revision !== appToastRevision || root.querySelector(":scope > [data-app-toast]") !== toast) return;
+    toast.hidePopover?.();
     toast.hidden = true;
     appToastHideTimer = null;
   }, Number(dependencies.duration || 5000));
@@ -25730,8 +25742,8 @@ async function runWorkItemBulkUpdate(kind, action, value, ids) {
   }
   await refreshProjectWork();
   if (ok && !fail) showAppToast(`已批量更新 ${ok} 条${labelKind}`, 'success');
-  else if (ok) showAppToast(`已更新 ${ok} 条${labelKind}，${fail} 条无权限或状态流转受限`, 'error');
-  else showAppToast(`批量更新${labelKind}失败，请检查权限或状态流转规则`, 'error');
+  else if (ok) showAppToast(`已更新 ${ok} 条${labelKind}，${fail} 条无权限或状态流转受限`, 'failure');
+  else showAppToast(`批量更新${labelKind}失败，请检查权限或状态流转规则`, 'failure');
   return ok > 0;
 }
 
@@ -25757,8 +25769,8 @@ async function runWorkItemBulkDelete(kind, ids) {
   }
   await refreshProjectWork();
   if (ok && !fail) showAppToast(`已批量删除 ${ok} 条${labelKind}`, 'success');
-  else if (ok) showAppToast(`已删除 ${ok} 条${labelKind}，${fail} 条失败`, 'error');
-  else showAppToast(`批量删除${labelKind}失败，请检查权限`, 'error');
+  else if (ok) showAppToast(`已删除 ${ok} 条${labelKind}，${fail} 条失败`, 'failure');
+  else showAppToast(`批量删除${labelKind}失败，请检查权限`, 'failure');
   return ok > 0;
 }
 
@@ -26239,7 +26251,7 @@ on(document, 'click', async event => {
             } catch { failed++; }
           }
           await refreshProjectWork();
-          showAppToast(failed ? `已导入 ${created} 条，${failed} 条失败` : `成功导入 ${created} 条任务`, failed && !created ? 'error' : 'success');
+          showAppToast(failed ? `已导入 ${created} 条，${failed} 条失败` : `成功导入 ${created} 条任务`, failed ? 'failure' : 'success');
         } catch (err) {
           showAppToast(err?.message || '解析 CSV 失败', 'error');
         }

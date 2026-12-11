@@ -42,6 +42,7 @@ func (fn roundTripFunc) RoundTrip(req *http.Request) (*http.Response, error) {
 }
 
 func TestAIGenerationForwardsDecryptedProjectKeyAndDocumentWithoutLeakingSecret(t *testing.T) {
+	const remark = "[策划待确认] 名称冲突\n策划案：https://doc.test/design#2.1"
 	var received map[string]any
 	aiClient := &http.Client{
 		Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
@@ -59,6 +60,7 @@ func TestAIGenerationForwardsDecryptedProjectKeyAndDocumentWithoutLeakingSecret(
 						"title":        "TC-背包-FUNC-0001 背包满格时领取奖励校验",
 						"priority":     "P0",
 						"case_type":    "functional",
+						"remark":       remark,
 						"precondition": "角色已登录且背包已占用 200/200 格",
 						"steps": []map[string]any{
 							{"step_order": 1, "action": "点击领取活动道具奖励", "expected_result": "提示背包已满并通过邮件补发"},
@@ -100,6 +102,7 @@ func TestAIGenerationForwardsDecryptedProjectKeyAndDocumentWithoutLeakingSecret(
 		"expert_role":             "mobile_game",
 		"generation_type":         "case_generation",
 		"source_file_name":        "背包策划案.docx",
+		"source_url":              "https://doc.test/design",
 		"source_content":          "# 背包系统\n容量上限 200 格，超限时转入邮件。",
 		"requirement_title":       "背包系统的测试用例",
 		"requirement_description": "根据策划案生成测试用例",
@@ -123,7 +126,7 @@ func TestAIGenerationForwardsDecryptedProjectKeyAndDocumentWithoutLeakingSecret(
 	if aiCfg["ai_name"] != "DeepSeek" || aiCfg["api_key"] != secretKey {
 		t.Fatalf("unexpected ai_config forwarded: %+v", aiCfg)
 	}
-	if received["expert_role"] != "mobile_game" || received["source_file_name"] != "背包策划案.docx" {
+	if received["expert_role"] != "mobile_game" || received["source_file_name"] != "背包策划案.docx" || received["source_url"] != "https://doc.test/design" {
 		t.Fatalf("missing role/doc fields: %+v", received)
 	}
 	var genRes map[string]any
@@ -133,6 +136,26 @@ func TestAIGenerationForwardsDecryptedProjectKeyAndDocumentWithoutLeakingSecret(
 	if genRes["source"] != "deepseek" || genRes["ai_name"] != "DeepSeek" {
 		t.Fatalf("expected source/ai_name in response, got: %+v", genRes)
 	}
+	created := genRes["test_cases"].([]any)[0].(map[string]any)
+	if created["remark"] != remark || created["serial"] != float64(1) {
+		t.Fatalf("generated fields lost: %+v", created)
+	}
+	listReq := httptest.NewRequest(http.MethodGet, "/api/v1/projects/1/test-cases", nil)
+	listReq.Header.Set("Authorization", "Bearer "+loginRes.Token)
+	listRec := httptest.NewRecorder()
+	server.ServeHTTP(listRec, listReq)
+	var list struct {
+		Cases []domain.TestCase `json:"test_cases"`
+	}
+	if err := json.Unmarshal(listRec.Body.Bytes(), &list); err != nil {
+		t.Fatal(err)
+	}
+	for _, item := range list.Cases {
+		if float64(item.ID) == created["id"] && item.Remark != nil && *item.Remark == remark && item.CaseType == "functional" {
+			return
+		}
+	}
+	t.Fatal("stored case did not preserve remark and case_type")
 }
 
 func TestAIStatusAndRejectMissingKeyWhenRequireDatabase(t *testing.T) {

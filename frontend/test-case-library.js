@@ -1,8 +1,9 @@
-import { caseRemark, createCaseModuleResolver, moduleIcon, renderReviewPriority, renderCaseStepLines } from './test-case-review.js?v=16';
+import { caseRemark, createCaseModuleResolver, moduleIcon, renderReviewPriority, renderCaseStepLines, caseStepText } from './test-case-review.js?v=19';
 import { paginateCaseItems } from './work-item-pagination.js?v=6';
-import { bindCaseSelection } from './table-selection.js?v=2';
+import { loadLibrary } from './attachment-document-preview.js?v=20261125-native';
+import { bindCaseSelection, getSelectedCaseIDs } from './table-selection.js?v=2';
 import { caseLibraryColumns, bindCaseLibraryLayout } from './case-library-layout.js?v=4';
-import { caseLibrarySerials } from './case-library-serial.js?v=1';
+import { caseLibrarySerials } from './case-library-serial.js?v=2';
 
 const labels = { all: '全部用例', responsible: '我负责的', created: '我创建的', assigned: '我分配的', completed: '已完成' };
 
@@ -106,10 +107,10 @@ export function renderCaseLibrary(options) {
     return;
   }
   const categoryItems = filterCases(selection.filter);
-  const serials = caseLibrarySerials(categoryItems, groupName);
   const items = categoryItems.filter(item => !selectedModule || groupName(item) === selectedModule);
+  const serials = caseLibrarySerials(categoryItems, groupName, items);
   document.getElementById('caseLibraryTitle').textContent = `${labels[selection.filter]}${selectedModule ? ` · ${selectedModule}` : ''}`;
-  const selectable = selection.filter === 'all' && (canAssign || canDelete) || selection.filter === 'responsible' && canExecute;
+  const selectable = selection.filter === 'all' || selection.filter === 'responsible' && canExecute;
   document.getElementById('assignLibraryCases').hidden = selection.filter !== 'all' || !canAssign;
   document.getElementById('completeLibraryCases').hidden = selection.filter !== 'responsible' || !canExecute;
   const completed = selection.filter === 'completed';
@@ -120,9 +121,9 @@ export function renderCaseLibrary(options) {
   table.dataset.globalColumnResizeTable = selection.filter === 'all' ? 'case-library' : `case-library:${selection.filter}`;
   const header = table.querySelector('thead tr');
   const columns = completed ? caseLibraryColumns.filter(([key]) => key !== 'execution-status') : caseLibraryColumns.slice(0, responsible ? 9 : 8);
-  header.innerHTML = columns.map(([key, label]) => `<th data-case-column="${key}" data-global-column-key="${key}">${label}</th>`).join('');
+  header.innerHTML = columns.map(([key, label]) => `<th data-case-column="${key}" data-global-column-key="${key === 'type' ? 'remark' : key}">${label}</th>`).join('');
   if (selectable) header.insertAdjacentHTML('afterbegin', '<th class="case-selection-cell" data-global-column-key="selection"><input type="checkbox" data-case-select-all aria-label="全选当前用例" /></th>');
-  const renderSteps = (item, field) => renderCaseStepLines(steps[item.id], field, escapeHTML);
+  const renderSteps = (item, field) => renderCaseStepLines(steps[item.id], field, escapeHTML, item.source === 'ai');
   const convertBtn = (item, visible) => canCreateBug
     ? `<button type="button" class="mac-case-to-bug-btn" data-case-to-bug="${Number(item.id)}"${visible ? '' : ' hidden'} title="将该失败用例一键转为缺陷">转缺陷</button>`
     : '';
@@ -162,13 +163,48 @@ export function renderCaseLibrary(options) {
   });
   bindCaseLibraryLayout(rows.closest('table'), userID, { save: saveLayout, onChange: onLayoutChange });
   const deleteButton = document.getElementById('deleteLibraryCases');
-  const syncDelete = count => {
+  const exportButton = document.getElementById('exportLibraryCases');
+  exportButton.onclick = async () => {
+    const ids = new Set(getSelectedCaseIDs(table));
+    if (!ids.size || selection.filter !== 'all') return;
+    const keys = [...header.querySelectorAll('[data-case-column]')].map(cell => cell.dataset.caseColumn);
+    const headings = new Map(columns);
+    const data = [keys.map(key => headings.get(key))];
+    let aiOrdinal = 0;
+    for (const item of items) {
+      if (!ids.has(Number(item.id))) continue;
+      const numbered = item.source === 'ai';
+      const fields = {
+        id: numbered ? ++aiOrdinal : serials.get(item.id), module: moduleName(item), title: item.title, priority: item.priority,
+        precondition: item.precondition, action: caseStepText(steps[item.id], 'action', numbered),
+        expected: caseStepText(steps[item.id], 'expected_result', numbered), type: caseRemark(item),
+      };
+      data.push(keys.map(key => fields[key] ?? ''));
+    }
+    exportButton.disabled = true;
+    try {
+      const XLSX = await loadLibrary('XLSX', '/vendor/xlsx.full.min.js');
+      const workbook = XLSX.utils.book_new();
+      const sheet = XLSX.utils.aoa_to_sheet(data);
+      const widths = { id: 16, module: 24, title: 38, priority: 9, precondition: 46, action: 56, expected: 64, type: 18 };
+      sheet['!cols'] = keys.map(key => ({ wch: widths[key] }));
+      XLSX.utils.book_append_sheet(workbook, sheet, '测试用例');
+      const filename = (selectedModule || '全部').replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').slice(0, 100);
+      XLSX.writeFile(workbook, `测试用例-${filename}.xlsx`);
+    } catch (error) {
+      options.onExportError?.(error);
+    } finally {
+      exportButton.disabled = false;
+    }
+  };
+  const syncSelectionActions = count => {
+    exportButton.hidden = selection.filter !== 'all' || !count;
     deleteButton.hidden = selection.filter !== 'all' || !canDelete || !count;
     deleteButton.title = `删除选中的 ${count} 条用例`;
   };
   bindCaseSelection(table, JSON.stringify([userID, projectID, selection.filter, selectedModule]), {
     allIds: items.map(item => Number(item.id)),
     summaryEl: document.getElementById('librarySelectionSummary'),
-    onChange: ({ selectedIds }) => syncDelete(selectedIds.length),
+    onChange: ({ selectedIds }) => syncSelectionActions(selectedIds.length),
   });
 }

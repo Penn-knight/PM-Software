@@ -3056,8 +3056,8 @@ func (store *MySQLCLIStore) CreateTestCase(input CreateTestCaseInput, actor doma
 		normalizedSteps = append(normalizedSteps, normalizedStep{order: order, action: action, expected: expected})
 	}
 	id, err := store.execInsert(fmt.Sprintf(
-		"INSERT INTO test_cases (project_id, module_id, import_feature, import_module, version_id, source_task_id, title, precondition, priority, case_type, status, source, ai_job_id, assignee_id, created_by, updated_by) VALUES (%d, %d, %s, %s, %d, %d, %s, %s, %s, %s, 'draft', %s, %d, %d, %d, %d); SELECT LAST_INSERT_ID() AS id;",
-		input.ProjectID, input.ModuleID, sqlString(input.ImportFeature), sqlString(input.ImportModule), input.VersionID, input.SourceTaskID, sqlString(title), sqlString(input.Precondition), sqlString(priority), sqlString(caseType), sqlString(source), input.AIJobID, input.AssigneeID, actor.ID, actor.ID,
+		"INSERT INTO test_cases (project_id, module_id, import_feature, import_module, version_id, source_task_id, title, precondition, priority, case_type, remark, status, source, ai_job_id, assignee_id, created_by, updated_by) VALUES (%d, %d, %s, %s, %d, %d, %s, %s, %s, %s, %s, 'draft', %s, %d, %d, %d, %d); SELECT LAST_INSERT_ID() AS id;",
+		input.ProjectID, input.ModuleID, sqlString(input.ImportFeature), sqlString(input.ImportModule), input.VersionID, input.SourceTaskID, sqlString(title), sqlString(input.Precondition), sqlString(priority), sqlString(caseType), sqlStringPointer(input.Remark), sqlString(source), input.AIJobID, input.AssigneeID, actor.ID, actor.ID,
 	))
 	if err != nil {
 		return domain.TestCase{}, nil, err
@@ -4426,6 +4426,13 @@ func sqlNullableString(value string) string {
 		return "NULL"
 	}
 	return sqlString(value)
+}
+
+func sqlStringPointer(value *string) string {
+	if value == nil {
+		return "NULL"
+	}
+	return sqlString(*value)
 }
 
 func sqlNullableInt(value int64) string {

@@ -3,6 +3,7 @@ import { paginateCaseItems } from './work-item-pagination.js?v=6';
 
 export function caseRemark(item) {
   if (item.remark != null) return item.remark;
+  if (item.source === 'ai') return '';
   if (item.case_type === 'functional') return '功能';
   if (item.case_type === 'api') return 'API';
   return item.case_type || '';
@@ -57,8 +58,8 @@ export function createCaseModuleResolver(modules, jobs) {
 
 export const moduleIcon = '<svg class="case-module-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="2.5" width="13" height="15" rx="2.5"/><path d="m6.5 7 1 1 2-2M11.5 7h2M6.5 11h7M6.5 14h5"/></svg>';
 
-export function renderCaseStepLines(steps, field, escapeHTML) {
-  return (steps || []).map(step => {
+export function caseStepText(steps, field, numbered = false) {
+  return (steps || []).map((step, index) => {
     let nextNumber = 1;
     const lines = String(step[field] || '-').split(/\r\n?|\n/);
     const formatted = lines.map(line => {
@@ -75,8 +76,15 @@ export function renderCaseStepLines(steps, field, escapeHTML) {
         return '\n' + marker;
       });
     });
-    return escapeHTML(formatted.join('\n')).replace(/[ \t]*\n/g, '<br>');
-  }).join('<br>') || '-';
+    const body = formatted.join('\n');
+    const hasNumber = /^\s*\d+[.．、](?![\d.．])/u.test(body);
+    const prefix = numbered && !hasNumber ? `${index + 1}. ` : '';
+    return prefix + body;
+  }).join('\n') || '-';
+}
+
+export function renderCaseStepLines(steps, field, escapeHTML, numbered = false) {
+  return escapeHTML(caseStepText(steps, field, numbered)).replace(/[ \t]*\n/g, '<br>');
 }
 
 export function renderReviewPriority(priority, escapeHTML, emptyLabel = '-') {
@@ -124,7 +132,7 @@ export function renderCaseReview(options) {
   const focusedID = rows.ownerDocument?.activeElement?.dataset?.reviewCaseId;
   const page = paginateCaseItems(items, 'caseReview', scope, group, table, renderPage,
     revealID ? items.findIndex(item => Number(item.id) === revealID) : undefined);
-  const renderSteps = (item, field) => renderCaseStepLines(steps[item.id], field, escapeHTML);
+  const renderSteps = (item, field) => renderCaseStepLines(steps[item.id], field, escapeHTML, item.source === 'ai');
   rows.innerHTML = page.rows.map((item, i) => `<tr data-review-case-id="${Number(item.id)}" tabindex="-1">
     <td class="case-selection-cell"><input type="checkbox" data-case-select="${Number(item.id)}" aria-label="选择用例 ${Number(item.id)}" /></td>
     <td>${page.offset + i + 1}</td><td>${escapeHTML(moduleName(item))}</td><td>${escapeHTML(item.title || '-')}</td>
