@@ -1,4 +1,4 @@
-import {openMacConfirm,openMacPrompt} from './mac-dialog.js?v=2';
+import {openMacConfirm,openMacPrompt} from './mac-dialog.js?v=4';
 import {inputCell} from './document-spreadsheet-model.js?v=9';
 
 function safeTarget(value) {
@@ -145,7 +145,7 @@ export function mountSheetInsert({editor,grid,current,keyAt,change,date1904,inse
     const box=trigger.getBoundingClientRect();
     menu.style.left=Math.max(4,Math.min(box.left,document.documentElement.clientWidth-menu.offsetWidth-4))+'px';
     menu.style.top=Math.max(4,Math.min(box.bottom+4,document.documentElement.clientHeight-menu.offsetHeight-4))+'px';
-    items.firstElementChild.focus({preventScroll:true});
+    items.firstElementChild.focus();
   }
   trigger.onclick=e=>{e.preventDefault();if(menu.matches(':popover-open'))close();else open();};
   trigger.onkeydown=e=>{if(e.key==='ArrowDown'){e.preventDefault();open();}};
@@ -158,7 +158,7 @@ export function mountSheetInsert({editor,grid,current,keyAt,change,date1904,inse
     }
     const commands=[...items.querySelectorAll('[role=menuitem]')],index=commands.indexOf(e.target);
     const next={ArrowDown:(index+1)%commands.length,ArrowUp:(index+commands.length-1)%commands.length,Home:0,End:commands.length-1}[e.key];
-    if(next!==undefined){e.preventDefault();commands[next].focus({preventScroll:true});}
+    if(next!==undefined){e.preventDefault();commands[next].focus();}
   };
   grid.addEventListener('keydown',e=>{
     if(e.target===grid && (e.ctrlKey||e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase()==='k'){

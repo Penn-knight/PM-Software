@@ -1,4 +1,4 @@
-import { groupStatusMeaning } from './task-group-status.js?v=5';
+import { groupStatusMeaning } from './task-group-status.js?v=6';
 
 // Aggregate views share workflow order; the owning group's name is authoritative.
 const statusOrder = new Map([

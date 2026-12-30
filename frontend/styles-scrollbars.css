@@ -98,14 +98,17 @@ body *::-webkit-scrollbar-corner {
 }
 
 /* Reveal each sidebar list's scrollbar on hover or keyboard focus. */
-body :is(#taskListItems, #bugListItems):not(:hover, :focus-visible, :has(:focus-visible)) {
+body :is(#taskListItems, #bugListItems):not(:hover, :focus-visible, :has(:focus-visible)),
+body #taskListItems:not(:hover, :focus-visible, :has(:focus-visible)) > .task-list-children {
   scrollbar-color:transparent transparent;
 }
 body :is(#taskListItems, #bugListItems):not(:hover, :focus-visible, :has(:focus-visible))::-webkit-scrollbar-track,
+body #taskListItems:not(:hover, :focus-visible, :has(:focus-visible)) > .task-list-children::-webkit-scrollbar-track,
 body.is-testcase-review #testCaseStructureSection .review-sidebar-slots:not(:hover, :focus-visible, :has(:focus-visible))::-webkit-scrollbar-track {
   background:transparent !important;
 }
 body :is(#taskListItems, #bugListItems):not(:hover, :focus-visible, :has(:focus-visible))::-webkit-scrollbar-thumb,
+body #taskListItems:not(:hover, :focus-visible, :has(:focus-visible)) > .task-list-children::-webkit-scrollbar-thumb,
 body.is-testcase-review #testCaseStructureSection .review-sidebar-slots:not(:hover, :focus-visible, :has(:focus-visible))::-webkit-scrollbar-thumb {
   background:transparent !important;
 }

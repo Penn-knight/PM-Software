@@ -1,3 +1,16 @@
+/* Keep form validation and values on the original input. Clicking the
+   calendar indicator must open the same draft editor as the input body. */
+input:is([type="date"], [type="datetime-local"]):not([readonly])::-webkit-calendar-picker-indicator {
+  pointer-events: none;
+}
+
+dialog .global-date-panel {
+  position: fixed;
+  margin: 0;
+  right: auto;
+  bottom: auto;
+}
+
 .global-date-panel {
   position: absolute;
   width: 280px;

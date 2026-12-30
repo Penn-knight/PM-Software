@@ -1,6 +1,6 @@
 import {documentLanguages} from './document-translation-languages.js?v=1';
 import {commentThreads} from './document-word-comments.js?v=2';
-import {formatRelativeCommentTime,avatarInitials} from './document-word-comments-ui.js?v=1';
+import {formatRelativeCommentTime,avatarInitials} from './document-word-comments-ui.js?v=4';
 
 const groups=[
   [['width','页宽设置'],['presentation','演示模式']],

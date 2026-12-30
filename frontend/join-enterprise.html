@@ -4,8 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>加入企业 · Q-FORGE</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=20261022-deep-gold">
   <script src="/appearance.js?v=2"></script>
-  <link rel="stylesheet" href="/mac-interface.css?v=240">
+  <link rel="stylesheet" href="/account-theme.css?v=20">
+  <link rel="stylesheet" href="/mac-interface.css?v=300">
   <style>
     body.ui-a-theme.enterprise-registration {
       margin: 0;
@@ -13,72 +15,102 @@
       display: grid;
       place-items: center;
       padding: 24px 16px;
-      background: var(--bg-canvas);
-      color: var(--text-primary);
+      background: var(--bg-canvas, #EEF2F7);
+      color: var(--text-primary, #0F172A);
       font-family: var(--mac-font, -apple-system, BlinkMacSystemFont, "PingFang SC", system-ui, sans-serif);
     }
     .enterprise-registration main {
-      width: min(400px, 100%);
+      width: min(420px, 100%);
       box-sizing: border-box;
-      background: var(--bg-surface);
+      background: var(--bg-surface, #FFFFFF);
       padding: 28px 28px 24px;
-      border: 1px solid var(--border-subtle);
+      border: 1px solid var(--border-subtle, #E2E8F0);
       border-radius: 14px;
-      box-shadow: var(--ui-shadow-card);
+      box-shadow: none;
+    }
+    .enterprise-registration .entry-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin: 0 0 18px;
+    }
+    .enterprise-registration .entry-brand-mark {
+      width: 30px;
+      height: 30px;
+      border-radius: 7px;
+      background: #FBF8F1;
+      border: 1px solid #EFE5D0;
+      display: grid;
+      place-items: center;
+      flex: none;
+    }
+    .enterprise-registration .entry-brand-mark img {
+      width: 18px;
+      height: 18px;
+      display: block;
+    }
+    .enterprise-registration .entry-brand-sub {
+      margin: 2px 0 0;
+      font-size: 12px;
+      color: var(--text-muted, #64748B);
     }
     .enterprise-registration h2 {
-      margin: 0 0 8px;
-      font-size: 19px;
+      margin: 0;
+      font-size: 17px;
       font-weight: 600;
       letter-spacing: -0.015em;
-      color: var(--text-primary);
+      color: var(--text-primary, #0F172A);
+      line-height: 1.25;
     }
     .enterprise-registration .hint {
-      margin: 0 0 18px;
+      margin: 0 0 16px;
       font-size: 13px;
       line-height: 1.55;
-      color: var(--text-secondary);
+      color: var(--text-secondary, #475569);
     }
     .enterprise-registration label {
       display: grid;
       gap: 6px;
-      margin: 0 0 14px;
+      margin: 0 0 13px;
       font-size: 13px;
       font-weight: 500;
-      color: var(--text-secondary);
+      color: var(--text-secondary, #475569);
     }
     .enterprise-registration input {
       box-sizing: border-box;
       width: 100%;
       height: 36px;
       padding: 0 11px;
-      border: 1px solid var(--border-strong);
+      border: 1px solid var(--border-strong, #CBD5E1);
       border-radius: 6px;
-      background: var(--bg-surface-sunken);
-      color: var(--text-primary);
+      background: var(--bg-surface, #FFFFFF);
+      color: var(--text-primary, #0F172A);
       font: 400 13.5px/1.4 inherit;
-      transition: border-color 140ms ease, box-shadow 140ms ease;
+      transition: border-color 140ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 140ms cubic-bezier(0.22, 1, 0.36, 1);
     }
-    .enterprise-registration input::placeholder { color: var(--text-muted); }
+    .enterprise-registration input::placeholder { color: var(--text-muted, #64748B); }
     .enterprise-registration input:focus {
       outline: none;
-      border-color: var(--accent-primary);
-      box-shadow: 0 0 0 3px var(--accent-subtle);
+      border-color: var(--accent-primary, #2563EB);
+      box-shadow: 0 0 0 3px var(--accent-subtle, #E0ECFF);
     }
     .enterprise-registration button[type="submit"] {
       width: 100%;
-      height: 36px;
+      height: 36px !important;
+      min-height: 36px !important;
       margin-top: 6px;
       border: 0;
-      border-radius: 6px;
-      background: var(--accent-primary);
-      color: var(--on-accent);
+      border-radius: 6px !important;
+      background: var(--accent-primary, #2563EB);
+      color: var(--on-accent, #FFFFFF);
       font: 500 13.5px/1 inherit;
       cursor: pointer;
-      transition: background 140ms ease;
+      box-shadow: none !important;
+      transform: none !important;
+      transition: background-color 140ms cubic-bezier(0.22, 1, 0.36, 1);
     }
     .enterprise-registration button[type="submit"]:hover {
-      background: var(--accent-hover);
+      background: var(--accent-hover, #1D4ED8);
     }
     .enterprise-registration button[type="submit"]:disabled {
       opacity: 0.6;
@@ -88,27 +120,32 @@
       min-height: 18px;
       margin: 12px 0 6px;
       font-size: 13px;
-      color: var(--danger-strong);
+      color: var(--danger-strong, #B91C1C);
     }
-    .enterprise-registration form[hidden] + #status { color: var(--success-strong); }
+    .enterprise-registration form[hidden] + #status { color: var(--success-strong, #15803D); }
     .enterprise-registration #joinLoginLink {
       display: inline-block;
       margin-top: 4px;
       font-size: 13px;
       font-weight: 500;
-      color: var(--accent-text);
+      color: var(--accent-text, #1D4ED8);
       text-decoration: none;
     }
     .enterprise-registration #joinLoginLink:hover {
       text-decoration: underline;
     }
   </style>
-  <link rel="stylesheet" href="/account-theme.css?v=18">
 </head>
 <body class="ui-a-theme enterprise-registration">
   <script>window.appAppearance.apply();</script>
   <main>
-    <h2>注册并加入企业</h2>
+    <div class="entry-brand">
+      <span class="entry-brand-mark" aria-hidden="true"><img src="/favicon.svg?v=20261022-deep-gold" alt="" width="18" height="18"></span>
+      <div>
+        <h2>注册并加入企业</h2>
+        <p class="entry-brand-sub">Q-FORGE 项目协作空间</p>
+      </div>
+    </div>
     <form id="joinEnterpriseForm">
       <p class="hint">请向企业管理员获取邀请码。注册后，任务和缺陷仍按项目成员权限访问。</p>
       <label>企业邀请码<input name="token" required placeholder="请输入邀请码或粘贴企业邀请链接" autocomplete="off"></label>

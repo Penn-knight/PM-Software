@@ -121,7 +121,7 @@ export function mountSheetBlocks({page,changed,signal,author}) {
     }
     async function finish(){
       if(!flush()){
-        const {openMacConfirm}=await import('./mac-dialog.js?v=2');
+        const {openMacConfirm}=await import('./mac-dialog.js?v=4');
         if(!await openMacConfirm({title:'关闭电子表格？',message:'当前修改未写入文档。关闭后将放弃这些修改。',cancelText:'继续编辑',confirmText:'放弃修改并关闭',tone:'danger'}))return;
       }
       dispose();current()?.focus({preventScroll:true});
@@ -135,7 +135,7 @@ export function mountSheetBlocks({page,changed,signal,author}) {
     signal.addEventListener('abort',dispose,{once:true});
     try {
       const value=parseWorkbook(original);
-      const {createSpreadsheetEditor}=await import('./document-spreadsheet.js?v=22');
+      const {createSpreadsheetEditor}=await import('./document-spreadsheet.js?v=26');
       if(disposed)return;
       const editor=await createSpreadsheetEditor({root:stage,content:value,readOnly,author,onChange(){
         if(disposed)return;

@@ -1,7 +1,7 @@
 import {loadLibrary} from './attachment-document-preview.js?v=20261125-native';
-import {parseDateReminder,dateReminderText} from './document-word-date-reminder.js?v=2';
-import {exportBaseBlocks} from './document-word-base.js?v=4';
-import {exportTeamBlocks} from './document-word-team.js?v=5';
+import {parseDateReminder,dateReminderText} from './document-word-date-reminder.js?v=4';
+import {exportBaseBlocks} from './document-word-base.js?v=5';
+import {exportTeamBlocks} from './document-word-team.js?v=6';
 import {exportPollBlocks} from './document-word-poll.js?v=2';
 import {markCommentRanges,writeCommentThreads} from './document-word-comments.js?v=2';
 import {exportWordWidgets} from './document-docx-widgets.js?v=3';
@@ -305,6 +305,6 @@ export async function exportDocumentDocx(content) {
     }});
   const blob=await writeCommentThreads(await D.Packer.toBlob(doc),content?.comments);
   if(!sheetBlocks.length)return blob;
-  const {attachSheetPackages}=await import('./document-word-sheet-package.js?v=2');
+  const {attachSheetPackages}=await import('./document-word-sheet-package.js?v=5');
   return attachSheetPackages(blob,sheetBlocks);
 }

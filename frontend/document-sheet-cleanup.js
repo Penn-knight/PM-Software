@@ -1,4 +1,4 @@
-import {openMacConfirm,openMacPrompt} from './mac-dialog.js?v=2';
+import {openMacConfirm,openMacPrompt} from './mac-dialog.js?v=4';
 import {address,position,columnLimit} from './document-sheet-address.js?v=1';
 import {selectedAreas} from './document-sheet-data-tools.js?v=3';
 import {highlightDuplicates} from './document-sheet-conditions.js?v=3';

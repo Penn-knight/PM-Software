@@ -4,7 +4,7 @@ import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
 
 const source = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
-const renderer = ['visibleDocumentFolders','documentFolderParent','documentFolderListEntries','documentFileIcon','renderDocumentFolderContents'].map(name => {
+const renderer = ['visibleDocumentFolders','documentFolderParent','documentFolderListEntries','documentFileLabel','documentFileIcon','renderDocumentFolderContents'].map(name => {
   const start=source.indexOf(`function ${name}(`);
   const rest=source.slice(start);
   const end=rest.slice(10).search(/\n(?:function |on\()/);

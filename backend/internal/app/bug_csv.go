@@ -213,7 +213,7 @@ func (app *App) importBugsCSV(w http.ResponseWriter, r *http.Request, projectID 
 			continue
 		}
 		severity := get("严重程度")
-		if mapped := map[string]string{"阻塞": "blocker", "严重": "critical", "一般": "major", "轻微": "minor", "建议": "suggestion"}[severity]; mapped != "" {
+		if mapped := map[string]string{"致命": "blocker", "阻塞": "blocker", "严重": "critical", "一般": "major", "轻微": "minor", "建议": "suggestion"}[severity]; mapped != "" {
 			severity = mapped
 		}
 		priority := get("优先级")

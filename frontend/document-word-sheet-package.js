@@ -1,7 +1,7 @@
 import {loadLibrary} from './attachment-document-preview.js?v=20261125-native';
 import {displayedCell,importSpreadsheet,workbookFor} from './document-spreadsheet-model.js?v=9';
 import {styledWorkbookBytes} from './document-spreadsheet-styles.js?v=8';
-import {parseWorkbook} from './document-word-sheet-block.js?v=3';
+import {parseWorkbook} from './document-word-sheet-block.js?v=6';
 
 const relations='http://schemas.openxmlformats.org/package/2006/relationships';
 const packageType='http://schemas.openxmlformats.org/officeDocument/2006/relationships/package';

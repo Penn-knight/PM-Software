@@ -19,6 +19,7 @@ type groupEditableField struct {
 	key, label, hint string
 	options          []groupEditChoice
 	custom           *domain.TaskCustomFieldDefinition
+	statuses         *groupWorkStatuses
 }
 
 var groupTaskTypes = []groupEditChoice{
@@ -47,39 +48,18 @@ func (app *App) groupEditableFields(projectID int64, actor domain.User, kind str
 			}
 		}
 	}
-	// A list's status group ID takes precedence over project-wide status codes.
-	var groups []groupEditChoice
-	if kind == "task" {
-		rows, err := app.store.ListTaskGroups(projectID, actor)
-		if err != nil {
-			return nil, err
-		}
-		for _, row := range rows {
-			if row.TaskListID == listID {
-				groups = append(groups, groupEditChoice{fmt.Sprintf("group:%d", row.ID), row.Name})
-			}
-		}
-	} else {
-		rows, err := app.store.ListBugGroups(projectID, actor)
-		if err != nil {
-			return nil, err
-		}
-		for _, row := range rows {
-			if row.BugListID == listID {
-				groups = append(groups, groupEditChoice{fmt.Sprintf("group:%d", row.ID), row.Name})
-			}
-		}
+	statuses, err := app.groupWorkStatusesFromConfigs(projectID, actor, kind, configs)
+	if err != nil {
+		return nil, err
 	}
-	if len(groups) > 0 {
-		options["status"] = groups
-	}
+	options["status"] = statuses.options[listID]
 	if kind == "task" {
 		options["type"] = groupTaskTypes
 	}
 	fields := []groupEditableField{
 		{key: "title", label: "标题"}, {key: "description", label: "描述"},
 		{key: "type", label: "类型", options: options["type"]},
-		{key: "status", label: "状态", options: options["status"]},
+		{key: "status", label: "状态", options: options["status"], statuses: &statuses},
 		{key: "priority", label: "优先级", options: options["priority"]},
 		{key: "start_date", label: "开始时间", hint: "YYYY-MM-DD"},
 		{key: "due_date", label: "截止时间", hint: "YYYY-MM-DD"},
@@ -146,25 +126,46 @@ func (app *App) groupDraftEditMenu(projectID int64, actor domain.User, kind stri
 	return app.groupTaskDraftEditMenu(projectID, actor, listID, fields, draft)
 }
 
+func groupDraftStatusLabel(choices []groupEditChoice, groupID int64, key string) string {
+	if groupID > 0 {
+		key = fmt.Sprintf("group:%d", groupID)
+	}
+	for _, choice := range choices {
+		if choice.id == key {
+			return choice.label
+		}
+	}
+	return "未分组"
+}
+
+func groupDraftStatusOptions(listID int64, choices []groupEditChoice) string {
+	if listID == 0 {
+		return "选择清单后可查看"
+	}
+	return groupEditOptionNames(choices)
+}
+
+func groupDraftFieldHint(priorities []groupEditChoice) string {
+	example := "标题=验证登录流程"
+	for i, option := range priorities {
+		if i == 0 || option.id == "P1" {
+			example = "优先级=" + option.label
+		}
+	}
+	return "\n发送「字段名=新值」，例如「" + example + "」。多选值用顿号分隔，可选字段可填「清空」。"
+}
+
 func (app *App) groupTaskDraftEditMenu(projectID int64, actor domain.User, listID int64, fields []groupEditableField, draft *groupCreateDraft) (string, error) {
 	byKey := make(map[string]groupEditableField, len(fields))
 	for _, field := range fields {
 		byKey[field.key] = field
-	}
-	optionNames := func(key string) string {
-		field := byKey[key]
-		names := make([]string, 0, len(field.options))
-		for _, choice := range field.options {
-			names = append(names, choice.label)
-		}
-		return strings.Join(names, "、")
 	}
 	var task *store.CreateTaskInput
 	if draft != nil {
 		task = draft.Task
 	}
 	title := ""
-	statusLabel := "待开始"
+	statusLabel := "请先选择清单"
 	parentLabel := "无"
 	dueDate := ""
 	if task != nil {
@@ -173,18 +174,17 @@ func (app *App) groupTaskDraftEditMenu(projectID int64, actor domain.User, listI
 		if task.ParentTaskID > 0 {
 			parentLabel = groupRecordID(task.ParentTaskID)
 		}
-		if task.TaskGroupID > 0 {
-			if groups, err := app.groupRecordGroups(projectID, actor, "task", listID); err == nil && groups[task.TaskGroupID] != "" {
-				statusLabel = groups[task.TaskGroupID]
-			}
+		if listID > 0 {
+			statusLabel = groupDraftStatusLabel(byKey["status"].options, task.TaskGroupID, task.Status)
 		}
 	}
 	creatorName := app.groupMemberDisplayName(projectID, actor.ID, actor.Username)
 	lines := []string{
 		"标题：" + title,
 		"状态：" + statusLabel,
+		"可选状态：" + groupDraftStatusOptions(listID, byKey["status"].options),
 		"父任务：" + parentLabel + "（#任务编号，可填「清空」）",
-		"优先级：（" + optionNames("priority") + "）",
+		"优先级：（" + groupEditOptionNames(byKey["priority"].options) + "）",
 	}
 	if _, canAssign := byKey["assignee"]; canAssign {
 		lines = append(lines, "负责人：（项目成员姓名、账号或 #成员编号）")
@@ -199,7 +199,7 @@ func (app *App) groupTaskDraftEditMenu(projectID int64, actor domain.User, listI
 		"创建人："+creatorName,
 	)
 	return "可更改的任务字段\n" + strings.Join(lines, "\n") +
-		"\n发送「字段名=新值」，例如「优先级=高」。多选值用顿号分隔，可选字段可填「清空」。\n更换清单请发送「选择清单 #编号」或「选择清单 清单名」。确认【0】 / 取消【1】 / 更改字段【2】。", nil
+		groupDraftFieldHint(byKey["priority"].options) + "\n更换清单请发送「选择清单 #编号」或「选择清单 清单名」。确认【0】 / 取消【1】 / 更改字段【2】。", nil
 }
 
 func (app *App) groupBugDraftEditMenu(projectID int64, actor domain.User, listID int64, fields []groupEditableField, draft *groupCreateDraft) (string, error) {
@@ -208,35 +208,31 @@ func (app *App) groupBugDraftEditMenu(projectID int64, actor domain.User, listID
 		byKey[field.key] = field
 	}
 	optionNames := func(key string) string {
-		field := byKey[key]
-		names := make([]string, 0, len(field.options))
-		for _, choice := range field.options {
-			names = append(names, choice.label)
-		}
-		return strings.Join(names, "、")
+		return groupEditOptionNames(byKey[key].options)
 	}
 	var bug *store.CreateBugInput
 	if draft != nil {
 		bug = draft.Bug
 	}
 	title := ""
-	statusLabel := "待开始"
-	versionLabel := ""
+	statusLabel := "请先选择清单"
+	versionLabel := "-空-"
 	reproduceSteps, expectedResult, actualResult := "", "", ""
 	if bug != nil {
 		title = bug.Title
 		reproduceSteps = bug.ReproduceSteps
 		expectedResult = bug.ExpectedResult
 		actualResult = bug.ActualResult
-		if bug.BugGroupID > 0 {
-			if groups, err := app.groupRecordGroups(projectID, actor, "bug", listID); err == nil && groups[bug.BugGroupID] != "" {
-				statusLabel = groups[bug.BugGroupID]
-			}
+		if listID > 0 {
+			statusLabel = groupDraftStatusLabel(byKey["status"].options, bug.BugGroupID, "")
 		}
 		if bug.FoundVersionID > 0 {
 			for _, v := range app.store.ListVersions(projectID) {
 				if v.ID == bug.FoundVersionID {
 					versionLabel = v.Name
+					if !draft.BugVersionEdited {
+						versionLabel += "（根据清单自动读取）"
+					}
 					break
 				}
 			}
@@ -274,7 +270,8 @@ func (app *App) groupBugDraftEditMenu(projectID int64, actor domain.User, listID
 		"类型：（" + optionNames("type") + "）",
 		"标题：" + title,
 		"状态：" + statusLabel,
-		"版本：" + versionLabel + "（根据清单自动读取）",
+		"可选状态：" + groupDraftStatusOptions(listID, byKey["status"].options),
+		"版本：" + versionLabel,
 		"优先级：（" + optionNames("priority") + "）",
 		"严重程度：（" + optionNames("severity") + "）",
 		"平台：（" + optionNames("platforms") + "）",
@@ -293,7 +290,7 @@ func (app *App) groupBugDraftEditMenu(projectID int64, actor domain.User, listID
 		"关注人："+strings.Join(followerNames, "、")+"（自动添加创建者人为关注人）",
 	)
 	return "可更改的缺陷字段\n" + strings.Join(lines, "\n") +
-		"\n发送「字段名=新值」，例如「优先级=高」。多选值用顿号分隔，可选字段可填「清空」。\n更换清单请发送「选择清单 #编号」。确认【0】 / 取消【1】 / 更改字段【2】。", nil
+		groupDraftFieldHint(byKey["priority"].options) + "\n更换清单请发送「选择清单 #编号」。确认【0】 / 取消【1】 / 更改字段【2】。", nil
 }
 
 func splitGroupFieldEdit(text string) (string, string, bool) {
@@ -312,7 +309,8 @@ func splitGroupFieldEdit(text string) (string, string, bool) {
 func findGroupDraftField(fields []groupEditableField, kind, key string) (groupEditableField, bool) {
 	aliases := map[string]string{
 		"缺陷名称": "标题", "任务名称": "标题", "名称": "标题", "开始日期": "开始时间", "截止日期": "截止时间",
-		"当前状态": "状态", "任务类型": "类型", "缺陷类型": "类型", "出现平台": "平台", "严重性": "严重程度",
+		"当前状态": "状态", "任务类型": "类型", "缺陷类型": "类型", "出现平台": "平台",
+		"严重性": "严重程度", "严重级别": "严重程度", "优先级别": "优先级",
 		"重现步骤": "复现步骤", "期望结果": "预期结果", "环境": "测试环境", "预计工时": "预估工时", "估算工时": "预估工时",
 		"关联测试用例": "关联用例", "父级任务": "父任务", "关注者": "关注人", "指派给": "负责人",
 	}
@@ -333,6 +331,33 @@ func findGroupDraftField(fields []groupEditableField, kind, key string) (groupEd
 		}
 	}
 	return groupEditableField{}, false
+}
+
+// Queries include historical options. Writes pass only the active choices.
+// A project's visible label takes precedence over a legacy code with the same text.
+func groupLevelChoice(field string, choices []groupEditChoice, value string) (groupEditChoice, bool) {
+	if strings.HasPrefix(value, "【") || strings.HasPrefix(value, "[") {
+		// The brackets might themselves be part of a custom label.
+		for _, option := range choices {
+			if strings.EqualFold(value, option.label) {
+				return option, true
+			}
+		}
+		if inner, rest, err := takeGroupQueryAtom(value); err == nil && rest == "" {
+			value = inner
+		}
+	}
+	var fallback groupEditChoice
+	for _, option := range choices {
+		if strings.EqualFold(value, option.label) {
+			return option, true
+		}
+		if strings.EqualFold(value, option.id) ||
+			(field == "severity" && value == "阻塞" && option.id == domain.BugSeverityBlocker && option.label == "致命") {
+			fallback = option
+		}
+	}
+	return fallback, fallback.id != ""
 }
 
 func groupEditSelected(choices []groupEditChoice, value string) (string, bool) {

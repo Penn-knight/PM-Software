@@ -93,3 +93,49 @@ test('long-poll requests keep authentication out of URLs and pass cancellation t
   assert.equal(request.options.signal, controller.signal);
   assert.equal(request.options.cache, 'no-store');
 });
+
+test('additional tabs check the latest cursor without holding a connection and can cancel when switching', async t => {
+  t.mock.timers.enable({apis: ['setTimeout']});
+  const calls = [];
+  t.mock.method(globalThis, 'fetch', async url => {
+    calls.push(url);
+    return Response.json({latest_id: 13});
+  });
+  const locks = {
+    async request(name, options, use) {
+      assert.equal(options.ifAvailable, true);
+      return use(null);
+    },
+  };
+  const controller = new AbortController();
+  const pending = readActivityChanges(context, 11, controller.signal, locks);
+  await tick();
+  assert.deepEqual(calls, []);
+  t.mock.timers.tick(3000);
+  assert.deepEqual(await pending, {latest_id: 13});
+  assert.deepEqual(calls, ['/api/v1/projects/3/activity-changes?kind=task']);
+
+  const stale = readActivityChanges(context, 13, controller.signal, locks);
+  await tick();
+  controller.abort();
+  await assert.rejects(stale, {name: 'AbortError'});
+  t.mock.timers.tick(10000);
+  assert.equal(calls.length, 1);
+});
+
+test('using the remaining long-poll slot preserves the cursor and membership errors', async t => {
+  const slots = [];
+  const locks = {
+    async request(name, options, use) {
+      slots.push(name);
+      return use(slots.length === 1 ? null : {name});
+    },
+  };
+  t.mock.method(globalThis, 'fetch', async url => {
+    assert.match(url, /after_id=9$/);
+    return Response.json({error: 'project membership required'}, {status: 403});
+  });
+  await assert.rejects(readActivityChanges(context, 9, new AbortController().signal, locks),
+    {status: 403, projectAccessLost: true});
+  assert.equal(new Set(slots).size, 2);
+});

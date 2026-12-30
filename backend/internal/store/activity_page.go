@@ -22,8 +22,11 @@ type ActivityPageFilter struct {
 }
 
 func (s *MemoryStore) activityVisibleLocked(log domain.ActivityLog, viewerID int64) bool {
-	if viewerID == 0 || log.TargetType != "document" {
+	if viewerID == 0 {
 		return true
+	}
+	if log.TargetType != "document" {
+		return s.testEventVisibleLocked(log.TargetType, log.TargetID, viewerID, log.ProjectID)
 	}
 	if log.Action != "document_uploaded" {
 		// Older upload logs only identified the project. Never guess the file
@@ -41,8 +44,8 @@ func activityVisibleSQL(viewerID int64) string {
 	return fmt.Sprintf(`(activity_logs.target_type<>'document' OR
 	(activity_logs.action<>'document_uploaded' AND activity_logs.actor_id=%d) OR
 	(activity_logs.action='document_uploaded' AND EXISTS(SELECT 1 FROM attachments a
-	WHERE a.id=activity_logs.target_id AND a.project_id=activity_logs.project_id AND %s)))`,
-		viewerID, documentAccessSQL("a", strconv.FormatInt(viewerID, 10), "read"))
+	WHERE a.id=activity_logs.target_id AND a.project_id=activity_logs.project_id AND %s))) AND %s`,
+		viewerID, documentAccessSQL("a", strconv.FormatInt(viewerID, 10), "read"), testEventVisibleSQL("activity_logs", viewerID))
 }
 
 type ActivityPage struct {

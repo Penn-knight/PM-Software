@@ -113,7 +113,7 @@ export function mountSheetMenu({editor,toolbar,readOnly,getViewOptions,setViewOp
 
   // A native popover stays above the scrollable ribbon and dismisses on outside clicks.
   const panel=document.createElement('div');
-  panel.className='sheet-menu';
+  panel.className='sheet-menu sheet-main-menu';
   panel.id=toolbar.id+'-menu';
   panel.popover='auto';
   trigger.popoverTargetElement=panel;
@@ -135,10 +135,10 @@ export function mountSheetMenu({editor,toolbar,readOnly,getViewOptions,setViewOp
   }
   function place() {
     const bounds=trigger.getBoundingClientRect();
-    const width=panel.offsetWidth,height=panel.offsetHeight;
-    const left=Math.max(4,Math.min(bounds.left,document.documentElement.clientWidth-width-4));
-    const top=Math.max(4,Math.min(bounds.bottom+4,document.documentElement.clientHeight-height-4));
-    Object.assign(panel.style,{left:left+'px',top:top+'px'});
+    // Keep categories under the pointer as longer command lists open.
+    const categoryHeight=categories.scrollHeight + panel.offsetHeight - categories.offsetHeight;
+    panel.style.left='clamp(4px, '+bounds.left+'px, calc(100vw - '+(panel.offsetWidth+4)+'px))';
+    panel.style.setProperty('--sheet-menu-top','clamp(4px, '+(bounds.bottom+4)+'px, calc(100dvh - '+(categoryHeight+4)+'px))');
   }
   function close(refocus=false) {
     if(panel.matches(':popover-open'))panel.hidePopover();
@@ -180,7 +180,7 @@ export function mountSheetMenu({editor,toolbar,readOnly,getViewOptions,setViewOp
       }else continue;
       commands.append(command);
     }
-    if(panel.matches(':popover-open'))place();
+    commands.scrollTop=0;
   }
   function open() {
     categories.replaceChildren();

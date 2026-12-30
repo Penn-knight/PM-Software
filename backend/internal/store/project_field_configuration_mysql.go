@@ -322,6 +322,7 @@ func projectFieldConfigurationFromRow(row map[string]string) (domain.ProjectFiel
 	if err != nil || configuration.UpdatedAt.Before(configuration.CreatedAt) {
 		return domain.ProjectFieldConfiguration{}, ErrInvalidState
 	}
+	upgradeBugSeverityLabel(&configuration)
 	return configuration, nil
 }
 
@@ -453,6 +454,7 @@ func projectFieldConfigurationResultFromRow(row map[string]string) (domain.Proje
 	if err != nil || !reflect.DeepEqual(normalized.Options, options) {
 		return domain.ProjectFieldConfiguration{}, ErrInvalidState
 	}
+	upgradeBugSeverityLabel(&current)
 	return current, nil
 }
 

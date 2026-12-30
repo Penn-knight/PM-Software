@@ -31,87 +31,13 @@ func groupWorkStoreError(err error) (string, error) {
 		return "绑定成员没有执行此操作的权限。", nil
 	case errors.Is(err, store.ErrNotFound):
 		return "未找到对应记录，可能已被移除。", nil
+	case errors.Is(err, store.ErrTaskMoveGroup):
+		return err.Error(), nil
 	case errors.Is(err, store.ErrStateTransition), errors.Is(err, store.ErrInvalidState):
 		return "操作未执行，请检查清单设置、状态名称及允许的流转。", nil
 	default:
 		return "", err
 	}
-}
-
-// Fields are used by older items without a group. Groups have their own
-// identity and status label within a list, including project-defined names.
-type groupWorkStatuses struct {
-	groups map[int64]map[int64]string
-	fields []domain.ProjectFieldOption
-}
-
-func (s groupWorkStatuses) label(listID, groupID int64, status string) string {
-	if name := s.groups[listID][groupID]; name != "" {
-		return name
-	}
-	for _, option := range s.fields {
-		if option.ID == status {
-			return option.Label
-		}
-	}
-	return status
-}
-
-func (s groupWorkStatuses) target(listID int64, text string) string {
-	for id, name := range s.groups[listID] {
-		if name == text {
-			return fmt.Sprintf("group:%d", id)
-		}
-	}
-	for _, option := range s.fields {
-		if option.Active && option.Label == text {
-			return option.ID
-		}
-	}
-	if key := groupStandardStatus[text]; key != "" {
-		return key
-	}
-	// Store methods validate raw status keys and group IDs against the
-	// item's project, list and transition matrix.
-	return text
-}
-
-func (app *App) groupWorkStatuses(projectID int64, actor domain.User, kind string) (groupWorkStatuses, error) {
-	s := groupWorkStatuses{groups: make(map[int64]map[int64]string)}
-	configs, err := app.store.ListProjectFieldConfigurations(projectID, actor)
-	if err != nil {
-		return s, err
-	}
-	for _, config := range configs {
-		if config.Target == kind && config.FieldKey == "status" {
-			s.fields = config.Options
-			break
-		}
-	}
-	add := func(listID, id int64, name string) {
-		if s.groups[listID] == nil {
-			s.groups[listID] = make(map[int64]string)
-		}
-		s.groups[listID][id] = name
-	}
-	if kind == "task" {
-		groups, err := app.store.ListTaskGroups(projectID, actor)
-		if err != nil {
-			return s, err
-		}
-		for _, group := range groups {
-			add(group.TaskListID, group.ID, group.Name)
-		}
-	} else {
-		groups, err := app.store.ListBugGroups(projectID, actor)
-		if err != nil {
-			return s, err
-		}
-		for _, group := range groups {
-			add(group.BugListID, group.ID, group.Name)
-		}
-	}
-	return s, nil
 }
 
 func groupDraftSuppliedFields(keys ...string) workCreateFields {
@@ -180,6 +106,14 @@ func (app *App) createGroupWorkItem(projectID int64, actor domain.User, command 
 }
 
 func (app *App) changeGroupWorkStatus(actor domain.User, command groupWorkCommand, item store.InstrumentItem, statuses groupWorkStatuses) (string, error) {
+	listID, _ := groupListAndStatusGroup(command.Kind, item)
+	target, problem := groupStatusChoice(statuses.options[listID], command.Text)
+	if problem != "" {
+		return problem, nil
+	}
+	if command.Status != "" && (command.Status != target.id || command.Text != target.label) {
+		return groupStatusChanged, nil
+	}
 	var assigneeID *int64
 	var assigneeName string
 	if strings.TrimSpace(command.Assignee) != "" {
@@ -194,42 +128,35 @@ func (app *App) changeGroupWorkStatus(actor domain.User, command groupWorkComman
 		assigneeName = app.groupMemberDisplayName(item.ProjectID, memberID, command.Assignee)
 	}
 	if command.Kind == "task" {
-		if assigneeID != nil {
-			grants, err := app.store.ProjectPermissions(actor, item.ProjectID)
-			if err != nil {
-				return groupWorkStoreError(err)
-			}
-			if !grants["task:assign"] {
-				return groupWorkStoreError(store.ErrUnauthorized)
-			}
+		var task domain.Task
+		var err error
+		if assigneeID == nil {
+			task, err = app.store.UpdateTaskStatus(item.ID, target.id, actor)
+		} else {
+			task, err = app.store.UpdateTaskFields(item.ID, store.UpdateTaskFieldsInput{Status: &target.id, AssigneeID: assigneeID}, actor)
 		}
-		task, err := app.store.UpdateTaskStatus(item.ID, statuses.target(item.TaskListID, command.Text), actor)
 		if err != nil {
 			return groupWorkStoreError(err)
 		}
+		name := statuses.current(task.TaskListID, task.TaskGroupID, task.Status).label
+		header := fmt.Sprintf("任务 #%d 当前状态为「%s」。", task.ID, name)
 		if assigneeID != nil {
-			task, err = app.store.UpdateTaskAssignee(item.ID, *assigneeID, actor)
-			if err != nil {
-				return groupWorkStoreError(err)
-			}
-		}
-		header := fmt.Sprintf("任务 #%d 当前状态为「%s」。", task.ID, statuses.label(task.TaskListID, task.TaskGroupID, task.Status))
-		if assigneeID != nil {
-			header = fmt.Sprintf("任务 #%d 当前状态为「%s」，负责人已改为「%s」。", task.ID, statuses.label(task.TaskListID, task.TaskGroupID, task.Status), assigneeName)
+			header = fmt.Sprintf("任务 #%d 当前状态为「%s」，负责人已改为「%s」。", task.ID, name, assigneeName)
 		}
 		if fields, err := app.groupWorkRecordFields(task.ProjectID, actor, &task, nil, ""); err == nil {
 			return groupRecordPage(header+"\n"+fields, "任务", groupWorkNumber("task", task.ID, ""), 1), nil
 		}
 		return header, nil
 	}
-	bug, err := app.store.UpdateBugStatusAndAssignee(item.ID, statuses.target(item.BugListID, command.Text), assigneeID, actor)
+	bug, err := app.store.UpdateBugStatusAndAssignee(item.ID, target.id, assigneeID, actor)
 	if err != nil {
 		return groupWorkStoreError(err)
 	}
 	number := groupWorkNumber("bug", bug.ID, bug.BugCode)
-	header := fmt.Sprintf("缺陷 #%s 当前状态为「%s」。", number, statuses.label(bug.BugListID, bug.BugGroupID, bug.Status))
+	name := statuses.current(bug.BugListID, bug.BugGroupID, bug.Status).label
+	header := fmt.Sprintf("缺陷 #%s 当前状态为「%s」。", number, name)
 	if assigneeID != nil {
-		header = fmt.Sprintf("缺陷 #%s 当前状态为「%s」，负责人已改为「%s」。", number, statuses.label(bug.BugListID, bug.BugGroupID, bug.Status), assigneeName)
+		header = fmt.Sprintf("缺陷 #%s 当前状态为「%s」，负责人已改为「%s」。", number, name, assigneeName)
 	}
 	if fields, err := app.groupWorkRecordFields(bug.ProjectID, actor, nil, &bug, ""); err == nil {
 		return groupRecordPage(header+"\n"+fields, "缺陷", number, 1), nil
@@ -256,13 +183,17 @@ func groupListAndStatusGroup(kind string, item store.InstrumentItem) (int64, int
 }
 
 func (app *App) visibleGroupWorkItems(projectID int64, actor domain.User, kind string) ([]store.InstrumentItem, error) {
+	return app.visibleGroupWorkItemsInList(projectID, actor, kind, "")
+}
+
+func (app *App) visibleGroupWorkItemsInList(projectID int64, actor domain.User, kind, query string) ([]store.InstrumentItem, error) {
 	lists, err := app.groupWorkLists(projectID, actor, kind)
 	if err != nil {
 		return nil, err
 	}
-	visible := map[int64]bool{0: true} // Project-level items do not have a list.
-	for _, list := range lists {
-		visible[list.ID] = true
+	visible := groupQueryListIDs(lists, query)
+	if len(visible) == 0 {
+		return nil, nil
 	}
 	items, err := app.store.InstrumentItems(context.Background(), projectID, kind+"s")
 	if err != nil {
@@ -422,24 +353,27 @@ func (app *App) assignGroupWorkItem(projectID int64, actor domain.User, command 
 	return header, nil
 }
 
-func groupItemIsDone(status, label string) bool {
-	switch status {
-	case domain.TaskStatusFixed, domain.TaskStatusClosed, domain.TaskStatusDone:
-		return true
-	}
-	switch strings.TrimSpace(label) {
-	case "已解决", "已关闭", "已完成", "已拒绝":
-		return true
-	}
-	return false
-}
-
 func groupTodayChina() string {
 	loc, err := domain.ChinaLocation()
 	if err != nil {
 		return time.Now().Format(time.DateOnly)
 	}
 	return time.Now().In(loc).Format(time.DateOnly)
+}
+
+func groupStatusCounts(counts map[string]int) string {
+	if len(counts) == 0 {
+		return "暂无"
+	}
+	labels := make([]string, 0, len(counts))
+	for label := range counts {
+		labels = append(labels, label)
+	}
+	slices.Sort(labels)
+	for i, label := range labels {
+		labels[i] = fmt.Sprintf("%s %d", label, counts[label])
+	}
+	return strings.Join(labels, " · ")
 }
 
 func (app *App) overviewGroupProject(projectID int64, actor domain.User) (string, error) {
@@ -452,7 +386,11 @@ func (app *App) overviewGroupProject(projectID int64, actor domain.User) (string
 	if err != nil {
 		return groupWorkStoreError(err)
 	}
-	taskStatuses, err := app.groupWorkStatuses(projectID, actor, "task")
+	configs, err := app.store.ListProjectFieldConfigurations(projectID, actor)
+	if err != nil {
+		return groupWorkStoreError(err)
+	}
+	taskStatuses, err := app.groupWorkStatusesFromConfigs(projectID, actor, "task", configs)
 	if err != nil {
 		return groupWorkStoreError(err)
 	}
@@ -460,26 +398,19 @@ func (app *App) overviewGroupProject(projectID int64, actor domain.User) (string
 	if err != nil {
 		return groupWorkStoreError(err)
 	}
-	bugStatuses, err := app.groupWorkStatuses(projectID, actor, "bug")
+	bugStatuses, err := app.groupWorkStatusesFromConfigs(projectID, actor, "bug", configs)
 	if err != nil {
 		return groupWorkStoreError(err)
 	}
 
-	var taskTodo, taskDoing, taskDeferred, taskDone, taskOverdue, myTasks int
+	var taskDone, taskOverdue, myTasks int
+	taskCounts, bugCounts := make(map[string]int), make(map[string]int)
 	for _, item := range tasks {
-		label := taskStatuses.label(item.TaskListID, item.TaskGroupID, item.Status)
-		done := groupItemIsDone(item.Status, label)
-		switch {
-		case done:
+		status := taskStatuses.current(item.TaskListID, item.TaskGroupID, item.Status)
+		taskCounts[status.label]++
+		if status.done("task") {
 			taskDone++
-		case label == "进行中" || item.Status == domain.TaskStatusInProgress:
-			taskDoing++
-		case label == "延期中" || item.Status == domain.TaskStatusDeferred:
-			taskDeferred++
-		default:
-			taskTodo++
-		}
-		if !done {
+		} else {
 			if item.DueDate != "" && item.DueDate < today {
 				taskOverdue++
 			}
@@ -491,9 +422,9 @@ func (app *App) overviewGroupProject(projectID int64, actor domain.User) (string
 
 	var bugOpen, bugBlocker, bugCritical, bugDone, bugOverdue, myBugs int
 	for _, item := range bugs {
-		label := bugStatuses.label(item.BugListID, item.BugGroupID, item.Status)
-		done := groupItemIsDone(item.Status, label)
-		if done {
+		status := bugStatuses.current(item.BugListID, item.BugGroupID, item.Status)
+		bugCounts[status.label]++
+		if status.done("bug") {
 			bugDone++
 			continue
 		}
@@ -516,11 +447,14 @@ func (app *App) overviewGroupProject(projectID int64, actor domain.User) (string
 	lines = append(lines, "项目概览 · "+projectName)
 	lines = append(lines, "【任务统计】")
 	lines = append(lines, fmt.Sprintf("任务总数：%d 条（未完成 %d / 已完成 %d）", len(tasks), len(tasks)-taskDone, taskDone))
-	lines = append(lines, fmt.Sprintf("状态分布：待开始 %d · 进行中 %d · 延期中 %d · 已逾期 %d", taskTodo, taskDoing, taskDeferred, taskOverdue))
+	lines = append(lines, fmt.Sprintf("状态分布：%s · 已逾期 %d", groupStatusCounts(taskCounts), taskOverdue))
 	lines = append(lines, "")
 	lines = append(lines, "【缺陷统计】")
-	lines = append(lines, fmt.Sprintf("缺陷总数：%d 条（未关闭 %d / 已解决·关闭 %d）", len(bugs), bugOpen, bugDone))
-	lines = append(lines, fmt.Sprintf("风险分布：阻塞 %d · 严重 %d · 已逾期 %d", bugBlocker, bugCritical, bugOverdue))
+	lines = append(lines, fmt.Sprintf("缺陷总数：%d 条（未关闭 %d / 已完成 %d）", len(bugs), bugOpen, bugDone))
+	lines = append(lines, "状态分布："+groupStatusCounts(bugCounts))
+	blockerLabel := groupOptionLabel(configs, "bug", "severity", domain.BugSeverityBlocker)
+	criticalLabel := groupOptionLabel(configs, "bug", "severity", domain.BugSeverityCritical)
+	lines = append(lines, fmt.Sprintf("风险分布：%s %d · %s %d · 已逾期 %d", blockerLabel, bugBlocker, criticalLabel, bugCritical, bugOverdue))
 	lines = append(lines, "")
 	lines = append(lines, "【我的待办】")
 	lines = append(lines, fmt.Sprintf("我负责的未完成项：任务 %d 条 · 缺陷 %d 条", myTasks, myBugs))

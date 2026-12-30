@@ -2,10 +2,11 @@ package store
 
 import (
 	"errors"
-	"project-management-system/backend/internal/domain"
 	"strings"
 	"testing"
 	"time"
+
+	"project-management-system/backend/internal/domain"
 )
 
 func TestWorkItemDeadlineRelationships(t *testing.T) {
@@ -64,14 +65,58 @@ func TestWorkItemDeadlineRelationships(t *testing.T) {
 
 func TestWorkItemDeadlineSQLRechecksCreatorUnderLock(t *testing.T) {
 	for _, kind := range []string{"task", "bug"} {
-		sql, err := buildDateSettingUpsertSQL(domain.DateSetting{EntityType: kind, EntityID: 99, FieldKey: "due_date"}, 0, domain.User{ID: 3, CompanyRole: "member"})
-		if err != nil {
-			t.Fatal(err)
-		}
-		for _, fragment := range []string{"assignee_id, created_by", "@date_entity_creator_id = 3", "@date_role IS NOT NULL", "@date_role = 'owner'", "FOR UPDATE", "@date_mutation_ok = 1"} {
-			if !strings.Contains(sql, fragment) {
-				t.Fatalf("%s missing %s", kind, fragment)
+		for _, key := range []string{"start_date", "due_date"} {
+			for _, role := range []string{"member", "admin"} {
+				sql, err := buildDateSettingUpsertSQL(domain.DateSetting{EntityType: kind, EntityID: 99, FieldKey: key}, 0, domain.User{ID: 3, CompanyRole: role})
+				if err != nil {
+					t.Fatal(err)
+				}
+				assertSQLOrdered(t, sql, "assignee_id, created_by", "FROM "+kind+"s WHERE id = 99", "FOR UPDATE",
+					"SET @date_permission_ok = EXISTS", "FROM users au", "am.project_id=@date_project_id",
+					"project_permission_matrices ap ON ap.project_id=@date_project_id", "au.id=3", "au.status='active'",
+					"am.role IS NOT NULL", "policy:project-view", "policy:deadline", "am.role='owner' OR @date_entity_creator_id=au.id OR @date_entity_user_id=au.id",
+					"LOCK IN SHARE MODE", "SET @date_mutation_ok", "@date_permission_ok = 1", "INSERT INTO date_settings",
+					"UPDATE date_settings", "DELETE FROM date_reminder_deliveries", "UPDATE "+kind+"s SET "+key,
+					"WHERE id = 99 AND @date_mutation_ok = 1", "@date_permission_ok AS permission_ok", "COMMIT")
+				for _, statement := range strings.Split(sql, ";\n") {
+					if strings.HasPrefix(statement, "INSERT ") || strings.HasPrefix(statement, "UPDATE ") || strings.HasPrefix(statement, "DELETE ") {
+						if !strings.Contains(statement, "@date_mutation_ok = 1") {
+							t.Fatalf("unguarded date mutation: %s", statement)
+						}
+					}
+				}
+				if strings.Contains(sql, "field:update") || strings.Contains(sql, "%!") {
+					t.Fatalf("%s %s: malformed or coupled date grant", kind, key)
+				}
 			}
 		}
+	}
+}
+
+func TestWorkItemDeadlinePatchUsesLockedBeforeImage(t *testing.T) {
+	start, due := "2099-09-10", "2099-09-11"
+	if a, b := changedWorkItemDates(start, due, &start, &due); a != nil || b != nil {
+		t.Fatal("an unrelated edit could overwrite a concurrent date change")
+	}
+	for _, kind := range []string{"task", "bug"} {
+		if workItemPatchGrantSQL(1, 3, kind, false, false) != "" {
+			t.Fatal("unrelated edit requires date permission")
+		}
+		grant := workItemPatchGrantSQL(1, 3, kind, false, true)
+		if strings.Contains(grant, ":assign") {
+			t.Fatal("date-only patch requires assignment permission")
+		}
+		grant = workItemPatchGrantSQL(1, 3, kind, true, true)
+		mutation := "UPDATE " + kind + "s SET due_date = NULL, assignee_id = 3 WHERE id = 99"
+		var sql string
+		if kind == "task" {
+			sql = strings.Join(taskAuditMutationSQL(99, mutation, grant), ";")
+		} else {
+			sql = buildAtomicBugUpdateSQL(99, mutation, grant)
+		}
+		assertSQLOrdered(t, sql, "FOR UPDATE", "SET @assignment_allowed = EXISTS", "ap.project_id=@audit_old_project_id",
+			"policy:project-view", "field:update", kind+":assign", "policy:deadline",
+			"am.role='owner' OR @audit_old_created_by=au.id OR @audit_old_assignee_id=au.id", "LOCK IN SHARE MODE",
+			mutation, "AND @assignment_allowed = 1")
 	}
 }

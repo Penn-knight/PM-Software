@@ -33,17 +33,15 @@ func (s *MemoryStore) AdoptUngroupedBugs(projectID, listID int64, actor domain.U
 	if len(pending) == 0 {
 		return nil
 	}
-	var id, next int64 = 0, 1
+	var id int64
 	for _, g := range s.bugGroups {
-		if g.ID >= next {
-			next = g.ID + 1
-		}
 		if g.ProjectID == projectID && g.BugListID == listID && g.Name == "未分组" {
 			id = g.ID
 		}
 	}
 	if id == 0 {
-		id = next
+		s.lastBugGroupID++
+		id = s.lastBugGroupID
 		if s.bugGroups == nil {
 			s.bugGroups = map[int64]domain.BugGroup{}
 		}

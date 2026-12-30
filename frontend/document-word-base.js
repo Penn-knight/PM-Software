@@ -251,12 +251,33 @@ function drawGantt(body,source,block) {
   for(const unit of ['周','月','季','年']){
     const control=action(unit,'gantt-zoom');control.dataset.zoom=unit;control.setAttribute('aria-pressed',String(unit===zoom));controls.append(control);
   }
-  for(const [label,cmd,title] of [['今天','gantt-today','定位到今天'],['‹','gantt-prev','上一时间段'],['›','gantt-next','下一时间段']]){
-    const control=action(label,cmd);control.setAttribute('aria-label',title);controls.append(control);
+  const ganttChevron = dir => {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 16 16');
+    svg.setAttribute('width', '14');
+    svg.setAttribute('height', '14');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', '1.65');
+    svg.setAttribute('stroke-linecap', 'round');
+    svg.setAttribute('stroke-linejoin', 'round');
+    svg.setAttribute('aria-hidden', 'true');
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', dir === 'prev' ? 'M10.25 3.75 5.75 8l4.5 4.25' : 'M5.75 3.75 10.25 8l-4.5 4.25');
+    svg.appendChild(path);
+    return svg;
+  };
+  const todayCtrl = action('今天', 'gantt-today');
+  todayCtrl.setAttribute('aria-label', '定位到今天');
+  controls.append(todayCtrl);
+  for(const [dir,cmd,title] of [['prev','gantt-prev','上一时间段'],['next','gantt-next','下一时间段']]){
+    const control=action('',cmd);control.className='base-gantt-icon-btn';control.append(ganttChevron(dir));control.setAttribute('aria-label',title);controls.append(control);
   }
   body.append(controls);
   const head=node('div');head.className='base-gantt-head';
-  const toggle=action(block.dataset.ganttCollapsed==='true'?'›':'‹','gantt-names');
+  const toggle=action('','gantt-names');
+  toggle.className='base-gantt-icon-btn';
+  toggle.append(ganttChevron(block.dataset.ganttCollapsed==='true'?'next':'prev'));
   toggle.setAttribute('aria-label',block.dataset.ganttCollapsed==='true'?'展开任务名':'收起任务名');
   const label=node('div');label.className='base-gantt-name';label.append(node('span','任务名'),toggle);
   const axisHead=node('div'),months=node('div'),ticks=node('div'),backdrop=node('div');

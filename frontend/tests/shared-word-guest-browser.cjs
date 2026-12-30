@@ -68,13 +68,12 @@ async function verifySharedFile(kind) {
       await manager.locator('#documentOfficeEditor').getByRole('button',{name:'分享',exact:true}).click();
       const dialog=manager.locator('dialog.document-collaborators');
       assert.equal(await dialog.getByRole('button',{name:'仅受邀成员可访问'}).count(),0);
-      await dialog.getByRole('button',{name:'权限设置'}).click();
+      await dialog.getByRole('button',{name:'管理协作者'}).click();
       await dialog.getByRole('button',{name:'仅受邀成员可访问'}).click();
       await dialog.getByRole('menuitemradio',{name:'互联网获得链接的人'}).click();
       await dialog.getByRole('button',{name:'可阅读',exact:true}).click();
       await dialog.getByRole('menuitemradio',{name:'可编辑'}).click();
-      await dialog.getByRole('button',{name:'返回分享'}).click();
-      await dialog.getByRole('button',{name:'加密分享'}).click();
+      await dialog.getByRole('button',{name:'启用密码'}).click();
       const pass=dialog.getByLabel('访问密码');
       await pass.waitFor();
       const password=await pass.inputValue();

@@ -1,5 +1,6 @@
-import { caseRemark, createCaseModuleResolver, moduleIcon, renderReviewPriority, renderCaseStepLines, caseStepText } from './test-case-review.js?v=19';
-import { paginateCaseItems } from './work-item-pagination.js?v=6';
+import { caseRemark, createCaseModuleResolver, moduleIcon, renderReviewPriority, renderCaseStepLines, caseStepText } from './test-case-review.js?v=21';
+import { paginateCaseItems } from './work-item-pagination.js?v=8';
+import { flashButtonConfirmation } from './d3motion.js?v=2';
 import { loadLibrary } from './attachment-document-preview.js?v=20261125-native';
 import { bindCaseSelection, getSelectedCaseIDs } from './table-selection.js?v=2';
 import { caseLibraryColumns, bindCaseLibraryLayout } from './case-library-layout.js?v=4';
@@ -7,20 +8,33 @@ import { caseLibrarySerials } from './case-library-serial.js?v=2';
 
 const labels = { all: '全部用例', responsible: '我负责的', created: '我创建的', assigned: '我分配的', completed: '已完成' };
 
-export function libraryCases({ cases, projectID, userID, filter }) {
-  return cases.filter(item => Number(item.project_id) === Number(projectID)).filter(item => {
-    const execution = Number(item.source_case_id) > 0;
-    const responsible = Number(item.assignee_id) === Number(userID);
-    const assigned = Number(item.assigned_by) === Number(userID);
-    if (filter === 'responsible') return execution && item.status === 'execution_pending' && responsible;
-    if (filter === 'assigned') return execution && ['execution_pending', 'execution_completed'].includes(item.status) && assigned;
-    if (filter === 'completed') return execution && item.status === 'execution_completed' && (responsible || assigned);
-    return !execution && item.status === 'in_library' && (filter !== 'created' || Number(item.created_by) === Number(userID));
-  });
+function libraryFilters(item, userID) {
+  const filters = [];
+  if (Number(item.source_case_id) > 0) {
+    const responsible = Number(item.assignee_id) === userID;
+    const assigned = Number(item.assigned_by) === userID;
+    if (item.status === 'execution_pending') {
+      if (responsible) filters.push('responsible');
+      if (assigned) filters.push('assigned');
+    } else if (item.status === 'execution_completed') {
+      if (responsible || assigned) filters.push('completed');
+      if (assigned) filters.push('assigned');
+    }
+  } else if (item.status === 'in_library') {
+    filters.push('all');
+    if (Number(item.created_by) === userID) filters.push('created');
+  }
+  return filters;
 }
 
-export function createCaseLibraryGroupResolver(modules, jobs) {
-  const moduleName = createCaseModuleResolver(modules || [], jobs || []);
+export function libraryCases({ cases, projectID, userID, filter }) {
+  const category = Object.hasOwn(labels, filter) ? filter : 'all';
+  const project = Number(projectID);
+  const user = Number(userID);
+  return cases.filter(item => Number(item.project_id) === project && libraryFilters(item, user).includes(category));
+}
+
+export function createCaseLibraryGroupResolver(modules, jobs, moduleName = createCaseModuleResolver(modules || [], jobs || [])) {
   const jobsByID = new Map();
   for (const job of jobs || []) {
     const id = Number(job.id);
@@ -48,27 +62,33 @@ export function createCaseLibraryGroupResolver(modules, jobs) {
 }
 
 export function renderCaseLibrary(options) {
-  const { cases, projectID, userID, modules, jobs, steps, selection, expanded, activityLogs, results, escapeHTML, arrow, onToggle, onSelect, saveLayout, onLayoutChange, renderPage = () => renderCaseLibrary(options), executionStatuses = {}, onExecutionStatus, onCreateBug, canAssign = false, canExecute = false, canDelete = false, canCreateBug = false } = options;
+  const { cases, projectID, userID, modules, jobs, steps, selection, expanded, escapeHTML, arrow, onToggle, onSelect, saveLayout, onLayoutChange, renderPage = () => renderCaseLibrary(options), executionStatuses = {}, onExecutionStatus, onCreateBug, canAssign = false, canExecute = false, canDelete = false, canCreateBug = false } = options;
   const root = document.getElementById('testCaseStructureSection');
   const rows = document.getElementById('caseLibraryRows');
   if (!root || !rows) return;
   const moduleName = createCaseModuleResolver(modules, jobs);
-  const groupName = createCaseLibraryGroupResolver(modules, jobs);
-  const categories = new Map();
-  const filterCases = filter => {
-    if (!categories.has(filter)) categories.set(filter, libraryCases({ cases, projectID, userID, filter, activityLogs, results }));
-    return categories.get(filter);
-  };
+  const groupName = createCaseLibraryGroupResolver(modules, jobs, moduleName);
+  // Count all sidebar groups in one pass, retaining rows only for the active tab.
+  const groupsByFilter = new Map(Object.keys(labels).map(filter => [filter, new Map()]));
+  const categoryItems = [];
+  const project = Number(projectID);
+  const user = Number(userID);
+  for (const item of cases) {
+    if (Number(item.project_id) !== project) continue;
+    const filters = libraryFilters(item, user);
+    if (!filters.length) continue;
+    const name = groupName(item);
+    for (const filter of filters) {
+      const groups = groupsByFilter.get(filter);
+      groups.set(name, (groups.get(name) || 0) + 1);
+      if (filter === selection.filter) categoryItems.push(item);
+    }
+  }
   let selectedModule = selection.module;
   for (const [filter, label] of Object.entries(labels)) {
     const button = root.querySelector(`[data-testcase-center-filter="${filter}"]`);
     const open = expanded.has(filter);
-    const categoryCases = filterCases(filter);
-    const groups = new Map();
-    for (const item of categoryCases) {
-      const name = groupName(item);
-      groups.set(name, (groups.get(name) || 0) + 1);
-    }
+    const groups = groupsByFilter.get(filter);
     if (filter === 'all' && selection.filter === filter && !groups.has(selectedModule)) {
       selectedModule = groups.keys().next().value;
     }
@@ -87,41 +107,65 @@ export function renderCaseLibrary(options) {
       button.after(children);
     }
     children.hidden = !open;
-    children.replaceChildren();
+    // Expanding a category only toggles visibility. Reuse existing buttons across page changes.
+    let index = 0;
     for (const [name, count] of groups) {
-      const child = document.createElement('button');
-      child.type = 'button';
-      child.className = 'review-module-item';
-      child.classList.toggle('active', selection.filter === filter && selectedModule === name);
-      if (selection.filter === filter && selectedModule === name) child.setAttribute('aria-current', 'page');
-      child.title = name;
-      child.innerHTML = `${moduleIcon}<span>${escapeHTML(name)}</span><small>${count}</small>`;
+      let child = children.children[index++];
+      if (!child) {
+        child = document.createElement('button');
+        child.type = 'button';
+        child.className = 'review-module-item';
+        child.innerHTML = `${moduleIcon}<span></span><small></small>`;
+        children.append(child);
+      }
+      if (child.title !== name) {
+        child.title = name;
+        child.querySelector('span').textContent = name;
+      }
+      if (child.lastElementChild.textContent !== String(count)) child.lastElementChild.textContent = count;
+      const active = selection.filter === filter && selectedModule === name;
+      child.classList.toggle('active', active);
+      if (active) child.setAttribute('aria-current', 'page');
+      else child.removeAttribute('aria-current');
       child.onclick = () => onSelect(filter, name);
-      children.append(child);
     }
+    while (children.childElementCount > index) children.lastElementChild.remove();
   }
   const workspace = document.getElementById('caseLibraryWorkspace');
   workspace.hidden = selection.filter === 'all' && !selectedModule;
   if (workspace.hidden) {
     rows.replaceChildren();
+    options.onSelectionChange?.({ selectedIds: [], total: 0, allSelected: false, filter: selection.filter, exportSelected: null });
     return;
   }
-  const categoryItems = filterCases(selection.filter);
-  const items = categoryItems.filter(item => !selectedModule || groupName(item) === selectedModule);
-  const serials = caseLibrarySerials(categoryItems, groupName, items);
+  const items = selectedModule ? categoryItems.filter(item => groupName(item) === selectedModule) : categoryItems;
+  // Ordinals are independent per feature. Include all its pages, skip sorting unrelated features.
+  const serials = caseLibrarySerials(items, groupName);
   document.getElementById('caseLibraryTitle').textContent = `${labels[selection.filter]}${selectedModule ? ` · ${selectedModule}` : ''}`;
   const selectable = selection.filter === 'all' || selection.filter === 'responsible' && canExecute;
-  document.getElementById('assignLibraryCases').hidden = selection.filter !== 'all' || !canAssign;
-  document.getElementById('completeLibraryCases').hidden = selection.filter !== 'responsible' || !canExecute;
+  document.getElementById('assignLibraryCases').hidden = true;
+  document.getElementById('deleteLibraryCases').hidden = true;
+  document.getElementById('exportLibraryCases').hidden = true;
+  document.getElementById('completeLibraryCases').hidden = true;
   const completed = selection.filter === 'completed';
   const responsible = selection.filter === 'responsible';
   const table = rows.closest('table');
   const page = paginateCaseItems(items, 'caseLibrary', `${userID}:${projectID}`, JSON.stringify([selection.filter, selectedModule]), table, renderPage);
   // Keep the legacy widths for All only; other tabs have independent layouts.
   table.dataset.globalColumnResizeTable = selection.filter === 'all' ? 'case-library' : `case-library:${selection.filter}`;
+  // Keep the same readable minimum when paging through this module.
+  table.dataset.hasCaseRemarks = String(items.some(item => {
+    const text = String(caseRemark(item) ?? '').trim();
+    return text && text !== '-';
+  }));
   const header = table.querySelector('thead tr');
   const columns = completed ? caseLibraryColumns.filter(([key]) => key !== 'execution-status') : caseLibraryColumns.slice(0, responsible ? 9 : 8);
   header.innerHTML = columns.map(([key, label]) => `<th data-case-column="${key}" data-global-column-key="${key === 'type' ? 'remark' : key}">${label}</th>`).join('');
+  // Reserve room before the first failure so changing status never shifts a row's actions.
+  if (canCreateBug && (responsible || completed)) {
+    const key = responsible ? 'execution-status' : 'execution-result';
+    header.querySelector(`[data-case-column="${key}"]`).dataset.globalColumnMinWidth = responsible ? '184' : '160';
+  }
   if (selectable) header.insertAdjacentHTML('afterbegin', '<th class="case-selection-cell" data-global-column-key="selection"><input type="checkbox" data-case-select-all aria-label="全选当前用例" /></th>');
   const renderSteps = (item, field) => renderCaseStepLines(steps[item.id], field, escapeHTML, item.source === 'ai');
   const convertBtn = (item, visible) => canCreateBug
@@ -129,7 +173,8 @@ export function renderCaseLibrary(options) {
     : '';
   const renderStatus = item => {
     const cur = executionStatuses[item.id] || '';
-    return `<td><div class="mac-case-exec-cell"><select data-case-execution-status="${Number(item.id)}" aria-label="${escapeHTML(serials.get(item.id))} 状态">${[['', '未执行', '#64748b'], ['passed', '通过', '#16804a'], ['failed', '失败', '#c83d4a']].map(([value, label, color]) => `<option style="background-color:${color}" value="${value}"${cur === value ? ' selected' : ''}>${label}</option>`).join('')}</select>${convertBtn(item, cur === 'failed')}</div></td>`;
+    const stateTone = cur === 'passed' ? 'passed' : cur === 'failed' ? 'failed' : 'pending';
+    return `<td><div class="mac-case-exec-cell" data-exec-state="${stateTone}"><select data-case-execution-status="${Number(item.id)}" aria-label="${escapeHTML(serials.get(item.id))} 状态">${[['', '未执行', '#64748b'], ['passed', '通过', '#16804a'], ['failed', '失败', '#c83d4a']].map(([value, label, color]) => `<option style="background-color:${color}" value="${value}"${cur === value ? ' selected' : ''}>${label}</option>`).join('')}</select>${convertBtn(item, cur === 'failed')}</div></td>`;
   };
   const formatCompletedAt = value => {
     if (!value) return '-';
@@ -149,8 +194,20 @@ export function renderCaseLibrary(options) {
     control.onclick = event => event.stopPropagation();
     control.onchange = () => {
       onExecutionStatus?.(Number(control.dataset.caseExecutionStatus), control.value);
-      const btn = control.closest('.mac-case-exec-cell')?.querySelector('[data-case-to-bug]');
-      if (btn) btn.hidden = control.value !== 'failed';
+      const cell = control.closest('.mac-case-exec-cell');
+      if (cell) {
+        cell.dataset.execState = control.value === 'passed' ? 'passed' : control.value === 'failed' ? 'failed' : 'pending';
+      }
+      const btn = cell?.querySelector('[data-case-to-bug]');
+      if (btn) {
+        const show = control.value === 'failed';
+        btn.hidden = !show;
+        if (show) {
+          btn.classList.remove('is-d3m-reveal');
+          void btn.offsetWidth;
+          btn.classList.add('is-d3m-reveal');
+        }
+      }
     };
   });
   rows.querySelectorAll('[data-case-to-bug]').forEach(button => {
@@ -164,7 +221,7 @@ export function renderCaseLibrary(options) {
   bindCaseLibraryLayout(rows.closest('table'), userID, { save: saveLayout, onChange: onLayoutChange });
   const deleteButton = document.getElementById('deleteLibraryCases');
   const exportButton = document.getElementById('exportLibraryCases');
-  exportButton.onclick = async () => {
+  const runExportSelected = async () => {
     const ids = new Set(getSelectedCaseIDs(table));
     if (!ids.size || selection.filter !== 'all') return;
     const keys = [...header.querySelectorAll('[data-case-column]')].map(cell => cell.dataset.caseColumn);
@@ -191,20 +248,32 @@ export function renderCaseLibrary(options) {
       XLSX.utils.book_append_sheet(workbook, sheet, '测试用例');
       const filename = (selectedModule || '全部').replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').slice(0, 100);
       XLSX.writeFile(workbook, `测试用例-${filename}.xlsx`);
+      flashButtonConfirmation(exportButton, { doneLabel: '已导出 ✓', holdMs: 1500 });
     } catch (error) {
       options.onExportError?.(error);
     } finally {
       exportButton.disabled = false;
     }
   };
-  const syncSelectionActions = count => {
-    exportButton.hidden = selection.filter !== 'all' || !count;
-    deleteButton.hidden = selection.filter !== 'all' || !canDelete || !count;
-    deleteButton.title = `删除选中的 ${count} 条用例`;
+  exportButton.onclick = runExportSelected;
+  const syncSelectionActions = ({ selectedIds, total, allSelected }) => {
+    table?.querySelectorAll('[data-case-select]').forEach(input => {
+      input.closest('tr')?.classList.toggle('is-bulk-selected', input.checked);
+    });
+    exportButton.hidden = true;
+    deleteButton.hidden = true;
+    deleteButton.title = `删除选中的 ${selectedIds.length} 条用例`;
+    options.onSelectionChange?.({
+      selectedIds,
+      total,
+      allSelected,
+      filter: selection.filter,
+      exportSelected: selection.filter === 'all' ? runExportSelected : null,
+    });
   };
   bindCaseSelection(table, JSON.stringify([userID, projectID, selection.filter, selectedModule]), {
     allIds: items.map(item => Number(item.id)),
     summaryEl: document.getElementById('librarySelectionSummary'),
-    onChange: ({ selectedIds }) => syncSelectionActions(selectedIds.length),
+    onChange: syncSelectionActions,
   });
 }

@@ -1,4 +1,4 @@
-import { workItemStatusRank } from './work-item-status-sort.js?v=4';
+import { workItemStatusRank } from './work-item-status-sort.js?v=5';
 
 const collator = new Intl.Collator('zh-CN', { numeric: true, sensitivity: 'base' });
 const directions = {

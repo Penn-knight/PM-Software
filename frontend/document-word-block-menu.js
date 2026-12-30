@@ -1,6 +1,6 @@
-import {wordInsertIcon} from './document-word-insert.js?v=11';
+import {wordInsertIcon} from './document-word-insert.js?v=15';
 import {createCallout} from './document-word-callout.js?v=1';
-import {toggleTableHeader,distributeTableColumns} from './document-word-table.js?v=6';
+import {toggleTableHeader,distributeTableColumns} from './document-word-table.js?v=7';
 
 const types=[['p','正文'],['h1','标题 1'],['h2','标题 2'],['h3','标题 3'],['ol','有序列表'],['ul','无序列表'],['task','任务'],['pre','代码块'],['blockquote','引用'],['callout','高亮块'],['sync','同步块']];
 const alignments=[['left','左对齐'],['center','居中对齐'],['right','右对齐']];

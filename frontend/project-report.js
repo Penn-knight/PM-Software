@@ -1,3 +1,5 @@
+import { workbenchStatusLabel } from './workbench-status.js?v=3';
+
 // Use the full report distributions, not the filtered/paginated list views.
 export function projectReportCSV(metrics, sections) {
   const rows = [["统计分组", "指标", "数值", "占比"]];
@@ -18,11 +20,16 @@ export function projectReportCSV(metrics, sections) {
 }
 
 export function configuredReportSections(report, configurations = {}) {
-  if (report?.resolved_fields) return report.sections;
   const summary = report?.summary || {};
   return (report?.sections || []).map(section => {
-    const configuration = configurations[section.key];
-    if (!configuration) return section;
+    const isStatus = section.key === 'task_status' || section.key === 'bug_status';
+    const configuration = !report.resolved_fields && configurations[section.key];
+    if (!configuration) {
+      if (!isStatus) return section;
+      return {...section, items:(section.items || []).map(item => ({
+        ...item, label:workbenchStatusLabel(item.key, item.label),
+      }))};
+    }
     const aliases = configuration.aliases || {};
     const distribution = summary[`${section.key}_distribution`];
     const counts = new Map();
@@ -41,7 +48,7 @@ export function configuredReportSections(report, configurations = {}) {
       if (seen.has(key)) return;
       seen.add(key);
       const count = counts.get(key) || 0;
-      items.push({key, label, count, percent:total ? count * 100 / total : 0});
+      items.push({key, label:isStatus ? workbenchStatusLabel(key, label) : label, count, percent:total ? count * 100 / total : 0});
     };
     for (const option of options) {
       if (option.active !== false || counts.get(option.id) > 0) add(option.id, option.label);

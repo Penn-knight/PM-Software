@@ -26,3 +26,19 @@ test('large modules do not truncate or repeat sequence numbers', () => {
   const items=Array.from({length:10001},(_,index)=>({id:index+1}));
   assert.equal(caseLibrarySerials(items, ()=>'季度').get(10001),'JD-10001');
 });
+
+test('numbering one complete feature matches the category-wide serials for mixed AI and manual cases', () => {
+  const items = [
+    { id: 9, module: '季度', source: 'ai' },
+    { id: 4, module: '季度管理', source: 'ai' },
+    { id: 8, module: '季度' },
+    { id: 3, module: '季度管理' },
+    { id: 2, module: '季度', source: 'ai' },
+  ];
+  const group = item => item.module;
+  const selected = items.filter(item => group(item) === '季度');
+  const full = caseLibrarySerials(items, group, selected);
+  const scoped = caseLibrarySerials(selected, group);
+  assert.deepEqual(selected.map(item => scoped.get(item.id)), [1, 'JD-0002', 2]);
+  assert.deepEqual([...scoped], [...full].filter(([id]) => selected.some(item => item.id === id)));
+});

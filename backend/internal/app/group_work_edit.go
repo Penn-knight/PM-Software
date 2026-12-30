@@ -5,6 +5,7 @@ import (
 	"maps"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"project-management-system/backend/internal/domain"
@@ -13,6 +14,34 @@ import (
 
 var groupUpdateFieldsPrefixSyntax = regexp.MustCompile(`(?s)^(?:修改|更改|编辑)\s*[:：]?\s*(任务|缺陷)?\s*[#＃]?([0-9]+)\s*(?:[，,；;\s]+(.+))$`)
 var groupUpdateFieldsShortSyntax = regexp.MustCompile(`(?s)^(任务|缺陷)?\s*[#＃]([0-9]+)\s*(?:[，,；;\s]+(.+))$`)
+var groupInlineField = regexp.MustCompile(`[\s　，,；;、]+((?:优先级别?|严重程度|严重级别|严重性|(?:当前)?状态|(?:所属|任务|缺陷|目标)?清单)[ \t　]*[=＝:：])`)
+
+// Only explicit assignments end a title. Preserve spaces inside option names.
+func splitGroupInlineFields(line string) []string {
+	var parts []string
+	start := 0
+	for _, match := range groupInlineField.FindAllStringSubmatchIndex(line, -1) {
+		parts = append(parts, strings.TrimSpace(line[start:match[0]]))
+		start = match[2]
+	}
+	return append(parts, strings.TrimSpace(line[start:]))
+}
+
+func groupDraftEditLines(lines []string) []string {
+	var edits []string
+	for _, line := range lines {
+		line = strings.TrimSpace(line)
+		key, _, _ := splitGroupFieldEdit(line)
+		switch key {
+		case "优先级", "优先级别", "严重程度", "严重级别", "严重性", "状态", "当前状态", "清单", "所属清单", "任务清单", "缺陷清单", "目标清单":
+			edits = append(edits, splitGroupInlineFields(line)...)
+		default:
+			// Do not parse option-like text inside reproduction steps or descriptions.
+			edits = append(edits, line)
+		}
+	}
+	return edits
+}
 
 func parseGroupUpdateFieldsCommand(text string) (groupWorkCommand, bool) {
 	m := groupUpdateFieldsPrefixSyntax.FindStringSubmatch(text)
@@ -72,11 +101,13 @@ func splitGroupUpdateFieldPairs(body string) ([]string, bool) {
 		if line == "" {
 			continue
 		}
-		linePairs, ok := splitSingleLineGroupFieldPairs(line)
-		if !ok {
-			return nil, false
+		for _, part := range splitGroupInlineFields(line) {
+			linePairs, ok := splitSingleLineGroupFieldPairs(part)
+			if !ok {
+				return nil, false
+			}
+			pairs = append(pairs, linePairs...)
 		}
-		pairs = append(pairs, linePairs...)
 	}
 	return pairs, len(pairs) > 0
 }
@@ -156,22 +187,30 @@ type groupExistingFieldUpdate struct {
 	summary     []string
 	newListID   int64
 	newStatus   string
+	move        *store.ListStatusMove
+	menu        *groupMoveMenu
+	priorityID  string
+	severityID  string
 }
 
-func (app *App) prepareGroupExistingFieldUpdate(projectID int64, actor domain.User, kind string, item store.InstrumentItem, editText string) (*groupExistingFieldUpdate, string, error) {
+func (app *App) prepareGroupExistingFieldUpdate(projectID int64, actor domain.User, command groupWorkCommand, item store.InstrumentItem) (*groupExistingFieldUpdate, string, error) {
+	kind, editText := command.Kind, command.InlineEdits
 	lines := strings.Split(strings.ReplaceAll(editText, "\r\n", "\n"), "\n")
 	changed := map[string]bool{}
 	var summary []string
 	var draft *groupCreateDraft
-	var listID int64
+	var listID, fromGroupID int64
+	var fromStatus string
 	var newListID int64
+	var listPath string
 
 	if kind == "task" {
 		task, ok := app.store.TaskByID(item.ID)
 		if !ok || task.ProjectID != projectID {
 			return nil, "", store.ErrNotFound
 		}
-		listID = task.TaskListID
+		listID, fromGroupID = task.TaskListID, task.TaskGroupID
+		fromStatus = task.Status
 		followers := slices.Clone(task.FollowerIDs)
 		if f, err := app.store.WorkItemFollowers("task", task.ID, actor); err == nil {
 			followers = f.FollowerIDs
@@ -203,7 +242,8 @@ func (app *App) prepareGroupExistingFieldUpdate(projectID int64, actor domain.Us
 		if !ok || bug.ProjectID != projectID {
 			return nil, "", store.ErrNotFound
 		}
-		listID = bug.BugListID
+		listID, fromGroupID = bug.BugListID, bug.BugGroupID
+		fromStatus = bug.Status
 		followers := slices.Clone(bug.FollowerIDs)
 		if f, err := app.store.WorkItemFollowers("bug", bug.ID, actor); err == nil {
 			followers = f.FollowerIDs
@@ -246,11 +286,37 @@ func (app *App) prepareGroupExistingFieldUpdate(projectID int64, actor domain.Us
 		draft = &groupCreateDraft{Bug: &input, BugFollowers: followers}
 	}
 
-	fields, err := app.groupEditableFields(projectID, actor, kind, listID)
+	// Resolve the destination first even if 状态 appears before 所属清单.
+	targetListID := listID
+	for _, line := range lines {
+		key, value, ok := splitGroupFieldEdit(line)
+		if !ok || !isGroupListEditKey(key) {
+			continue
+		}
+		if changed["list"] {
+			return nil, "所属清单只能选择一个，请只填写一次。", nil
+		}
+		lists, err := app.groupDestinationLists(projectID, actor, kind, false)
+		if err != nil {
+			return nil, "", err
+		}
+		chosen, problem := matchGroupCreateList(lists, 0, value)
+		if problem != "" {
+			return nil, problem, nil
+		}
+		newListID, targetListID = chosen.ID, chosen.ID
+		listPath = chosen.Path
+		changed["list"] = true
+		summary = append(summary, "所属清单："+chosen.Path)
+	}
+	fields, err := app.groupEditableFields(projectID, actor, kind, targetListID)
 	if err != nil {
 		return nil, "", err
 	}
-	var newStatus string
+	var newStatus, priorityID, severityID string
+	var move *store.ListStatusMove
+	var menu *groupMoveMenu
+	var statusField groupEditableField
 	for _, rawLine := range lines {
 		line := strings.TrimSpace(rawLine)
 		if line == "" {
@@ -261,21 +327,6 @@ func (app *App) prepareGroupExistingFieldUpdate(projectID int64, actor domain.Us
 			return nil, "请使用「字段名=新值」格式，例如「修改 #100004 优先级=高，截止时间=2026-12-20」。", nil
 		}
 		if isGroupListEditKey(key) {
-			if kind != "task" {
-				return nil, "暂不支持在群内更改已有缺陷的所属清单。", nil
-			}
-			lists, err := app.groupCreateLists(projectID, actor, "task")
-			if err != nil {
-				return nil, "", err
-			}
-			chosen, problem := matchGroupCreateList(lists, 0, val)
-			if problem != "" {
-				return nil, problem, nil
-			}
-			newListID = chosen.ID
-			draft.Task.TaskListID = chosen.ID
-			changed["list"] = true
-			summary = append(summary, "所属清单："+chosen.Path)
 			continue
 		}
 		field, found := findGroupDraftField(fields, kind, key)
@@ -285,18 +336,10 @@ func (app *App) prepareGroupExistingFieldUpdate(projectID int64, actor domain.Us
 		if kind == "task" && field.key == "parent" {
 			return nil, "暂不支持在群内修改已有任务的父任务。", nil
 		}
-		if field.key == "status" {
-			option, valid := groupEditSelected(field.options, val)
-			if !valid {
-				msg := "「状态」选项无效"
-				if names := groupEditOptionNames(field.options); names != "" {
-					msg += "，可选值：" + names
-				}
-				return nil, msg + "。", nil
-			}
-			newStatus = option
+		if changed[field.key] && (field.key == "priority" || field.key == "severity" || field.key == "status") {
+			return nil, "「" + field.label + "」只能选择一个值，请只填写一次。", nil
 		}
-		problem, err := app.editGroupDraftField(projectID, actor, kind, draft, line)
+		choice, problem, err := app.applyGroupFieldEdit(projectID, actor, kind, draft, field, val)
 		if err != nil {
 			return nil, "", err
 		}
@@ -308,10 +351,63 @@ func (app *App) prepareGroupExistingFieldUpdate(projectID int64, actor domain.Us
 		if field.custom != nil {
 			displayLabel = field.custom.Title
 		}
-		summary = append(summary, displayLabel+"："+val)
+		switch field.key {
+		case "priority":
+			priorityID = choice.id
+		case "status":
+			newStatus = choice.id
+			statusField = field
+		case "severity":
+			severityID = choice.id
+		}
+		summary = append(summary, displayLabel+"："+choice.label)
 	}
 	if len(changed) == 0 {
 		return nil, "请指定要修改的字段，例如「修改 #100004 优先级=高」。", nil
+	}
+	if command.MoveMenu != nil && (newListID != command.ListID || newListID == listID) {
+		return nil, groupStatusChanged, nil
+	}
+	if newListID > 0 && newListID == listID && len(changed) == 1 {
+		if command.ListID > 0 {
+			return nil, groupStatusChanged, nil
+		}
+		return nil, "该" + groupWorkNames[kind] + "已在「" + listPath + "」中，无需移动。", nil
+	}
+	if targetListID != listID && newStatus == "" {
+		statusField, _ = findGroupDraftField(fields, kind, "status")
+		if len(statusField.options) == 0 {
+			return nil, "目标清单「" + listPath + "」没有可选状态，本次未修改。", nil
+		}
+		current := statusField.statuses.current(listID, fromGroupID, fromStatus)
+		choices := newGroupMoveMenu(item.ID, listID, fromGroupID, fromStatus, current.label, listPath, statusField.options)
+		if old := command.MoveMenu; old != nil && old.Source != choices.Source {
+			return nil, groupStatusChanged, nil
+		}
+		choice, ok := choices.resolve(command)
+		if !ok {
+			menu = choices
+		} else {
+			newStatus, draft.StatusLabel = choice.ID, choice.Label
+			changed["status"] = true
+			summary = append(summary, "状态："+choice.Label)
+		}
+	}
+	if newStatus != "" {
+		if targetListID != listID {
+			targetGroupID, err := strconv.ParseInt(strings.TrimPrefix(newStatus, "group:"), 10, 64)
+			if err != nil {
+				return nil, "", store.ErrInvalidState
+			}
+			move, err = statusField.statuses.planMove(projectID, listID, fromGroupID, fromStatus, targetListID, targetGroupID)
+			if err != nil {
+				return nil, "", err
+			}
+			fromGroupID = move.WorkflowFromID
+		}
+		if err := app.checkGroupTransition(projectID, actor, kind, fromGroupID, newStatus); err != nil {
+			return nil, "", err
+		}
 	}
 	return &groupExistingFieldUpdate{
 		draft:       draft,
@@ -319,18 +415,44 @@ func (app *App) prepareGroupExistingFieldUpdate(projectID int64, actor domain.Us
 		summary:     summary,
 		newListID:   newListID,
 		newStatus:   newStatus,
+		move:        move,
+		menu:        menu,
+		priorityID:  priorityID,
+		severityID:  severityID,
 	}, "", nil
 }
 
+func sameGroupMove(a, b *store.ListStatusMove) bool {
+	return a == b || a != nil && b != nil && *a == *b
+}
+
 func (app *App) updateGroupWorkFields(projectID int64, actor domain.User, command groupWorkCommand, item store.InstrumentItem) (string, error) {
-	prep, problem, err := app.prepareGroupExistingFieldUpdate(projectID, actor, command.Kind, item, command.InlineEdits)
+	prep, problem, err := app.prepareGroupExistingFieldUpdate(projectID, actor, command, item)
 	if err != nil {
 		return groupWorkStoreError(err)
 	}
 	if problem != "" {
 		return problem, nil
 	}
+	if prep.menu != nil || (command.ListID > 0 && (command.ListID != prep.newListID || !sameGroupMove(command.Move, prep.move))) ||
+		(command.Status != "" && (command.Status != prep.newStatus || command.Text != prep.draft.StatusLabel)) {
+		return groupStatusChanged, nil
+	}
+	if (command.Priority != "" && command.Priority != prep.priorityID) ||
+		(command.Severity != "" && command.Severity != prep.severityID) {
+		return "项目的优先级或严重程度选项已变更，本次未修改。请核对后重新发送指令。", nil
+	}
 
+	return app.writeGroupWorkFields(projectID, actor, command, item, prep)
+}
+
+func (app *App) writeGroupWorkFields(projectID int64, actor domain.User, command groupWorkCommand, item store.InstrumentItem, prep *groupExistingFieldUpdate) (string, error) {
+	// A combined command can write the title before the assignment. Recheck the
+	// assignment at confirmation time before applying any part of that command.
+	if prep.changedKeys["assignee"] && !app.store.HasProjectPermission(actor, projectID, command.Kind+":assign") {
+		return groupWorkStoreError(store.ErrUnauthorized)
+	}
+	var err error
 	if command.Kind == "task" {
 		task, ok := app.store.TaskByID(item.ID)
 		if !ok || task.ProjectID != projectID {
@@ -353,7 +475,7 @@ func (app *App) updateGroupWorkFields(projectID int64, actor domain.User, comman
 				Description:   task.Description,
 				Type:          in.Type,
 				Priority:      task.Priority,
-				AssigneeID:    task.AssigneeID,
+				KeepAssignee:  true,
 				DueDate:       task.DueDate,
 				EstimateHours: in.EstimateHours,
 				ActualHours:   task.ActualHours,
@@ -363,7 +485,7 @@ func (app *App) updateGroupWorkFields(projectID int64, actor domain.User, comman
 				return groupWorkStoreError(err)
 			}
 		}
-		// 3. Inline field patch (priority/start_date/due_date/assignee/status/list/description/followers/custom)
+		// 3. Inline field patch (priority/start_date/due_date/assignee/status/description/followers/custom)
 		var patch store.UpdateTaskFieldsInput
 		hasPatch := false
 		if prep.changedKeys["priority"] {
@@ -396,14 +518,12 @@ func (app *App) updateGroupWorkFields(projectID int64, actor domain.User, comman
 			patch.FollowerIDs = &v
 			hasPatch = true
 		}
-		if prep.changedKeys["list"] && prep.newListID > 0 {
-			v := prep.newListID
-			patch.TaskListID = &v
-			hasPatch = true
-		}
 		if prep.changedKeys["status"] && prep.newStatus != "" {
 			v := prep.newStatus
 			patch.Status = &v
+			if prep.move != nil {
+				patch.TaskListID, patch.Move = &prep.newListID, prep.move
+			}
 			hasPatch = true
 		}
 		for k := range prep.changedKeys {
@@ -438,8 +558,16 @@ func (app *App) updateGroupWorkFields(projectID int64, actor domain.User, comman
 		in.Description = buildBugStructuredDescriptionHTML(in.ReproduceSteps, in.ExpectedResult, in.ActualResult)
 	}
 	needsBugCoreUpdate := false
+	var statusAssignee *int64
+	if prep.newStatus != "" && prep.changedKeys["assignee"] {
+		statusAssignee = &in.AssigneeID
+	}
 	for k := range prep.changedKeys {
-		if k != "status" && k != "followers" {
+		if k == "assignee" && statusAssignee != nil {
+			continue
+		}
+		// The list and status are written together by MoveBugToGroup.
+		if k != "list" && k != "status" && k != "followers" {
 			needsBugCoreUpdate = true
 			break
 		}
@@ -447,6 +575,10 @@ func (app *App) updateGroupWorkFields(projectID int64, actor domain.User, comman
 	if needsBugCoreUpdate {
 		startPtr := &in.StartDate
 		duePtr := &in.DueDate
+		assigneeID := in.AssigneeID
+		if statusAssignee != nil {
+			assigneeID = bug.AssigneeID
+		}
 		bug, err = app.store.UpdateBug(bug.ID, store.UpdateBugInput{
 			ModuleID:               in.ModuleID,
 			FoundVersionID:         in.FoundVersionID,
@@ -461,7 +593,8 @@ func (app *App) updateGroupWorkFields(projectID int64, actor domain.User, comman
 			Platforms:              in.Platforms,
 			Severity:               in.Severity,
 			Priority:               in.Priority,
-			AssigneeID:             in.AssigneeID,
+			AssigneeID:             assigneeID,
+			KeepAssignee:           !prep.changedKeys["assignee"] || statusAssignee != nil,
 			StartDate:              startPtr,
 			DueDate:                duePtr,
 			ReproduceSteps:         in.ReproduceSteps,
@@ -475,7 +608,11 @@ func (app *App) updateGroupWorkFields(projectID int64, actor domain.User, comman
 		}
 	}
 	if prep.changedKeys["status"] && prep.newStatus != "" {
-		bug, err = app.store.UpdateBugStatusAndAssignee(bug.ID, prep.newStatus, nil, actor)
+		if prep.move != nil {
+			bug, err = app.store.MoveBugToGroup(bug.ID, *prep.move, statusAssignee, actor)
+		} else {
+			bug, err = app.store.UpdateBugStatusAndAssignee(bug.ID, prep.newStatus, statusAssignee, actor)
+		}
 		if err != nil {
 			return groupWorkStoreError(err)
 		}

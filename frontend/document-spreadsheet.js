@@ -1,7 +1,7 @@
-import {mountSheetColors} from './document-sheet-colors.js?v=1';
+import {mountSheetColors} from './document-sheet-colors.js?v=2';
 import { loadLibrary } from './attachment-document-preview.js?v=20261125-native';
-import {sheetTranslationView} from './document-sheet-translation.js?v=1';
-import { openMacConfirm, openMacPrompt } from './mac-dialog.js?v=2';
+import {sheetTranslationView} from './document-sheet-translation.js?v=3';
+import { openMacConfirm, openMacPrompt } from './mac-dialog.js?v=4';
 import {
   emptySpreadsheet, importSpreadsheet, workbookFor, position, address, rowLimit, columnLimit,
   usedRange, inputCell, cellInput, displayedCell, shiftSheet, translateFormula, followCutCells, rmbFormat
@@ -13,7 +13,7 @@ import {dropdownAt,dropdownMetaAt,replaceValidations} from './document-sheet-dro
 import {mountSheetDataTools,cellChoices,selectedAreas} from './document-sheet-data-tools.js?v=3';
 import {editRangeValidation,changedValueError,valueError} from './document-sheet-validation.js?v=4';
 import {mountConditions,conditionalStyle} from './document-sheet-conditions.js?v=3';
-import {mountSheetMenu} from './document-sheet-menu.js?v=5';
+import {mountSheetMenu} from './document-sheet-menu.js?v=6';
 import {mountSheetRibbon} from './document-sheet-ribbon.js?v=3';
 import {mountSheetTabMenu,updateSheetReferences,renameTabInline} from './document-sheet-tab-menu.js?v=2';
 import {downloadSheetFile,printWorksheet,openPageSetupDialog} from './document-sheet-file.js?v=5';
@@ -23,7 +23,7 @@ import {mountSheetViewTools} from './document-sheet-view-tools.js?v=3';
 import {mountSheetCharts} from './document-sheet-charts.js?v=4';
 import {mountSheetFilter} from './document-sheet-filter.js?v=5';
 import {mountSheetSort} from './document-sheet-sort.js?v=4';
-import {mountSheetInsert,showCellLink} from './document-sheet-insert.js?v=5';
+import {mountSheetInsert,showCellLink} from './document-sheet-insert.js?v=6';
 import {sheetDataActions} from './document-sheet-cleanup.js?v=1';
 import {renderSheetCheckbox} from './document-sheet-checkbox.js?v=1';
 import {mountGridMenu,gridCommands} from './document-sheet-grid-menu.js?v=1';
@@ -31,7 +31,7 @@ import {shiftGridCells} from './document-sheet-grid-shift.js?v=2';
 import {mountBorderPicker,borderChanges,drawBorders,adjustDecimals,validateNumberFormat} from './document-sheet-formatting.js?v=3';
 import {openPivotSnapshot} from './document-sheet-pivot.js?v=1';
 import {planMerge} from './document-sheet-merges.js?v=1';
-import {copySelectionImage,downloadWorksheetImage} from './document-sheet-selection-image.js?v=4';
+import {copySelectionImage,downloadWorksheetImage} from './document-sheet-selection-image.js?v=5';
 import {freezeAxis,freezeControl} from './document-sheet-freeze.js?v=3';
 import {planAutofill,mountSheetAutofill} from './document-sheet-autofill.js?v=2';
 import {mountFormulaAssist,canAcceptCellReference} from './document-sheet-formula-assist.js?v=2';
@@ -77,7 +77,7 @@ function ensureStyle() {
       reject(new Error('表格样式加载失败，请重试。'));
     },{once:true});
     if (!existing) {
-      link.rel = 'stylesheet'; link.href = new URL('./document-spreadsheet.css?v=20', import.meta.url);
+      link.rel = 'stylesheet'; link.href = new URL('./document-spreadsheet.css?v=23', import.meta.url);
       link.dataset.sheetStyle = ''; document.head.append(link);
     }
   });

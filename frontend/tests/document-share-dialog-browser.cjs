@@ -7,11 +7,15 @@ async function checkLinkControls(page,dialog,fileName) {
   const scope=dialog.locator('[data-scope]'),role=dialog.locator('[data-role]');
   const choose=async (button,label)=>{
     await button.click();
-    await dialog.getByRole('menuitemradio',{name:label,exact:true}).click();
+    const item=dialog.getByRole('menuitemradio',{name:label,exact:true});
+    assert.deepEqual(await item.evaluate(el=>{
+      const css=getComputedStyle(el);
+      return [el.offsetHeight,css.fontSize,css.paddingLeft,css.paddingRight];
+    }),[32,'14px','10px','10px']);
+    await item.click();
   };
   const latest=()=>page.evaluate(()=>window.linkUpdates.at(-1));
-  await dialog.getByRole('button',{name:'权限设置'}).click();
-  await dialog.getByRole('heading',{name:'权限设置'}).waitFor();
+  assert.equal(await dialog.locator('[data-settings],[data-secure-link]').count(),0);
   await dialog.getByRole('button',{name:'管理协作者'}).click();
   const rows=dialog.locator('.share-member-row');
   await rows.first().waitFor();
@@ -22,20 +26,16 @@ async function checkLinkControls(page,dialog,fileName) {
   assert.ok(await rows.getByText('可管理',{exact:true}).isVisible());
   assert.equal(await rows.getByRole('button').count(),0);
   assert.ok(await dialog.getByRole('button',{name:'添加协作者'}).isVisible());
-  await dialog.getByRole('button',{name:'返回权限设置'}).click();
-  await dialog.getByRole('heading',{name:'权限设置'}).waitFor();
-  const secureLink=dialog.locator('[data-secure-link]');
+  await dialog.getByRole('heading',{name:'链接分享'}).waitFor();
   const password=dialog.locator('[data-password]');
   const form=dialog.locator('[data-password-form]');
   const input=form.getByLabel('访问密码');
-  assert.equal(await dialog.locator('[data-secure-link]:visible:enabled,[data-password]:visible:enabled').count(),0);
+  assert.equal(await password.isEnabled(),false);
   await choose(scope,'互联网获得链接的人');
   assert.deepEqual(await latest(),{role:'reader'});
   await choose(role,'可编辑');
   assert.deepEqual(await latest(),{role:'editor'});
-  await dialog.getByRole('button',{name:'返回分享'}).click();
-  assert.equal(await scope.isVisible(),false);
-  await secureLink.click();
+  await password.click();
   await form.waitFor();
   const generated=await input.inputValue();
   const validPassword=value=>value.length>=8 && value.length<=18 && /^[!-~]+$/.test(value) &&
@@ -60,6 +60,8 @@ async function checkLinkControls(page,dialog,fileName) {
   await form.getByRole('button',{name:'复制链接与密码'}).click();
   assert.ok((await copiedText()).includes(saved));
   await form.getByRole('button',{name:'关闭',exact:true}).click();
+  await dialog.getByRole('button',{name:'返回分享'}).click();
+  assert.equal(await scope.isVisible(),false);
   await dialog.getByRole('button',{name:'复制链接',exact:true}).click();
   const url=new URL(await page.evaluate(()=>window.copied));
   assert.equal(url.origin,'https://share.test');
@@ -76,7 +78,7 @@ async function checkLinkControls(page,dialog,fileName) {
   assert.equal(await page.evaluate(()=>window.copied),url.href);
   await page.keyboard.press('Escape');
   await page.evaluate(name=>window.openShare(name,true,true),fileName);
-  await dialog.getByRole('button',{name:'权限设置'}).click();
+  await dialog.getByRole('button',{name:'管理协作者'}).click();
   await password.click();
   assert.equal(await input.inputValue(),saved);
   await form.getByRole('button',{name:'关闭密码'}).click();
@@ -170,18 +172,20 @@ async function checkLinkControls(page,dialog,fileName) {
         assert.equal(await dialog.getByRole('button',{name,exact:true}).count(),0);
       }
       assert.deepEqual(await dialog.locator('.share-link-buttons button:visible').evaluateAll(buttons=>
-        buttons.map(b=>b.getAttribute('aria-label') || b.textContent.trim())),['复制链接','加密分享']);
+        buttons.map(b=>b.getAttribute('aria-label') || b.textContent.trim())),['复制链接']);
       await checkLinkControls(page,dialog,fileName);
       await page.mouse.click(389,649);
       assert.equal(await shareTrigger.getAttribute('aria-expanded'),'false');
       assert.equal(await shareTrigger.evaluate(button=>button===document.activeElement),true);
     }
     await page.evaluate(()=>window.openShare('表格.xlsx',true,true));
+    await dialog.evaluate(el=>Promise.all(el.getAnimations().map(a=>a.finished)));
     const panel=await dialog.boundingBox();
     const anchor=await page.getByRole('button',{name:'分享',includeHidden:true,exact:true}).boundingBox();
     assert.ok(Math.abs(panel.y-anchor.y-anchor.height-6)<=1 && panel.x>=0 && panel.x+panel.width<=390);
     await page.setViewportSize({width:1280,height:850});
-    await page.waitForFunction(()=>document.querySelector('dialog').getBoundingClientRect().width===482);
+    const panelWidth=await dialog.evaluate(el=>parseFloat(getComputedStyle(el).getPropertyValue('--mac-dialog-md')));
+    await page.waitForFunction(width=>document.querySelector('dialog').getBoundingClientRect().width===width,panelWidth);
     const footer=await dialog.locator('.share-link-buttons').boundingBox();
     const compactPanel=await dialog.boundingBox();
     assert.ok(compactPanel.height < 260);
@@ -191,7 +195,7 @@ async function checkLinkControls(page,dialog,fileName) {
       return [style.fontSize,style.lineHeight,style.fontWeight];
     }),['16px','22px','500']);
     const inviteBox=dialog.locator('.share-invite-bar');
-    assert.deepEqual(await inviteBox.evaluate(el=>[el.offsetWidth,el.offsetHeight]),[448,38]);
+    assert.deepEqual(await inviteBox.evaluate(el=>[el.offsetWidth,el.offsetHeight]),[panelWidth-34,38]);
     await page.setViewportSize({width:320,height:640});
     await page.waitForFunction(()=>{
       const box=document.querySelector('dialog').getBoundingClientRect();
@@ -203,6 +207,7 @@ async function checkLinkControls(page,dialog,fileName) {
     await page.setViewportSize({width:1200,height:800});
     await dialog.getByRole('button',{name:'选择项目成员'}).click();
     const picker=page.getByRole('dialog',{name:'选择联系人'});
+    await picker.evaluate(el=>Promise.all(el.getAnimations().map(a=>a.finished)));
     assert.deepEqual(await picker.boundingBox(),{x:200,y:109,width:800,height:582});
     const searchMembers=picker.getByRole('searchbox',{name:'搜索成员'});
     assert.equal(await picker.locator('input:visible:not([type=checkbox])').count(),1);
@@ -242,11 +247,12 @@ async function checkLinkControls(page,dialog,fileName) {
     await dialog.getByRole('button',{name:'管理协作者'}).click();
     const owner=dialog.locator('.share-member-row').filter({hasText:'负责人'});
     assert.equal(await owner.locator('.share-owner-badge').innerText(),'所有者');
-    const roleMenu=dialog.locator('.share-member-menu');
+    const roleMenu=dialog.locator('.share-member-menu:not(.share-invite-role-menu)');
     const member=dialog.locator('.share-member-row').filter({hasText:'同事'}).getByRole('button');
     await member.click();
     assert.equal(await roleMenu.getByRole('menuitemradio',{name:'可阅读'}).getAttribute('aria-checked'),'true');
     assert.ok(await roleMenu.getByText('可以编辑、分享内容和修改权限设置').isVisible());
+    assert.deepEqual(await roleMenu.getByRole('menuitemradio').evaluateAll(items=>items.map(el=>el.offsetHeight).sort()),[32,32,50]);
     await roleMenu.getByRole('menuitemradio',{name:'可编辑'}).click();
     await dialog.getByText('已更新协作者权限').waitFor();
     assert.deepEqual(await page.evaluate(()=>window.patch),{user_id:2,role:'editor',can_delete:false});
@@ -291,8 +297,10 @@ async function checkLinkControls(page,dialog,fileName) {
     assert.ok(await list.evaluate(node=>node.scrollHeight>node.clientHeight));
     const addMembers=dialog.getByRole('button',{name:'添加协作者'});
     const managementBox=await dialog.boundingBox(), footerBox=await addMembers.boundingBox();
-    assert.deepEqual([managementBox.width,managementBox.height],[368,440]);
-    assert.ok(Math.abs(managementBox.y+managementBox.height-footerBox.y-footerBox.height)<=2);
+    assert.deepEqual([managementBox.width,managementBox.height],[panelWidth,440]);
+    const linkBox=await dialog.locator('[data-link]').boundingBox();
+    assert.ok(Math.abs(linkBox.y-footerBox.y-footerBox.height)<=2);
+    assert.ok(Math.abs(managementBox.y+managementBox.height-linkBox.y-linkBox.height)<=2);
     await addMembers.click();
     await dialog.getByRole('button',{name:'选择项目成员'}).click();
     const inheritedCandidate=picker.getByRole('checkbox',{name:'继承成员'});

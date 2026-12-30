@@ -18,12 +18,18 @@ type groupCreateList struct {
 }
 
 type groupCreateDraft struct {
-	Task         *store.CreateTaskInput `json:"task,omitempty"`
-	Bug          *store.CreateBugInput  `json:"bug,omitempty"`
-	BugFollowers []int64                `json:"bug_followers,omitempty"`
+	StatusLabel      string                 `json:"status_label,omitempty"`
+	Task             *store.CreateTaskInput `json:"task,omitempty"`
+	Bug              *store.CreateBugInput  `json:"bug,omitempty"`
+	BugFollowers     []int64                `json:"bug_followers,omitempty"`
+	BugVersionEdited bool                   `json:"bug_version_edited,omitempty"`
 }
 
 func (app *App) groupCreateLists(projectID int64, actor domain.User, kind string) ([]groupCreateList, error) {
+	return app.groupDestinationLists(projectID, actor, kind, true)
+}
+
+func (app *App) groupDestinationLists(projectID int64, actor domain.User, kind string, creating bool) ([]groupCreateList, error) {
 	if kind != "task" && kind != "bug" {
 		return nil, store.ErrInvalidState
 	}
@@ -31,7 +37,11 @@ func (app *App) groupCreateLists(projectID int64, actor domain.User, kind string
 	if err != nil {
 		return nil, err
 	}
-	if !grants[kind+":create"] {
+	permission := "field:update"
+	if creating {
+		permission = kind + ":create"
+	}
+	if !grants[permission] {
 		return nil, store.ErrUnauthorized
 	}
 	lists, err := app.groupWorkLists(projectID, actor, kind)
@@ -40,7 +50,7 @@ func (app *App) groupCreateLists(projectID int64, actor domain.User, kind string
 	}
 	// A defect must start in one of the destination list's status groups.
 	var bugDestinations map[int64]bool
-	if kind == "bug" {
+	if creating && kind == "bug" {
 		groups, err := app.store.ListBugGroups(projectID, actor)
 		if err != nil {
 			return nil, err
@@ -94,68 +104,46 @@ func groupCreateListPath(list domain.TaskList, visible map[int64]domain.TaskList
 	return ""
 }
 
-func (app *App) groupDraftInitialList(lists []groupCreateList, listID, preferredID int64) groupCreateList {
+// Recommendations affect the list picker only. Until a list is selected,
+// its status and version defaults must not be copied to the draft.
+func groupDraftSelectedList(lists []groupCreateList, listID int64) groupCreateList {
 	for _, list := range lists {
 		if list.ID == listID {
 			return list
 		}
 	}
-	for _, list := range lists {
-		if list.ID == preferredID {
-			return list
-		}
-	}
-	if len(lists) > 0 {
-		return lists[0]
-	}
 	return groupCreateList{}
 }
-
 func (app *App) buildGroupCreateDraft(projectID int64, actor domain.User, kind, title string, list groupCreateList) (*groupCreateDraft, error) {
 	title = strings.TrimSpace(title)
 	if kind == "task" {
+		configs, err := app.store.ListProjectFieldConfigurations(projectID, actor)
+		if err != nil {
+			return nil, err
+		}
 		input := store.CreateTaskInput{
 			ProjectID:  projectID,
 			TaskListID: list.ID,
 			Title:      title,
 			Type:       domain.TaskTypeOther,
-			Priority:   "P2",
 			Status:     domain.TaskStatusNew,
 		}
-		if list.ID > 0 {
-			if rows, err := app.store.ListTaskGroups(projectID, actor); err == nil {
-				var listGroups []domain.TaskGroup
-				for _, g := range rows {
-					if g.TaskListID == list.ID {
-						listGroups = append(listGroups, g)
-					}
-				}
-				group, status := store.InitialTaskGroup(listGroups)
-				input.TaskGroupID, input.Status = group.ID, status
+		for _, config := range configs {
+			if config.Target == "task" && config.FieldKey == "priority" {
+				input.Priority = workCreationOption(config.Options, "P2")
+				break
 			}
 		}
 		if err := app.applyWorkCreationDefaults(actor, projectID, "task", &input.AssigneeID, &input.StartDate, &input.DueDate, nil, time.Now(), input.DateSettings); err != nil {
 			return nil, err
 		}
-		return &groupCreateDraft{Task: &input}, nil
+		draft := &groupCreateDraft{Task: &input}
+		return draft, app.setGroupDraftInitialStatus(projectID, actor, draft, list.ID)
 	}
 	input := store.CreateBugInput{
 		ProjectID: projectID,
 		BugListID: list.ID,
 		Title:     title,
-	}
-	if list.ID > 0 {
-		if rows, err := app.store.ListBugGroups(projectID, actor); err == nil {
-			var listGroups []domain.BugGroup
-			for _, g := range rows {
-				if g.BugListID == list.ID {
-					listGroups = append(listGroups, g)
-				}
-			}
-			if group, err := store.InitialBugGroup(listGroups); err == nil {
-				input.BugGroupID = group.ID
-			}
-		}
 	}
 	if err := app.applyBugCreationFieldDefaults(&input, actor, list.Name, nil); err != nil {
 		return nil, err
@@ -167,54 +155,78 @@ func (app *App) buildGroupCreateDraft(projectID int64, actor domain.User, kind, 
 	if actor.ID > 0 {
 		followers = []int64{actor.ID}
 	}
-	return &groupCreateDraft{Bug: &input, BugFollowers: followers}, nil
+	draft := &groupCreateDraft{Bug: &input, BugFollowers: followers}
+	return draft, app.setGroupDraftInitialStatus(projectID, actor, draft, list.ID)
 }
 
-func (app *App) syncGroupCreateDraftList(projectID int64, actor domain.User, kind string, draft *groupCreateDraft, list groupCreateList) {
+// Use the same initial group as the system's create form, including lists
+// which have replaced all the standard status names.
+func (app *App) setGroupDraftInitialStatus(projectID int64, actor domain.User, draft *groupCreateDraft, listID int64) error {
+	if listID <= 0 {
+		return nil
+	}
+	if draft.Task != nil {
+		rows, err := app.store.ListTaskGroups(projectID, actor)
+		if err != nil {
+			return err
+		}
+		var groups []domain.TaskGroup
+		for _, g := range rows {
+			if g.ProjectID == projectID && g.TaskListID == listID {
+				groups = append(groups, g)
+			}
+		}
+		group, status := store.InitialTaskGroup(groups)
+		draft.Task.TaskGroupID, draft.Task.Status = group.ID, status
+		draft.StatusLabel = listGroupDisplayName(group.Name)
+		return nil
+	}
+	rows, err := app.store.ListBugGroups(projectID, actor)
+	if err != nil {
+		return err
+	}
+	var groups []domain.BugGroup
+	for _, g := range rows {
+		if g.ProjectID == projectID && g.BugListID == listID {
+			groups = append(groups, g)
+		}
+	}
+	group, err := store.InitialBugGroup(groups)
+	if err != nil {
+		return err
+	}
+	draft.Bug.BugGroupID = group.ID
+	draft.StatusLabel = listGroupDisplayName(group.Name)
+	return nil
+}
+
+func (app *App) syncGroupCreateDraftList(projectID int64, actor domain.User, kind string, draft *groupCreateDraft, list groupCreateList) error {
 	if draft == nil || list.ID <= 0 {
-		return
+		return store.ErrInvalidState
 	}
-	if kind == "task" && draft.Task != nil {
-		if draft.Task.TaskListID != list.ID {
-			draft.Task.TaskListID = list.ID
-			if rows, err := app.store.ListTaskGroups(projectID, actor); err == nil {
-				var listGroups []domain.TaskGroup
-				for _, g := range rows {
-					if g.TaskListID == list.ID {
-						listGroups = append(listGroups, g)
-					}
-				}
-				group, status := store.InitialTaskGroup(listGroups)
-				draft.Task.TaskGroupID, draft.Task.Status = group.ID, status
-			}
+	switch {
+	case kind == "task" && draft.Task != nil:
+		if draft.Task.TaskListID == list.ID {
+			return nil
 		}
-		return
-	}
-	if kind == "bug" && draft.Bug != nil {
-		if draft.Bug.BugListID != list.ID {
-			draft.Bug.BugListID = list.ID
-			if rows, err := app.store.ListBugGroups(projectID, actor); err == nil {
-				var listGroups []domain.BugGroup
-				for _, g := range rows {
-					if g.BugListID == list.ID {
-						listGroups = append(listGroups, g)
-					}
-				}
-				if group, err := store.InitialBugGroup(listGroups); err == nil {
-					draft.Bug.BugGroupID = group.ID
-				}
-			}
-			if versions := app.store.ListVersions(projectID); len(versions) > 0 {
-				if fields, err := app.store.ListTaskCustomFieldDefinitions(projectID, actor); err == nil {
-					if matched := defaultBugVersionID(versions, fields, list.Name); matched > 0 {
-						draft.Bug.FoundVersionID = matched
-					}
-				}
-			}
+		draft.Task.TaskListID = list.ID
+	case kind == "bug" && draft.Bug != nil:
+		if draft.Bug.BugListID == list.ID {
+			return nil
 		}
+		draft.Bug.BugListID = list.ID
+		if !draft.BugVersionEdited {
+			fields, err := app.store.ListTaskCustomFieldDefinitions(projectID, actor)
+			if err != nil {
+				return err
+			}
+			draft.Bug.FoundVersionID = defaultBugVersionID(app.store.ListVersions(projectID), fields, list.Name)
+		}
+	default:
+		return store.ErrInvalidState
 	}
+	return app.setGroupDraftInitialStatus(projectID, actor, draft, list.ID)
 }
-
 func (app *App) groupCreateDraftPreviewFields(projectID int64, actor domain.User, cmd groupWorkCommand, list groupCreateList) string {
 	if cmd.Draft == nil {
 		return ""
@@ -301,7 +313,7 @@ func groupCreatePrompt(cmd groupWorkCommand, lists []groupCreateList, page int, 
 }
 
 func (app *App) renderGroupCreatePrompt(projectID int64, actor domain.User, cmd groupWorkCommand, lists []groupCreateList, page int, preferredID int64) string {
-	selectedList := app.groupDraftInitialList(lists, cmd.ListID, preferredID)
+	selectedList := groupDraftSelectedList(lists, cmd.ListID)
 	fields := app.groupCreateDraftPreviewFields(projectID, actor, cmd, selectedList)
 	return formatGroupCreatePrompt(cmd, lists, page, preferredID, fields)
 }
@@ -336,6 +348,9 @@ func formatGroupCreatePrompt(cmd groupWorkCommand, lists []groupCreateList, page
 	if fields != "" {
 		b.WriteString("\n")
 		b.WriteString(fields)
+	}
+	if cmd.ListID == 0 && cmd.Status != "" {
+		fmt.Fprintf(&b, "\n待核对状态：%s（选择清单后校验）", cmd.Status)
 	}
 	hasChosenList := cmd.ListID > 0 && slices.ContainsFunc(lists, func(l groupCreateList) bool { return l.ID == cmd.ListID })
 	if hasChosenList {

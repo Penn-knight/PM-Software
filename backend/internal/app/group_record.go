@@ -14,6 +14,22 @@ import (
 // Leave room after the content for the record/page and command instructions.
 const groupTextPageBytes = 1600
 
+// Keep the completion decision with the record when rendering the different
+// channels. A list's custom status label alone cannot tell a card whether an
+// item is finished. Only the card renderer consumes this internal separator.
+const groupOverdueMark = "\x1f"
+
+func groupDeadline(due string, done bool, today string) string {
+	if !done && due != "" && due < today {
+		return due + groupOverdueMark
+	}
+	return due
+}
+
+func groupPlainReply(reply string) string {
+	return strings.ReplaceAll(reply, groupOverdueMark, "")
+}
+
 func groupTextPage(body string, page int) (string, int) {
 	var result string
 	count := 0
@@ -131,15 +147,15 @@ func (app *App) groupWorkRecordFields(projectID int64, actor domain.User, task *
 		}
 		return value
 	}
-	statusName := option("status", status)
-	if groupID > 0 {
-		groups, err := app.groupRecordGroups(projectID, actor, kind, listID)
-		if err != nil {
-			return "", err
-		}
-		if groups[groupID] != "" {
-			statusName = groups[groupID]
-		}
+	statuses, err := app.groupWorkStatusesFromConfigs(projectID, actor, kind, configs)
+	if err != nil {
+		return "", err
+	}
+	current := statuses.current(listID, groupID, status)
+	statusName := current.label
+	due = groupDeadline(due, current.done(kind), groupTodayChina())
+	if id == 0 && listID == 0 {
+		statusName = "请先选择清单"
 	}
 	users := make(map[int64]string)
 	directory, err := app.store.ProjectMemberDirectory([]int64{projectID})
@@ -179,7 +195,11 @@ func (app *App) groupWorkRecordFields(projectID int64, actor domain.User, task *
 		lines.add("类型", option("type", bug.Type))
 		lines.add("缺陷名称", bug.Title)
 		lines.add("当前状态", statusName)
-		lines.add("发现版本", groupRecordName(versions, bug.FoundVersionID))
+		foundVersion := groupRecordName(versions, bug.FoundVersionID)
+		if foundVersion == "" {
+			foundVersion = "-空-"
+		}
+		lines.add("发现版本", foundVersion)
 		lines.add("优先级", option("priority", priority))
 		lines.add("严重程度", option("severity", bug.Severity))
 		lines.add("是否必现", option("reproducible", strconv.FormatBool(bug.IsReproducible)))
@@ -267,32 +287,6 @@ func (app *App) groupWorkRecordFields(projectID int64, actor domain.User, task *
 		lines.add("更新时间", groupRecordTime(&updated))
 	}
 	return strings.Join(lines, "\n"), nil
-}
-
-func (app *App) groupRecordGroups(projectID int64, actor domain.User, kind string, listID int64) (map[int64]string, error) {
-	names := make(map[int64]string)
-	if kind == "task" {
-		groups, err := app.store.ListTaskGroups(projectID, actor)
-		if err != nil {
-			return nil, err
-		}
-		for _, g := range groups {
-			if g.ProjectID == projectID && g.TaskListID == listID {
-				names[g.ID] = g.Name
-			}
-		}
-		return names, nil
-	}
-	groups, err := app.store.ListBugGroups(projectID, actor)
-	if err != nil {
-		return nil, err
-	}
-	for _, g := range groups {
-		if g.ProjectID == projectID && g.BugListID == listID {
-			names[g.ID] = g.Name
-		}
-	}
-	return names, nil
 }
 
 func groupRecordPage(body, name, number string, page int) string {

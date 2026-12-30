@@ -1,4 +1,4 @@
-import {openMacConfirm, openMacPrompt} from './mac-dialog.js?v=2';
+import {openMacConfirm, openMacPrompt} from './mac-dialog.js?v=4';
 import {address, position, rowLimit, columnLimit} from './document-sheet-address.js?v=1';
 import {dropdownAt, dropdownMetaAt, setDropdown, tagPaletteEntry} from './document-sheet-dropdowns.js?v=4';
 import {openFunctionLibrary} from './document-sheet-functions.js?v=4';

@@ -1,14 +1,20 @@
 const fs=require('fs'); const assert=require('assert/strict'); const {chromium}=require('playwright');
-(async()=>{const browser=await chromium.launch({channel:'msedge',headless:true});try{
+(async()=>{const browser=await chromium.launch({channel:process.env.PLAYWRIGHT_CHANNEL || 'msedge',headless:true});try{
 const page=await browser.newPage({viewport:{width:1200,height:850}});
+await page.route('http://todo.test/**', route => {
+  const file=new URL(route.request().url()).pathname;
+  return route.fulfill(file==='/' ? {contentType:'text/html', body:'<!DOCTYPE html><body></body>'} :
+    {contentType:'application/javascript',body:fs.readFileSync('frontend'+file)});
+});
+await page.goto('http://todo.test/');
 await page.setContent('<body class="ui-a-theme"><section style="padding:24px"><h2>我的待办</h2><span id="dashboardWorkSummary"></span><div id="dashboardTodo"></div></section></body>');
 for(const file of ['styles.css','styles-v2.css','styles-ui-system.css','styles-mac-colors.css'])await page.addStyleTag({content:fs.readFileSync('frontend/'+file,'utf8')});
-const source=fs.readFileSync('frontend/dashboard-todo.js','utf8');
-await page.evaluate(async source=>{const mod=await import('data:text/javascript;base64,'+btoa(unescape(encodeURIComponent(source)))); window.todoModule=mod;
+await page.evaluate(async ()=>{const mod=await import('/dashboard-todo.js'); window.todoModule=mod;
 const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai'}).format(new Date());
 window.work={projects:[{id:1,name:'项目 A'},{id:2,name:'项目 B'}],tasks:[{id:1,project_id:1,title:'完成接口联调',status:'in_progress',priority:'P1',due_date:today},{id:2,project_id:2,title:'整理上线清单',status:'new',priority:'P2'}],bugs:[{id:3,project_id:1,title:'登录异常',status:'fixed',priority:'P0',due_date:'2020-01-01'}],verify_bugs:[{id:3,project_id:1,title:'登录异常',status:'fixed',priority:'P0',due_date:'2020-01-01'}],test_cases:[{id:4,project_id:1,title:'登录模块用例评审',status:'pending_review',priority:'P2'}]};
 window.opts={escape:s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'),status:i=>({in_progress:'处理中',new:'新建',fixed:'已解决',pending_review:'待审核'})[i.status],priority:p=>({P0:'紧急',P1:'高',P2:'中'})[p],open:i=>window.opened=i.id};mod.mountTodo(document.querySelector('#dashboardTodo'),work,opts);
-},source);
+});
+assert.doesNotMatch(await page.locator('tbody').innerText(),/待我验证|已修复|新建/);
 assert.equal(await page.locator('tbody tr').count(),4);
 assert.match(await page.locator('tbody tr').first().innerText(),/登录异常/);
 await page.locator('[data-todo-sort="priority"]').click();

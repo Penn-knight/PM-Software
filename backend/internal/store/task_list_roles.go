@@ -120,6 +120,3 @@ func (s *MySQLCLIStore) ChangeTaskListCollaborator(projectID, listID, userID int
 func (s *MemoryStore) canUpdateTaskLocked(actor domain.User, task domain.Task) bool {
 	return s.hasProjectPermissionLocked(actor, task.ProjectID, "task:update") && s.canUpdateWorkItemLocked(actor, task.ProjectID, task.AssigneeID)
 }
-func (s *MySQLCLIStore) canUpdateTask(actor domain.User, task domain.Task) bool {
-	return s.HasProjectPermission(actor, task.ProjectID, "task:update") && s.canUpdateWorkItem(actor, task.ProjectID, task.AssigneeID)
-}

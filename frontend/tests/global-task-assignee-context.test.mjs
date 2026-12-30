@@ -21,6 +21,7 @@ function fixture() {
   const effects = [], requests = [];
   const sandbox = {
     state, globalTaskAssigneeSaveSequences: new Map(),
+    canEditFieldValues: () => true, canProjectAction: code => code === 'task:assign',
     api(url, options) {
       assert.equal(url, '/api/v1/tasks/19/assignee');
       assert.equal(options.method, 'PATCH');

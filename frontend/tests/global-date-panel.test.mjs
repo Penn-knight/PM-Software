@@ -418,7 +418,7 @@ test("global date panel filter mode renders and saves both range endpoints", asy
   }]);
 });
 
-test("global date panel advances from start date to end date and automatically saves the range", async () => {
+test("selecting both dates leaves the panel open until an outside click saves the range", async () => {
   const document = new FakeDocument();
   const anchor = document.createElement("button");
   document.body.append(anchor);
@@ -453,7 +453,10 @@ test("global date panel advances from start date to end date and automatically s
   buttonByText(document.body, "12").dispatch("click");
   const dateInputsAfterEnd = byClass(document.body, "global-date-panel-input");
   assert.deepEqual(dateInputsAfterEnd.map((input) => input.value), ["2026/08/10", "2026/08/12"]);
+  await new Promise((resolve) => setImmediate(resolve));
   assert.equal(panel.isOpen(), true);
+  assert.equal(saves.length, 0);
+  document.dispatch("pointerdown", { target: document.body });
   await new Promise((resolve) => setImmediate(resolve));
 
   assert.equal(panel.isOpen(), false);
@@ -462,6 +465,32 @@ test("global date panel advances from start date to end date and automatically s
     end_at: "2026-08-12T00:00:00+08:00",
     remind_at: "",
   }]);
+});
+
+test("closing a dirty calendar on revocation detaches outside save and reopening starts from the stored date", async () => {
+  const document = new FakeDocument();
+  const anchor = document.createElement("button");
+  document.body.append(anchor);
+  const panel = createGlobalDatePanel({document});
+  const saves = [];
+  const open = () => panel.open({
+    anchor, primaryDateField: "endDate", value: {end_at: "2099-08-11T00:00:00+08:00"},
+    onSave: value => saves.push(value.end_at),
+  });
+  open();
+  assert.equal(panel.activeTrigger(), anchor);
+  buttonByText(document.body, "12").dispatch("click");
+  panel.close({restore: false});
+  assert.equal(panel.activeTrigger(), undefined);
+  document.dispatch("pointerdown");
+  assert.deepEqual(saves, []);
+  open();
+  const end = byClass(document.body, "global-date-panel-input").find(input => input.getAttribute("data-global-date-field") === "endDate");
+  assert.equal(end.value, "2099/08/11");
+  buttonByText(document.body, "13").dispatch("click");
+  document.dispatch("pointerdown");
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(saves, ["2099-08-13T00:00:00+08:00"]);
 });
 
 test("global date panel failed outside save keeps the draft open and shows an inline error", async () => {
@@ -500,6 +529,9 @@ test("global date panel can make the end date the primary calendar selection", a
   );
 
   buttonByText(document.body, "24").dispatch("click");
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(panel.isOpen(), true);
+  assert.equal(saves.length, 0);
   document.dispatch("pointerdown", { target: document.body });
   await new Promise((resolve) => setTimeout(resolve));
 
@@ -724,14 +756,16 @@ test("typed date range advances focus and saves only a complete valid range", as
   assert.equal(panel.isOpen(), false);
 });
 
-test("changing start preserves an existing end without advancing focus", async () => {
+test("changing start advances to the existing end without saving it prematurely", async () => {
   for (const method of ["calendar", "typed"]) {
     const document = new FakeDocument();
     const anchor = document.createElement("button");
     document.body.append(anchor);
     const saves = [];
     const panel = createGlobalDatePanel({ document });
-    panel.open({ anchor, primaryDateField: "startDate", today: "2026-09-09", value: { end_at: "2026-09-30T00:00:00+08:00" }, onSave: async value => saves.push(value) });
+    panel.open({ anchor, primaryDateField: "startDate", today: "2026-09-09", value: {
+      start_at: "2026-09-02T08:30:00+08:00", end_at: "2026-09-30T23:59:00+08:00",
+    }, onSave: async (value, meta) => saves.push({ ...value, ...meta }) });
     if (method === "calendar") {
       descendants(document.body).find(node => node.getAttribute?.("aria-label") === "2026年9月10日").dispatch("click");
     } else {
@@ -739,17 +773,56 @@ test("changing start preserves an existing end without advancing focus", async (
       start.focus();
       start.value = "2026/09/10";
       start.dispatch("input");
+      start.dispatch("change");
     }
     await new Promise(resolve => setImmediate(resolve));
-    assert.equal(panel.isOpen(), method === "typed");
-    assert.equal(saves.length, method === "typed" ? 0 : 1, method);
+    assert.equal(panel.isOpen(), true, method);
+    assert.equal(saves.length, 0, method);
+    assert.equal(document.activeElement.getAttribute("data-global-date-field"), "endDate");
+    assert.equal(document.activeElement.value, "2026/09/30");
+    if (method === "calendar") {
+      descendants(document.body).find(node => node.getAttribute?.("data-date") === "2026-09-21").dispatch("click");
+    } else {
+      const end = document.activeElement;
+      end.value = "2026/09/21";
+      end.dispatch("input");
+      end.dispatch("change");
+    }
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(panel.isOpen(), true, method);
+    assert.equal(saves.length, 0, method);
+    buttonByText(document.body, "到期提醒").dispatch("click");
+    buttonByText(document.body, "截止前 1 天 09:00").dispatch("click");
+    assert.equal(saves.length, 0, method);
     document.dispatch("pointerdown", { target: document.body });
     await new Promise(resolve => setImmediate(resolve));
     assert.equal(saves.length, 1, method);
-    assert.equal(saves[0].end_at, "2026-09-30T00:00:00+08:00");
-    assert.equal(saves[0].start_at, "2026-09-10T00:00:00+08:00");
-    assert.notEqual(document.activeElement?.getAttribute("data-global-date-field"), "endDate");
+    assert.equal(saves[0].endSelected, true);
+    assert.equal(saves[0].remind_at, "2026-09-20T09:00:00+08:00");
+    assert.equal(saves[0].end_at, "2026-09-21T23:59:00+08:00");
+    assert.equal(saves[0].start_at, "2026-09-10T08:30:00+08:00");
+    assert.equal(panel.isOpen(), false);
   }
+});
+
+test("after changing start, cancel discards edits and outside click keeps the old end", async () => {
+  const document = new FakeDocument();
+  const anchor = document.createElement("button");
+  document.body.append(anchor);
+  const panel = createGlobalDatePanel({ document });
+  const saves = [];
+  for (const cancel of [true, false]) {
+    panel.open({ anchor, primaryDateField: "startDate", value: {
+      start_at: "2026-09-02", end_at: "2026-09-10",
+    }, onSave: value => saves.push(value) });
+    descendants(document.body).find(node => node.getAttribute?.("data-date") === "2026-09-03").dispatch("click");
+    assert.equal(saves.length, 0);
+    if (cancel) byClass(document.body, "global-date-panel-cancel")[0].dispatch("click");
+    else document.dispatch("pointerdown", { target: document.body });
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(panel.isOpen(), false);
+  }
+  assert.deepEqual(saves, [{ start_at: "2026-09-03T00:00:00+08:00", end_at: "2026-09-10T00:00:00+08:00", remind_at: "" }]);
 });
 
 

@@ -1,6 +1,6 @@
 import { filterTasksByNavigation } from './task-navigation-filter.js?v=4';
 import { filterBugsByNavigation } from './bug-navigation-filter.js?v=1';
-import { groupStatusMeaning } from './task-group-status.js?v=5';
+import { groupStatusMeaning } from './task-group-status.js?v=6';
 
 const relationshipFilters = ['responsible', 'following', 'created', 'assigned'];
 const completedStatuses = {task: new Set(['done', 'closed']), bug: new Set(['done', 'verified', 'closed'])};

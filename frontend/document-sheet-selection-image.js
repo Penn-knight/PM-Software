@@ -1,6 +1,6 @@
 import {address} from './document-sheet-address.js?v=1';
 import {conditionalStyle} from './document-sheet-conditions.js?v=3';
-import {downloadSheetFile} from './document-sheet-file.js?v=4';
+import {downloadSheetFile} from './document-sheet-file.js?v=5';
 
 const maxSide=16384,maxPixels=16777216,maxCells=100000;
 const tooLarge='选区过大，请缩小范围后再复制为图片。';

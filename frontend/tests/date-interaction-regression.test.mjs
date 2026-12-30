@@ -5,6 +5,7 @@ import vm from 'node:vm';
 import {renderedImageSource} from '../startup-cache.js';
 import {memberAvatarAttributes} from '../member-avatar.js';
 import {reminderTimeState,serializeGlobalDateDraft} from '../global-date-panel.js';
+import {followCreationStart} from '../work-item-create-defaults.js';
 const source=readFileSync(new URL('../app.js',import.meta.url),'utf8').replaceAll('\r\n','\n');
 const fn=name=>{const match=new RegExp(`(?:async )?function ${name}\\(`).exec(source);assert.ok(match,name);return source.slice(match.index,source.indexOf('\nfunction ',match.index+match[0].length));};
 
@@ -17,7 +18,10 @@ test('outside click does not discard a subtask date save that is in flight',asyn
  let pointerdown;
  const bell={dataset:{remindAt:'2026-09-28T09:00:00+08:00'}};
  const ctx=vm.createContext({Element,document:{addEventListener:(_type,handler)=>{pointerdown=handler;},querySelectorAll:selector=>{assert.equal(selector,'[data-reminder-task-id="20"]');return [bell];}},reminderTimeState,state:{activeProjectId:3,projectContextRevision:0,taskDetail:{task:{id:19},subtasks:[{id:20,due_date:'2026-09-28'}]}},taskEditSession:session,taskGlobalDatePanel:{isOpen:()=>true},taskDetailSubtaskDatePanelSequence:0,dateSettingRequestSequence:0,dateSettingResourcePath:()=>'/date-setting',api:()=>response,writeLog(){},commitTaskEditSession(){ctx.taskEditSession=null;},completeTaskDetailSubtaskDateSave(_expected,saved){ctx.state.taskDetail.subtasks[0].due_date=saved.end_at.slice(0,10);}});
- for(const name of ['saveDateSetting','taskDetailSubtaskDateSaveIsCurrent','persistTaskDetailSubtaskDate'])vm.runInContext(fn(name),ctx);
+ ctx.canProjectAction=code=>code==='policy:deadline';
+ ctx.createProjectRequestContext=()=>({projectID:3,isCurrent:()=>true});
+ ctx.requestProjectPermissions=async()=>({effective_permissions:{'policy:deadline':true}});
+ for(const name of ['verifyDeadlinePermission','saveDateSetting','taskDetailSubtaskDateSaveIsCurrent','persistTaskDetailSubtaskDate'])vm.runInContext(fn(name),ctx);
  const start=source.indexOf('document.addEventListener("pointerdown", (event) => {\n  const target = event.target instanceof Element ? event.target : null;\n  const session = taskEditSession;');
  assert.ok(start>=0);vm.runInContext(source.slice(start,source.indexOf('\n});',start)+4),ctx);
  const expected={projectID:3,projectRevision:0,parentTaskID:19,subtaskID:20,requestToken:1,editSession:session,anchor,currentRequest:()=>1,currentSession:()=>ctx.taskEditSession,currentSubtaskID:()=>20};
@@ -59,6 +63,44 @@ test('saved subtask date updates both the list and drawer without changing its p
   assert.equal(rows?.[1].due_date,date.slice(0,10));
   assert.equal(ctx.state.taskDetail.subtasks[0].due_date,date.slice(0,10));
   assert.equal(rows?.[0].due_date,'2026-09-28');
+ }
+});
+
+test('new task forms keep the selected deadline when editing the start date', async () => {
+ for (const scope of ['quick-create','task-form']) {
+  const start='2026-09-02T00:00:00+08:00', end='2026-09-10T23:59:59+08:00';
+  const settings={start_date:{start_at:start},due_date:{end_at:end,defaultDueDate:'2026-09-10',remind_at:'2026-09-09T09:00:00+08:00'}};
+  const trigger={dataset:{dateScope:scope,dateFieldKey:'start_date'}};
+  const dueButton={dataset:{}};
+  const taskForm={elements:{start_date:{},due_date:{}},querySelector:()=>dueButton};
+  const quick={dateSettings:settings};
+  let opened;
+  const ctx=vm.createContext({
+   state:{dateAccessRevision:0},elements:{taskForm},taskQuickCreateDraft:quick,taskCreateDateSettings:settings,
+   followCreationStart,sharedTaskDatePanel:()=>({open:options=>{opened=options;}}),
+   getTaskFieldOrder:()=>[],renderTaskQuickCreateRow:()=>{},
+  });
+  for (const name of ['taskDateLegacyValue','saveTaskCreationRange','openTaskDatePanel']) vm.runInContext(fn(name),ctx);
+  await ctx.openTaskDatePanel(trigger);
+  assert.equal(opened.value.end_at,end);
+  const selected='2026-09-21T18:00:00+08:00';
+  await opened.onSave({start_at:'2026-09-14T09:00:00+08:00',end_at:selected,remind_at:''},{endSelected:true});
+  assert.equal(settings.due_date.end_at,selected);
+  assert.equal(settings.due_date.defaultDueDate,undefined);
+  assert.equal(settings.due_date.remind_at,'2026-09-09T09:00:00+08:00');
+  if(scope==='quick-create') {
+   assert.equal(quick.startDate,'2026-09-14');
+   assert.equal(quick.dueDate,'2026-09-21');
+  } else {
+   assert.equal(taskForm.elements.start_date.value,'2026-09-14');
+   assert.equal(taskForm.elements.due_date.value,'2026-09-21');
+   assert.equal(dueButton.dataset.deadlineDate,'2026-09-21');
+   assert.equal(dueButton.textContent,'2026-09-21');
+  }
+  await ctx.openTaskDatePanel(trigger);
+  assert.equal(opened.value.end_at,selected);
+  await opened.onSave({...opened.value,start_at:'2026-09-15T09:00:00+08:00'},{endSelected:false});
+  assert.equal(settings.due_date.end_at,selected);
  }
 });
 

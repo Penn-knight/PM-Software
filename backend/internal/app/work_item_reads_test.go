@@ -21,6 +21,9 @@ func (s unavailableWorkItems) ListTasksContext(context.Context, int64) ([]domain
 func (s unavailableWorkItems) ListBugsContext(context.Context, int64) ([]domain.Bug, error) {
 	return nil, errors.New("private database details")
 }
+func (s unavailableWorkItems) ProjectStatsContext(context.Context, int64) (domain.ProjectStats, error) {
+	return domain.ProjectStats{}, errors.New("private database details")
+}
 
 func TestWorkItemHTTPReadFailureIsNotAnEmptySuccess(t *testing.T) {
 	tokens := auth.NewTokenService("test")
@@ -29,7 +32,7 @@ func TestWorkItemHTTPReadFailureIsNotAnEmptySuccess(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, path := range []string{"tasks", "bugs", "tasks/export.csv", "bugs/export.csv"} {
+	for _, path := range []string{"tasks", "bugs", "tasks/export.csv", "bugs/export.csv", "stats", "report"} {
 		r := httptest.NewRequest(http.MethodGet, "/api/v1/projects/1/"+path, nil)
 		r.Header.Set("Authorization", "Bearer "+token)
 		w := httptest.NewRecorder()

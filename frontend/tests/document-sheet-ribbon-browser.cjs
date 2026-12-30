@@ -6,7 +6,7 @@ const {chromium}=require('playwright');
 const JSZip=require('jszip');
 
 (async()=>{
-  const browser=await chromium.launch({channel:'msedge',headless:true});
+  const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL || 'msedge',headless:true});
   try{
     const page=await browser.newPage({viewport:{width:1900,height:760}});
     const origin='http://ribbon.test';
@@ -46,8 +46,9 @@ const JSZip=require('jszip');
         undo:box(undo),icon:box(icon),iconWidth:icon.getBoundingClientRect().width,
         top:box(el.querySelector('[data-vertical=top]')),bottom:box(el.querySelector('[data-horizontal=left]'))};
     });
-    assert.deepEqual(metrics,{height:58,background:'rgb(245, 246, 247)',text:'rgb(31, 35, 41)',
-      label:['12px','20px'],disabled:'rgb(187, 191, 196)',size:'14px',active:'rgb(224, 233, 255)',undo:[7,44],icon:[11,16],iconWidth:16,top:[3,24],bottom:[31,24]});
+    // The Office toolbar uses the light surface and secondary text, plus muted and selected state colors.
+    assert.deepEqual(metrics,{height:58,background:'rgb(255, 255, 255)',text:'rgb(71, 85, 105)',
+      label:['12px','20px'],disabled:'rgb(100, 116, 139)',size:'14px',active:'rgb(224, 236, 255)',undo:[7,44],icon:[11,16],iconWidth:16,top:[3,24],bottom:[31,24]});
     const groups=await ribbon.evaluate(toolbar=>{
       const x=toolbar.getBoundingClientRect().left;
       return [...toolbar.querySelectorAll('.sheet-menu-trigger,.sheet-edit-tools > *,.sheet-ribbon-data,.sheet-toolbar > .sheet-ribbon-commands')].map(el=>{
@@ -154,6 +155,24 @@ const JSZip=require('jszip');
     await page.setViewportSize({width:405,height:760});
     const geometry=await ribbon.evaluate(r=>({height:r.clientHeight,view:document.documentElement.clientWidth,total:document.documentElement.scrollWidth}));
     assert.ok(geometry.height<74 && geometry.total===geometry.view);
+    // A tall command list must not move the category under the pointer, even when scrolled with the keyboard.
+    await button('菜单').click();
+    const categories=page.getByRole('menu',{name:'工作表菜单'});
+    const format=categories.getByRole('menuitem',{name:'格式',exact:true});
+    const anchor=await format.boundingBox();
+    await format.hover();
+    const commands=page.getByRole('menu',{name:'格式命令'});
+    assert.equal(await commands.isVisible(),true);
+    assert.deepEqual(await format.boundingBox(),anchor);
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('End');
+    assert.equal(await commands.evaluate(el=>{
+      const last=el.lastElementChild,box=last.getBoundingClientRect(),panel=el.getBoundingClientRect();
+      return document.activeElement===last && el.scrollTop>0 && box.top>=panel.top && box.bottom<=panel.bottom;
+    }),true);
+    assert.deepEqual(await format.boundingBox(),anchor);
+    await page.keyboard.press('ArrowLeft');
+    await page.keyboard.press('Escape');
     await main('帮助','键盘快捷键');await page.getByRole('dialog',{name:'键盘快捷键'}).waitFor();
     console.log('PASS ribbon order, overflow, current freeze, formula library, picture + chart XLSX export/reopen, narrow-screen help');
   }finally{await browser.close();}

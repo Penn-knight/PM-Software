@@ -580,8 +580,9 @@ func (app *App) health(w http.ResponseWriter, r *http.Request) {
 		"redis":   app.redis != nil,
 		"minio":   app.minio != nil,
 		"capabilities": map[string]bool{
-			"worklog_date_range":    false,
-			"group_workflow_matrix": true,
+			"worklog_date_range":     false,
+			"group_workflow_matrix":  true,
+			"feishu_document_import": true,
 		},
 	}
 	// Quick connectivity check
@@ -1325,7 +1326,7 @@ func (app *App) search(w http.ResponseWriter, r *http.Request) {
 				Status:      bug.Status,
 			})
 		}
-		for _, testCase := range app.store.ListTestCases(project.ID) {
+		for _, testCase := range app.visibleTestCases(project.ID, user.ID) {
 			if !containsKeyword(testCase.Title, testCase.Precondition, keyword) {
 				continue
 			}
@@ -1369,6 +1370,14 @@ func (app *App) projectResource(w http.ResponseWriter, r *http.Request) {
 	}
 	if len(parts) == 2 && parts[1] == "dashboard-layout" {
 		app.dashboardLayout(w, r, projectID)
+		return
+	}
+	if len(parts) >= 2 && parts[1] == "calendar-events" {
+		app.projectCalendarEvents(w, r, projectID, parts[2:])
+		return
+	}
+	if len(parts) >= 2 && parts[1] == "calendars" {
+		app.projectCalendars(w, r, projectID, parts[2:])
 		return
 	}
 	if len(parts) == 1 && r.Method == http.MethodGet {
@@ -1471,6 +1480,10 @@ func (app *App) projectResource(w http.ResponseWriter, r *http.Request) {
 		app.projectTaskBoard(w, r, projectID)
 		return
 	}
+	if len(parts) == 3 && parts[1] == "tasks" && parts[2] == "batch-move" {
+		app.moveTasksToList(w, r, projectID)
+		return
+	}
 	if len(parts) >= 2 && (parts[1] == "bug-lists" || parts[1] == "bug-groups") {
 		if parts[1] == "bug-lists" {
 			app.projectBugLists(w, r, projectID, parts[2:])
@@ -1545,6 +1558,14 @@ func (app *App) projectResource(w http.ResponseWriter, r *http.Request) {
 	}
 	if len(parts) == 3 && parts[1] == "test-cases" && (parts[2] == "delete" || parts[2] == "delete-generated") {
 		app.deleteProjectTestCases(w, r, projectID, parts[2] == "delete-generated")
+		return
+	}
+	if len(parts) == 3 && parts[1] == "test-cases" && parts[2] == "assign" {
+		app.assignTestCases(w, r, projectID)
+		return
+	}
+	if len(parts) == 3 && parts[1] == "test-cases" && parts[2] == "complete" {
+		app.completeTestCases(w, r, projectID)
 		return
 	}
 	if len(parts) == 3 && parts[1] == "test-cases" && parts[2] == "move" {
@@ -1689,6 +1710,7 @@ func projectFieldVersionConflictCurrent(err error) (domain.ProjectFieldConfigura
 }
 
 func (app *App) notifications(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "private, no-store")
 	user, ok := app.currentUser(w, r)
 	if !ok {
 		return
@@ -1874,6 +1896,7 @@ func (app *App) notificationResource(w http.ResponseWriter, r *http.Request) {
 }
 
 func (app *App) myWorkDashboard(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "private, no-store")
 	if r.Method != http.MethodGet {
 		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
@@ -1887,15 +1910,17 @@ func (app *App) myWorkDashboard(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	projectID := project.ID
+	if projectID != 0 && r.URL.Query().Get("view") == "todo" {
+		app.writeProjectTodo(w, r, projectID, user)
+		return
+	}
 	var projects []domain.Project
 	if projectID != 0 {
 		projects = []domain.Project{project}
 	} else {
 		projects = app.store.ListVisibleProjects(user)
 	}
-	tasks := make([]domain.Task, 0)
-	bugs := make([]domain.Bug, 0)
-	verifyBugs := make([]domain.Bug, 0)
+	work := newDashboardWork(dashboardTaskFields, dashboardBugFields)
 	testCases := make([]domain.TestCase, 0)
 	activityLogs := make([]domain.ActivityLog, 0)
 	const activityLimit = 20
@@ -1907,22 +1932,13 @@ func (app *App) myWorkDashboard(w http.ResponseWriter, r *http.Request) {
 		if !loaded {
 			return
 		}
-		for _, task := range projectTasks {
-			if task.AssigneeID == user.ID && task.Status != domain.TaskStatusDone && task.Status != domain.TaskStatusClosed && task.Status != domain.TaskStatusCancelled {
-				tasks = append(tasks, task)
-			}
-		}
 		projectBugs, loaded := app.readBugs(w, r, project.ID)
 		if !loaded {
 			return
 		}
-		for _, bug := range projectBugs {
-			if bug.AssigneeID == user.ID && bug.Status != domain.BugStatusClosed && bug.Status != domain.BugStatusVerified {
-				bugs = append(bugs, bug)
-			}
-			if bug.CreatedBy == user.ID && bug.Status == domain.BugStatusFixed {
-				verifyBugs = append(verifyBugs, bug)
-			}
+		if err := work.addProject(r.Context(), app.store, project.ID, user, projectTasks, projectBugs); err != nil {
+			writeStoreError(w, err)
+			return
 		}
 		for _, testCase := range app.store.ListTestCases(project.ID) {
 			if testCase.AssigneeID == user.ID && testCase.Status == domain.TestCaseStatusPendingReview {
@@ -1935,6 +1951,7 @@ func (app *App) myWorkDashboard(w http.ResponseWriter, r *http.Request) {
 			activityLogs = append(activityLogs, app.store.VisibleActivityLogs(project.ID, user.ID)...)
 		}
 	}
+	tasks, bugs, verifyBugs := work.tasks, work.bugs, work.verifyBugs
 	sort.Slice(tasks, func(left int, right int) bool {
 		return tasks[left].UpdatedAt.After(tasks[right].UpdatedAt)
 	})
@@ -1957,6 +1974,8 @@ func (app *App) myWorkDashboard(w http.ResponseWriter, r *http.Request) {
 		"tasks":                     tasks,
 		"bugs":                      bugs,
 		"verify_bugs":               verifyBugs,
+		"task_groups":               work.taskGroups,
+		"bug_groups":                work.bugGroups,
 		"test_cases":                testCases,
 		"notifications":             notifications,
 		"activity_logs":             limitActivityLogs(activityLogs, activityLimit),
@@ -2564,6 +2583,7 @@ func (app *App) projectBugs(w http.ResponseWriter, r *http.Request, projectID in
 }
 
 func (app *App) projectTestCases(w http.ResponseWriter, r *http.Request, projectID int64) {
+	w.Header().Set("Cache-Control", "private, no-store")
 	user, ok := app.currentUser(w, r)
 	if !ok {
 		return
@@ -2574,10 +2594,10 @@ func (app *App) projectTestCases(w http.ResponseWriter, r *http.Request, project
 			writeError(w, http.StatusForbidden, "project membership required")
 			return
 		}
-		if app.writeInstrumentView(w, r, projectID, "test_cases") {
+		if app.writeInstrumentView(w, r.WithContext(store.WithTestCaseViewer(r.Context(), user.ID)), projectID, "test_cases") {
 			return
 		}
-		testCases := filterTestCases(app.store.ListTestCases(projectID), r)
+		testCases := filterTestCases(app.visibleTestCases(projectID, user.ID), r)
 		stepsByTestCase := app.testCaseStepsForList(projectID, testCases)
 		writeJSON(w, http.StatusOK, map[string]any{
 			"test_cases":         testCases,
@@ -2591,6 +2611,11 @@ func (app *App) projectTestCases(w http.ResponseWriter, r *http.Request, project
 		var input store.CreateTestCaseInput
 		if err := decodeJSON(r, &input); err != nil {
 			writeError(w, http.StatusBadRequest, "invalid json")
+			return
+		}
+		// Only the generation endpoint can associate cases with a model request.
+		if input.AIJobID != 0 || strings.EqualFold(strings.TrimSpace(input.Source), domain.TestCaseSourceAI) {
+			writeError(w, http.StatusBadRequest, "AI 用例只能由用例生成接口创建")
 			return
 		}
 		input.ProjectID = projectID
@@ -2689,7 +2714,7 @@ func (app *App) exportTestCasesCSV(w http.ResponseWriter, r *http.Request, proje
 		return
 	}
 	rows := [][]string{{"ID", "Title", "Case Type", "Status", "Priority", "Assignee ID", "Created By", "Updated At"}}
-	for _, testCase := range filterTestCases(app.store.ListTestCases(projectID), r) {
+	for _, testCase := range filterTestCases(app.visibleTestCases(projectID, user.ID), r) {
 		rows = append(rows, []string{
 			formatInt(testCase.ID),
 			testCase.Title,
@@ -2828,9 +2853,10 @@ func (app *App) projectAIGenerateTestCases(w http.ResponseWriter, r *http.Reques
 		domain.TestCase
 		Serial int `json:"serial"`
 	}
-	testCases := make([]numberedCase, 0, len(aiResult.TestCases))
+	batchInputs := make([]store.CreateTestCaseInput, 0, len(aiResult.TestCases))
 	for _, generated := range aiResult.TestCases {
-		created, _, err := app.store.CreateTestCase(store.CreateTestCaseInput{
+		remark := generated.Remark
+		batchInputs = append(batchInputs, store.CreateTestCaseInput{
 			ProjectID:     projectID,
 			ModuleID:      input.ModuleID,
 			ImportFeature: payload.FeatureName,
@@ -2840,20 +2866,24 @@ func (app *App) projectAIGenerateTestCases(w http.ResponseWriter, r *http.Reques
 			Precondition:  generated.Precondition,
 			Priority:      generated.Priority,
 			CaseType:      generated.CaseType,
-			Remark:        &generated.Remark,
+			Remark:        &remark,
 			Source:        domain.TestCaseSourceAI,
 			AIJobID:       job.ID,
 			Steps:         generated.toStoreSteps(),
-		}, user)
-		if err != nil {
-			failedJob, updateErr := app.store.UpdateAIGenerationJobStatus(job.ID, domain.AIGenerationJobStatusFailed, "", err.Error())
-			if updateErr == nil {
-				job = failedJob
-			}
-			writeJSON(w, http.StatusBadGateway, map[string]any{"job": job, "error": err.Error()})
-			return
+		})
+	}
+	createdCases, err := app.store.CreateTestCaseBatch(projectID, batchInputs, user)
+	if err != nil {
+		failedJob, updateErr := app.store.UpdateAIGenerationJobStatus(job.ID, domain.AIGenerationJobStatusFailed, "", err.Error())
+		if updateErr == nil {
+			job = failedJob
 		}
-		testCases = append(testCases, numberedCase{TestCase: created, Serial: len(testCases) + 1})
+		writeJSON(w, http.StatusBadGateway, map[string]any{"job": job, "error": err.Error()})
+		return
+	}
+	testCases := make([]numberedCase, 0, len(createdCases))
+	for index, created := range createdCases {
+		testCases = append(testCases, numberedCase{TestCase: created, Serial: index + 1})
 	}
 
 	summary := fmt.Sprintf("generated %d test cases from %s", len(testCases), aiResult.Source)
@@ -2943,8 +2973,9 @@ func (app *App) projectAIJobs(w http.ResponseWriter, r *http.Request, projectID 
 		writeError(w, http.StatusNotFound, "project not found")
 		return
 	}
+	w.Header().Set("Cache-Control", "private, no-store")
 	writeJSON(w, http.StatusOK, map[string]any{
-		"jobs": app.store.ListAIGenerationJobs(projectID),
+		"jobs": app.store.ListAIGenerationJobs(projectID, user.ID),
 	})
 }
 
@@ -2974,10 +3005,11 @@ func (app *App) aiJobDetail(w http.ResponseWriter, r *http.Request, jobID int64)
 		writeError(w, http.StatusNotFound, "ai generation job not found")
 		return
 	}
-	if !app.store.CanViewProject(user, job.ProjectID) {
-		writeError(w, http.StatusForbidden, "project membership required")
+	if job.CreatedBy != user.ID || !app.store.CanViewProject(user, job.ProjectID) {
+		writeError(w, http.StatusForbidden, "无权查看此生成任务")
 		return
 	}
+	w.Header().Set("Cache-Control", "private, no-store")
 	writeJSON(w, http.StatusOK, map[string]any{"job": job})
 }
 
@@ -2991,8 +3023,8 @@ func (app *App) cancelAIJob(w http.ResponseWriter, r *http.Request, jobID int64)
 		writeError(w, http.StatusNotFound, "ai generation job not found")
 		return
 	}
-	if !app.store.CanViewProject(user, job.ProjectID) {
-		writeError(w, http.StatusForbidden, "project membership required")
+	if job.CreatedBy != user.ID || !app.store.CanViewProject(user, job.ProjectID) {
+		writeError(w, http.StatusForbidden, "无权取消此生成任务")
 		return
 	}
 	switch job.Status {
@@ -3559,10 +3591,15 @@ func (app *App) projectStats(w http.ResponseWriter, r *http.Request, projectID i
 		writeError(w, http.StatusNotFound, "project not found")
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"stats": app.store.ProjectStats(projectID)})
+	stats, ok := app.readProjectStats(w, r, projectID, user.ID)
+	if !ok {
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"stats": stats})
 }
 
 func (app *App) projectReport(w http.ResponseWriter, r *http.Request, projectID int64) {
+	w.Header().Set("Cache-Control", "private, no-store")
 	if r.Method != http.MethodGet {
 		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
@@ -3584,17 +3621,16 @@ func (app *App) projectReport(w http.ResponseWriter, r *http.Request, projectID 
 		writeStoreError(w, err)
 		return
 	}
-	taskGroups, err := app.store.ListTaskGroups(projectID, user)
+	taskGroups, bugGroups, err := dashboardGroups(r.Context(), app.store, projectID, user, true, true)
 	if err != nil {
 		writeStoreError(w, err)
 		return
 	}
-	bugGroups, err := app.store.ListBugGroups(projectID, user)
-	if err != nil {
-		writeStoreError(w, err)
+	stats, ok := app.readProjectStats(w, r, projectID, user.ID)
+	if !ok {
 		return
 	}
-	report := buildProjectReport(app.store.ProjectStats(projectID), configs, taskGroups, bugGroups)
+	report := buildProjectReport(stats, configs, taskGroups, bugGroups)
 	writeJSON(w, http.StatusOK, map[string]any{"report": report})
 }
 
@@ -3740,6 +3776,23 @@ func (app *App) taskResource(w http.ResponseWriter, r *http.Request) {
 	writeError(w, http.StatusNotFound, "not found")
 }
 
+func (app *App) workItemActivityLogs(projectID int64, targetType string, targetID int64) []domain.ActivityLog {
+	all := app.store.ListActivityLogs(projectID)
+	out := make([]domain.ActivityLog, 0)
+	for _, entry := range all {
+		if entry.TargetType == targetType && entry.TargetID == targetID {
+			out = append(out, entry)
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		if !out[i].CreatedAt.Equal(out[j].CreatedAt) {
+			return out[i].CreatedAt.Before(out[j].CreatedAt)
+		}
+		return out[i].ID < out[j].ID
+	})
+	return out
+}
+
 func (app *App) taskDetail(w http.ResponseWriter, r *http.Request, taskID int64) {
 	user, ok := app.currentUser(w, r)
 	if !ok {
@@ -3761,13 +3814,19 @@ func (app *App) taskDetail(w http.ResponseWriter, r *http.Request, taskID int64)
 	comments := app.store.ListComments("task", taskID)
 	task.CommentCount = len(comments)
 	attachments := app.store.ListAttachments("task", taskID)
+	activityLogs := app.workItemActivityLogs(task.ProjectID, "task", taskID)
+	peopleIDs := []int64{task.CreatedBy, task.AssigneeID}
+	for _, entry := range activityLogs {
+		peopleIDs = append(peopleIDs, entry.ActorID)
+	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"task":               task,
-		"users":              app.workItemPeople(r.Context(), comments, attachments, task.CreatedBy, task.AssigneeID),
+		"users":              app.workItemPeople(r.Context(), comments, attachments, peopleIDs...),
 		"subtasks":           subtasks,
-		"related_test_cases": cases,
+		"related_test_cases": visibleCases(cases, user.ID),
 		"related_bugs":       bugs,
 		"comments":           comments,
+		"activity_logs":      activityLogs,
 		"work_logs":          app.store.ListTaskWorkLogs(taskID),
 		"attachments":        attachments,
 	})
@@ -3788,8 +3847,18 @@ func (app *App) taskUpdate(w http.ResponseWriter, r *http.Request, taskID int64)
 	if !ok {
 		return
 	}
-	var input store.UpdateTaskInput
-	if err := decodeJSON(r, &input); err != nil {
+	// A partial edit may omit the assignee. Only an explicit zero or null clears it.
+	var patch struct {
+		store.UpdateTaskInput
+		Assignee json.RawMessage `json:"assignee_id"`
+	}
+	if err := decodeJSON(r, &patch); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid json")
+		return
+	}
+	input := patch.UpdateTaskInput
+	input.KeepAssignee = patch.Assignee == nil
+	if !input.KeepAssignee && json.Unmarshal(patch.Assignee, &input.AssigneeID) != nil {
 		writeError(w, http.StatusBadRequest, "invalid json")
 		return
 	}
@@ -4279,7 +4348,12 @@ func (app *App) bugDetail(w http.ResponseWriter, r *http.Request, bugID int64) {
 	comments := app.store.ListComments("bug", bugID)
 	bug.CommentCount = len(comments)
 	attachments := app.store.ListAttachments("bug", bugID)
-	users := app.workItemPeople(r.Context(), comments, attachments, bug.CreatedBy, bug.AssigneeID)
+	activityLogs := app.workItemActivityLogs(bug.ProjectID, "bug", bugID)
+	peopleIDs := []int64{bug.CreatedBy, bug.AssigneeID}
+	for _, entry := range activityLogs {
+		peopleIDs = append(peopleIDs, entry.ActorID)
+	}
+	users := app.workItemPeople(r.Context(), comments, attachments, peopleIDs...)
 	people := map[string]*bugDetailPerson{"assignee": nil, "creator": nil}
 	for _, person := range users {
 		if person.ID == bug.AssigneeID {
@@ -4294,8 +4368,9 @@ func (app *App) bugDetail(w http.ResponseWriter, r *http.Request, bugID int64) {
 		"people":            people,
 		"users":             users,
 		"related_task":      app.relatedTaskForID(bug.RelatedTaskID, bug.ProjectID),
-		"related_test_case": app.relatedTestCaseForID(bug.RelatedTestCaseID, bug.ProjectID),
+		"related_test_case": app.relatedTestCaseForID(bug.RelatedTestCaseID, bug.ProjectID, user.ID),
 		"comments":          comments,
+		"activity_logs":     activityLogs,
 		"attachments":       attachments,
 	})
 }
@@ -4395,6 +4470,7 @@ func mergeBugUpdateInput(input *store.UpdateBugInput, raw map[string]json.RawMes
 		input.Priority = current.Priority
 	}
 	if _, ok := raw["assignee_id"]; !ok {
+		input.KeepAssignee = true
 		input.AssigneeID = current.AssigneeID
 	}
 	if _, ok := raw["reproduce_steps"]; !ok {
@@ -4814,12 +4890,13 @@ func (app *App) testCaseResource(w http.ResponseWriter, r *http.Request) {
 }
 
 func (app *App) testCaseDetail(w http.ResponseWriter, r *http.Request, testCaseID int64) {
+	w.Header().Set("Cache-Control", "private, no-store")
 	user, ok := app.currentUser(w, r)
 	if !ok {
 		return
 	}
 	testCase, found := app.store.TestCaseByID(testCaseID)
-	if !found {
+	if !found || !testCase.VisibleTo(user.ID) {
 		writeError(w, http.StatusNotFound, "test case not found")
 		return
 	}
@@ -4957,7 +5034,7 @@ func (app *App) testCaseCommentCreate(w http.ResponseWriter, r *http.Request, te
 		return
 	}
 	testCase, found := app.store.TestCaseByID(testCaseID)
-	if !found {
+	if !found || !testCase.VisibleTo(user.ID) {
 		writeError(w, http.StatusNotFound, "test case not found")
 		return
 	}
@@ -4970,7 +5047,7 @@ func (app *App) testCaseAttachmentCreate(w http.ResponseWriter, r *http.Request,
 		return
 	}
 	testCase, found := app.store.TestCaseByID(testCaseID)
-	if !found {
+	if !found || !testCase.VisibleTo(user.ID) {
 		writeError(w, http.StatusNotFound, "test case not found")
 		return
 	}
@@ -4982,6 +5059,10 @@ func (app *App) testCaseAttachmentCreate(w http.ResponseWriter, r *http.Request,
 func (app *App) testCaseSubmitReview(w http.ResponseWriter, r *http.Request, testCaseID int64) {
 	user, ok := app.currentUser(w, r)
 	if !ok {
+		return
+	}
+	if item, found := app.store.TestCaseByID(testCaseID); !found || !item.VisibleTo(user.ID) {
+		writeError(w, http.StatusNotFound, "test case not found")
 		return
 	}
 	// Validate case has steps before allowing review submission
@@ -5027,6 +5108,8 @@ func (app *App) testCaseDeprecate(w http.ResponseWriter, r *http.Request, testCa
 // ── Comment ───────────────────────────────────────────────────────────────
 
 const maxMultipartUploadSize = 16 << 20
+const maxCommentMultipartUploadSize = 100 << 20
+const maxMultipartMemory = 32 << 20
 
 type stagedAttachment struct {
 	Input   store.CreateCommentAttachmentInput
@@ -5066,13 +5149,18 @@ func (app *App) commentCreate(w http.ResponseWriter, r *http.Request, user domai
 }
 
 func (app *App) multipartCommentRequest(w http.ResponseWriter, r *http.Request, projectID int64, targetType string, targetID int64) (store.CreateCommentInput, []stagedAttachment, bool) {
-	r.Body = http.MaxBytesReader(w, r.Body, maxMultipartUploadSize)
+	r.Body = http.MaxBytesReader(w, r.Body, maxCommentMultipartUploadSize)
 	defer func() {
 		if r.MultipartForm != nil {
 			_ = r.MultipartForm.RemoveAll()
 		}
 	}()
-	if err := r.ParseMultipartForm(maxMultipartUploadSize); err != nil {
+	if err := r.ParseMultipartForm(maxMultipartMemory); err != nil {
+		var maxBytesErr *http.MaxBytesError
+		if errors.As(err, &maxBytesErr) {
+			writeError(w, http.StatusRequestEntityTooLarge, "附件过大，单次上传需小于 100 MB")
+			return store.CreateCommentInput{}, nil, false
+		}
 		writeError(w, http.StatusBadRequest, "invalid multipart form")
 		return store.CreateCommentInput{}, nil, false
 	}
@@ -5169,13 +5257,18 @@ func (app *App) attachmentCreate(w http.ResponseWriter, r *http.Request, user do
 		writeError(w, http.StatusForbidden, "project membership required")
 		return
 	}
-	r.Body = http.MaxBytesReader(w, r.Body, maxMultipartUploadSize)
+	r.Body = http.MaxBytesReader(w, r.Body, maxCommentMultipartUploadSize)
 	defer func() {
 		if r.MultipartForm != nil {
 			_ = r.MultipartForm.RemoveAll()
 		}
 	}()
-	if err := r.ParseMultipartForm(maxMultipartUploadSize); err != nil {
+	if err := r.ParseMultipartForm(maxMultipartMemory); err != nil {
+		var maxBytesErr *http.MaxBytesError
+		if errors.As(err, &maxBytesErr) {
+			writeError(w, http.StatusRequestEntityTooLarge, "附件过大，单次上传需小于 100 MB")
+			return
+		}
 		writeError(w, http.StatusBadRequest, "invalid multipart form")
 		return
 	}
@@ -5307,6 +5400,12 @@ func (app *App) attachmentDownload(w http.ResponseWriter, r *http.Request, attac
 		return
 	}
 	attachment, found := app.store.AttachmentByID(attachmentID)
+	if found && attachment.TargetType == "test_case" {
+		found = app.relatedTestCaseForID(attachment.TargetID, attachment.ProjectID, user.ID) != nil
+	} else if found && attachment.TargetType == "test_run_result" {
+		result, exists := app.store.TestRunResultByID(attachment.TargetID)
+		found = exists && app.relatedTestCaseForID(result.TestCaseID, attachment.ProjectID, user.ID) != nil
+	}
 	if !found {
 		writeError(w, http.StatusNotFound, "attachment not found")
 		return
@@ -5420,7 +5519,7 @@ func (app *App) testRunDetail(w http.ResponseWriter, r *http.Request, testRunID 
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"test_run": run,
-		"results":  app.testRunResultDetails(testRunID),
+		"results":  app.testRunResultDetails(testRunID, user.ID),
 	})
 }
 
@@ -5477,8 +5576,8 @@ func (app *App) testRunReportCSV(w http.ResponseWriter, r *http.Request, testRun
 	writeCSV(w, fmt.Sprintf("test-run-report-%d.csv", report.TestRun.ID), rows)
 }
 
-func (app *App) testRunResultDetails(testRunID int64) []testRunResultDetail {
-	results := app.store.ListTestRunResults(testRunID)
+func (app *App) testRunResultDetails(testRunID, viewerID int64) []testRunResultDetail {
+	results := app.store.ListTestRunResults(testRunID, viewerID)
 	details := make([]testRunResultDetail, 0, len(results))
 	for _, result := range results {
 		details = append(details, testRunResultDetail{
@@ -5501,7 +5600,7 @@ func (app *App) buildTestRunReport(w http.ResponseWriter, testRunID int64, user 
 	}
 	report := testRunReportData{
 		TestRun: run,
-		Results: app.store.ListTestRunResults(testRunID),
+		Results: app.store.ListTestRunResults(testRunID, user.ID),
 	}
 	report.Summary.Total = len(report.Results)
 	bugIDs := make(map[int64]bool)
@@ -6425,6 +6524,26 @@ func buildBugBoardColumns(bugs []domain.Bug) []map[string]any {
 }
 
 func buildProjectReport(stats domain.ProjectStats, configs []domain.ProjectFieldConfiguration, taskGroups []domain.TaskGroup, bugGroups []domain.BugGroup) projectReportData {
+	var taskOptions, bugOptions []reportGroup
+	for _, g := range taskGroups {
+		if g.ProjectID == stats.ProjectID && g.TaskListID > 0 && g.ID > 0 {
+			taskOptions = append(taskOptions, reportGroup{g.TaskListID, g.ID, g.Name})
+		}
+	}
+	for _, g := range bugGroups {
+		if g.ProjectID == stats.ProjectID && g.BugListID > 0 && g.ID > 0 {
+			bugOptions = append(bugOptions, reportGroup{g.BugListID, g.ID, g.Name})
+		}
+	}
+	taskBuckets, bugBuckets := stats.TaskStatusDistribution, stats.BugStatusDistribution
+	if stats.TaskReportStatuses != nil {
+		taskBuckets, stats.TaskStatusDistribution, stats.TasksDone = reportStatuses(stats.TaskReportStatuses, taskOptions, dashboardTaskCompleted)
+		stats.TasksActive = stats.TasksTotal - stats.TasksDone
+	}
+	if stats.BugReportStatuses != nil {
+		bugBuckets, stats.BugStatusDistribution, stats.BugsClosed = reportStatuses(stats.BugReportStatuses, bugOptions, dashboardBugCompleted)
+		stats.BugsOpen = stats.BugsTotal - stats.BugsClosed
+	}
 	passRate := 0.0
 	passed := stats.CaseExecutionStatuses[domain.TestResultPassed]
 	if completed := passed + stats.CaseExecutionStatuses[domain.TestResultFailed]; completed > 0 {
@@ -6442,17 +6561,6 @@ func buildProjectReport(stats domain.ProjectStats, configs []domain.ProjectField
 	for _, config := range configs {
 		fields[config.Target+"_"+config.FieldKey] = config.Options
 	}
-	var taskOptions, bugOptions []reportGroup
-	for _, g := range taskGroups {
-		if g.TaskListID > 0 {
-			taskOptions = append(taskOptions, reportGroup{g.ID, g.Name})
-		}
-	}
-	for _, g := range bugGroups {
-		if g.BugListID > 0 {
-			bugOptions = append(bugOptions, reportGroup{g.ID, g.Name})
-		}
-	}
 	return projectReportData{
 		ResolvedFields: true,
 		ProjectID:      stats.ProjectID,
@@ -6463,8 +6571,8 @@ func buildProjectReport(stats domain.ProjectStats, configs []domain.ProjectField
 		BugCloseRate:   bugCloseRate,
 		TaskDoneRate:   taskDoneRate,
 		Sections: []projectReportSection{
-			reportDistribution("task_status", "任务状态分布", stats.TaskReportStatuses, fields["task_status"], taskOptions),
-			reportDistribution("bug_status", "BUG 状态分布", stats.BugReportStatuses, fields["bug_status"], bugOptions),
+			reportDistribution("task_status", "任务状态分布", taskBuckets, fields["task_status"], taskOptions),
+			reportDistribution("bug_status", "BUG 状态分布", bugBuckets, fields["bug_status"], bugOptions),
 			reportDistribution("bug_severity", "BUG 严重级别", stats.BugSeverityDistribution, fields["bug_severity"], nil),
 			reportDistribution("test_result", "测试执行结果", stats.CaseExecutionStatuses, []domain.ProjectFieldOption{
 				{ID: domain.TestResultNotRun, Label: "未执行", Active: true},
@@ -6515,12 +6623,12 @@ func (app *App) relatedTaskForID(taskID int64, projectID int64) any {
 	return task
 }
 
-func (app *App) relatedTestCaseForID(testCaseID int64, projectID int64) any {
+func (app *App) relatedTestCaseForID(testCaseID, projectID, userID int64) any {
 	if testCaseID == 0 {
 		return nil
 	}
 	testCase, found := app.store.TestCaseByID(testCaseID)
-	if !found || testCase.ProjectID != projectID {
+	if !found || testCase.ProjectID != projectID || !testCase.VisibleTo(userID) {
 		return nil
 	}
 	return testCase

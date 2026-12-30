@@ -374,8 +374,14 @@ function Test-LocalBackendAlreadyRunning {
             throw "The running backend on port $($uri.Port) is healthy but lacks the document folders API. To enable folder creation, stop the backend in its original terminal (Ctrl+C), then run scripts\start-local.ps1 to build and start the current version."
         }
     }
-    Write-Host "The project backend is already running and healthy at http://${hostName}:$($uri.Port). No second backend was started."
-    Write-Host 'To load backend code changes, stop the existing backend in its original terminal before starting again.'
+    # File routes authenticate before dispatch, so a 401 cannot distinguish
+    # an old document service from one that supports Feishu imports.
+    try { $feishuImport = $health.capabilities.feishu_document_import }
+    catch { $feishuImport = $null } # Older health responses can omit either property.
+    if ($feishuImport -isnot [bool] -or -not $feishuImport) {
+        throw "The running backend on port $($uri.Port) does not advertise the Feishu document import API. To update it, stop the backend in its original terminal (Ctrl+C), then run scripts\start-local.ps1 to build and start the current version."
+    }
+    Write-Host "The project backend is already running and healthy at http://${hostName}:$($uri.Port). Feishu document import is available."
     return $true
 }
 
@@ -529,6 +535,19 @@ function Invoke-LocalBackendProcess {
                 [ref]$runnerExitCode
             )) {
             throw 'The backend command runner did not return an explicit exit code.'
+        }
+        if ($runnerExitCode -eq -1 -and $Config['BACKEND_ADDR']) {
+            # A replaced Windows process can report -1. Only accept a verified,
+            # compatible replacement on the same port. Never start one here.
+            for ($attempt = 0; $attempt -lt 10; $attempt++) {
+                Start-Sleep -Milliseconds 500
+                try {
+                    if (Test-LocalBackendAlreadyRunning -Address $Config['BACKEND_ADDR']) {
+                        Write-Host 'The original process exited and its replacement is ready.'
+                        return
+                    }
+                } catch { break }
+            }
         }
         if ($runnerExitCode -ne 0) {
             throw "The local backend exited with code $runnerExitCode."

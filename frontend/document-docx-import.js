@@ -1,5 +1,5 @@
 import {loadLibrary} from './attachment-document-preview.js?v=20261125-native';
-import {parseDateReminder,dateReminderNode} from './document-word-date-reminder.js?v=2';
+import {parseDateReminder,dateReminderNode} from './document-word-date-reminder.js?v=4';
 import {officeMathSource} from './document-docx-formula.js?v=1';
 import {formulaNode} from './document-word-formula.js?v=1';
 import {readComments,restoreCommentAnchors} from './document-word-comments.js?v=2';
@@ -339,7 +339,7 @@ export async function importDocumentDocx(blob) {
     html=template.innerHTML;
   }
   if(html.includes('PMEmbeddedSheet')){
-    const {restoreSheetPackages}=await import('./document-word-sheet-package.js?v=2');
+    const {restoreSheetPackages}=await import('./document-word-sheet-package.js?v=5');
     html=await restoreSheetPackages(html,bytes,XLSX);
   }
   if(html.includes('data:image/png;base64,')){

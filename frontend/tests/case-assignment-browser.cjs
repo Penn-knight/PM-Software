@@ -1,9 +1,10 @@
 const fs = require('node:fs'), path = require('node:path'), assert = require('node:assert/strict');
 const { chromium } = require('playwright');
 (async () => {
- const browser = await chromium.launch({channel:'msedge',headless:true});
+ const browser = await chromium.launch({channel:process.env.PLAYWRIGHT_CHANNEL||'msedge',headless:true});
  try {
   const page = await browser.newPage({viewport:{width:1800,height:1000}});
+  page.setDefaultTimeout(8000);
   let user = {id:1,username:'alice',display_name:'当前用户',company_role:'admin',status:'active'};
   const items = [1,2].map(id=>({id,project_id:1,module_id:1,title:`用例 ${id}`,priority:'P1',case_type:'functional',status:'in_library',created_by:1,assignee_id:0}));
   const originals=structuredClone(items),steps={1:[{action:'进入绩效页面',expected_result:'显示绩效'}],2:[{action:'计算绩效',expected_result:'显示总分'}]};
@@ -21,28 +22,39 @@ const { chromium } = require('playwright');
    const req=route.request(),p=new URL(req.url()).pathname;
    if(p.startsWith('/api/')) {
     let data={token:'fixture',user,projects:[{id:1,name:'项目',owner_id:1}],users:[user,{id:2,display_name:'项目成员',status:'active'}],members:[{user_id:1},{user_id:2}],modules:[{id:1,name:'绩效'}],versions:[],tasks:[],bugs:[],jobs:[],permissions:[],matrix:{grants:{}},effective_permissions:{'testcase:assign':true,'testcase:execute':true},test_cases:items,steps_by_test_case:steps,activity_logs:logs};
+    Object.assign(data.projects[0],{permission_actor_id:user.id,effective_permissions:data.effective_permissions});
     if(p.endsWith('/assign') && req.method()==='POST') {
-     const id=Number(p.split('/')[4]),assignee=req.postDataJSON().assignee_id;calls.push({id,assignee});
-     if(id===2 && failOnce) {failOnce=false;return route.fulfill({status:500,json:{error:'暂时失败'}});}
-     const item={...items.find(item=>item.id===id),id:items.length+1,source_case_id:id,assigned_by:1,assignee_id:assignee,status:'execution_pending'};
-     items.push(item);steps[item.id]=structuredClone(steps[id]);
-     logs.push({target_type:'test_case',target_id:item.id,actor_id:1,action:'assignee_changed',new_value:String(assignee),project_id:1});
-     data={test_case:item,steps:steps[item.id]};
+     assert.equal(p,'/api/v1/projects/1/test-cases/assign');
+     const {ids,assignee_id:assignee}=req.postDataJSON();calls.push({ids,assignee});
+     if(failOnce) {failOnce=false;return route.fulfill({status:500,json:{error:'暂时失败'}});}
+     const copies=ids.map(id=>{
+      const item={...items.find(item=>item.id===id),id:items.length+1,source_case_id:id,assigned_by:user.id,assignee_id:assignee,status:'execution_pending'};
+      items.push(item);steps[item.id]=steps[id].map(step=>({...step,test_case_id:item.id}));
+      logs.push({target_type:'test_case',target_id:item.id,actor_id:user.id,action:'assignee_changed',new_value:String(assignee),project_id:1});
+      return item;
+     });
+     data={test_cases:copies,steps:copies.map(item=>steps[item.id])};
     }
     if(p.endsWith('/complete') && req.method()==='POST') {
-     const id=Number(p.split('/')[4]);completeCalls.push(id);
-     if(id===4 && failCompletionOnce) {failCompletionOnce=false;return route.fulfill({status:500,json:{error:'暂时失败'}});}
-     const item=items.find(item=>item.id===id),body=req.postDataJSON();
-     Object.assign(item,{status:'execution_completed',execution_result:body.result,actual_result:body.actual_result,completed_at:'2026-10-27T08:00:00Z'});
-     data={test_case:item};
+     assert.equal(p,'/api/v1/projects/1/test-cases/complete');
+     const body=req.postDataJSON();
+     completeCalls.push(body.items.map(item=>item.id));
+     data={completed:[],actual_result:body.actual_result};
+     for(const {id,result} of body.items) {
+      if(id===4 && failCompletionOnce) {failCompletionOnce=false;continue;}
+      const item=items.find(item=>item.id===id);
+      Object.assign(item,{status:'execution_completed',execution_result:result,actual_result:body.actual_result,completed_at:'2026-10-27T08:00:00Z'});
+      data.completed.push({id,completed_at:item.completed_at});
+     }
     }
     return route.fulfill({json:data});
    }
    const file=path.join(process.cwd(),'frontend',p==='/'?'index.html':p);
-   await route.fulfill({body:fs.readFileSync(file),contentType:({'.html':'text/html','.js':'text/javascript','.css':'text/css'})[path.extname(file)]||'text/plain'});
+   await route.fulfill({body:fs.readFileSync(file),contentType:({'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css'})[path.extname(file)]||'text/plain'});
   });
   await page.goto('http://assignment.test/');await page.waitForLoadState('networkidle');
   await page.locator('.rail-item[data-view="testcases"]').click();
+  await selectCategory('all');
   const assign=page.locator('#assignLibraryCases'),dialog=page.locator('#caseAssignmentDialog');
   await assign.click();assert.equal(await dialog.count(),0);assert.equal(calls.length,0);
   await page.locator('#caseLibraryWorkspace [data-case-select-all]').check();
@@ -70,10 +82,11 @@ const { chromium } = require('playwright');
   await picker.click();
   await dialog.locator('[data-member-id="1"]').click();
   await dialog.locator('[type=submit]').click();
-  await page.waitForFunction(()=>document.querySelector('#caseAssignmentDialog [data-result]')?.textContent.includes('1 条失败'));
-  assert.deepEqual(items.slice(0,2),originals);assert.equal(items[2].assignee_id,1);
+  await dialog.locator('[type=submit]:enabled').waitFor();
+  assert.match(await dialog.locator('[data-result]').innerText(),/失败/);
+  assert.deepEqual(items,originals);
   await dialog.locator('[type=submit]').click();await dialog.waitFor({state:'detached'});
-  assert.deepEqual(calls,[{id:1,assignee:1},{id:2,assignee:1},{id:2,assignee:1}]);
+  assert.deepEqual(calls,[{ids:[1,2],assignee:1},{ids:[1,2],assignee:1}]);
   assert.equal(await page.locator('#caseLibraryRows [data-case-select]:checked').count(),0);
   await selectCategory('responsible');
   assert.equal(await page.locator('#caseLibraryRows [data-case-select]').count(),2);
@@ -136,8 +149,10 @@ const { chromium } = require('playwright');
   await execution.screenshot({path:'.cache/case-execution-dialog.png'});
   await execution.locator('[type=submit]').click();
   await page.waitForFunction(()=>document.querySelector('#caseExecutionDialog [data-result]')?.textContent.includes('1 条失败'));
+  assert.equal(await execution.locator('textarea').isDisabled(),true);
+  assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('case-execution-status:1:1'))),{4:'failed'});
   await execution.locator('[type=submit]').click();await execution.waitFor({state:'detached'});
-  assert.deepEqual(completeCalls,[3,4,4]);assert.deepEqual(items.slice(0,2),originals);
+  assert.deepEqual(completeCalls,[[3,4],[4]]);assert.deepEqual(items.slice(0,2),originals);
   assert.deepEqual(items.slice(2,4).map(item=>item.execution_result),['passed','failed']);
   assert.match(await page.locator('#caseLibraryTitle').innerText(),/已完成/);
   assert.equal(await complete.isVisible(),false);
@@ -199,7 +214,38 @@ const { chromium } = require('playwright');
   await selectCategory('all');
   assert.deepEqual(await visibleIDs(),['1','2']);
   assert.deepEqual(items.slice(0,2),originals);
+  for(let i=0;i<162;i++){
+   const id=items.length+1;
+   items.push({...originals[0],id,title:`用例 ${id}`});
+   steps[id]=structuredClone(steps[1]);
+  }
+  await page.reload();await page.waitForLoadState('networkidle');
+  await page.locator('.rail-item[data-view="testcases"]').click();
+  await selectCategory('all');
+  await page.locator('#caseLibraryWorkspace [data-case-select-all]').check();
+  await assign.click();await dialog.waitFor();
+  assert.match(await dialog.innerText(),/已选择 164 条用例/);
+  await picker.click();await dialog.locator('[data-member-id="2"]').click();
+  const before=calls.length,sourceIDs=items.filter(item=>item.status==='in_library').map(item=>item.id);
+  await dialog.locator('[type=submit]').click();await dialog.waitFor({state:'detached'});
+  assert.equal(calls.length,before+1);
+  assert.deepEqual(calls[before],{ids:sourceIDs,assignee:2});
+  assert.deepEqual(items.slice(-164).map(item=>item.source_case_id),sourceIDs);
+  await selectCategory('responsible');
+  assert.equal(await page.locator('#caseLibraryModules-responsible button small').innerText(),'166');
+  assert.equal(await page.locator('#testCaseRows tr').count(),0);
+  assert.equal(await page.locator('#caseLibraryRows tr').count(),30);
+  const pending=items.filter(item=>item.status==='execution_pending'&&item.assignee_id===2);
+  await page.evaluate(ids=>localStorage.setItem('case-execution-status:2:1',JSON.stringify(Object.fromEntries(ids.map(id=>[id,'passed'])))),pending.map(item=>item.id));
+  await page.locator('#caseLibraryWorkspace [data-case-select-all]').check();
+  await complete.click();await execution.waitFor();
+  await execution.locator('[type=submit]').click();await execution.waitFor({state:'detached'});
+  assert.equal(completeCalls.length,3);
+  assert.equal(completeCalls[2].length,166);
+  assert.ok(pending.every(item=>item.status==='execution_completed'&&item.execution_result==='passed'));
+  assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('case-execution-status:2:1'))),{});
+  assert.equal(await page.locator('#caseLibraryModules-completed button small').innerText(),'166');
   assert.deepEqual(errors,[]);
-  console.log('PASS independent assignment snapshots, steps, completion, partial retry, tab counts, refresh and repeat assignment');
+  console.log('PASS single requests for 164 assignments and 166 completions, independent snapshots, steps, partial retry, tab counts, refresh and repeat assignment');
  } finally {await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

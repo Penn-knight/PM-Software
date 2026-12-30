@@ -16,14 +16,9 @@ func (s *MemoryStore) seedBugListGroupsLocked(list domain.BugList, actor domain.
 	if s.bugGroups == nil {
 		s.bugGroups = map[int64]domain.BugGroup{}
 	}
-	nextID := int64(1)
-	for id := range s.bugGroups {
-		if id >= nextID {
-			nextID = id + 1
-		}
-	}
 	for index, name := range defaultBugListGroups {
-		id := nextID + int64(index)
+		s.lastBugGroupID++
+		id := s.lastBugGroupID
 		s.bugGroups[id] = domain.BugGroup{ID: id, ProjectID: list.ProjectID, BugListID: list.ID, Name: name, CreatedBy: actor.ID, SortOrder: int64(index + 1)}
 	}
 }

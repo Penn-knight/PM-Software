@@ -26,7 +26,7 @@ const http = require('node:http');
     let deleteRequests = 0;
     let navigations = 0;
     page.on('framenavigated', frame => { if (frame === page.mainFrame()) navigations++; });
-    const makeCase = id => ({ id, project_id: 1, title: `生成结果 ${id}`, source: 'ai', priority: 'P1', case_type: 'functional', precondition: '用户已登录并具备权限' });
+    const makeCase = id => ({ id, project_id: 1, created_by: user.id, title: `生成结果 ${id}`, source: 'ai', status: 'draft', priority: 'P1', case_type: 'functional', precondition: '用户已登录并具备权限' });
     const steps = () => Object.fromEntries(cases.map(item => [item.id, Array.from({ length: 4 }, (_, i) => ({ action: `操作步骤 ${i + 1}：输入参数并提交验证`, expected_result: `预期结果 ${i + 1}：返回正确内容` }))]));
     await page.addInitScript(user => {
       localStorage.setItem('token', 'fixture'); localStorage.setItem('user', JSON.stringify(user));
@@ -44,7 +44,7 @@ const http = require('node:http');
         assert.deepEqual(route.request().postDataJSON().source_modules, generationCount === 0 ? ['Android画质', 'IOS画质'] : undefined);
         generationCount++;
         cases = Array.from({ length: generationCount === 1 ? 3 : 31 }, (_, i) => makeCase(i + 1));
-        data = { job: { id: generationCount, status: 'completed' }, test_cases: cases };
+        data = { job: { id: generationCount, project_id: 1, created_by: user.id, status: 'completed' }, test_cases: cases };
       } else if (pathname.endsWith('/test-cases/delete-generated')) {
         const ids = route.request().postDataJSON().ids;
         assert.deepEqual(ids, Array.from({ length: 31 }, (_, i) => i + 1));
@@ -136,7 +136,7 @@ const http = require('node:http');
     assert.ok(await remove.isHidden());
     assert.equal(navigations, initialNavigations, 'generation must not reload the page');
     let releaseRequest;
-    let response = { job: { id: 3, status: 'failed' }, error: '生成任务失败' };
+    let response = { job: { id: 3, project_id: 1, created_by: user.id, status: 'failed' }, error: '生成任务失败' };
     await page.route('**/ai/test-cases/generate', async route => {
       await new Promise(resolve => { releaseRequest = resolve; });
       await route.fulfill({ status: 502, json: response });

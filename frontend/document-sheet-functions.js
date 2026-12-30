@@ -1,4 +1,4 @@
-import {openMacConfirm} from './mac-dialog.js?v=2';
+import {openMacConfirm} from './mac-dialog.js?v=4';
 import {sheetFunctionCatalog as catalog} from './document-sheet-formula-assist.js?v=2';
 
 const ZERO_ARG_FUNCTIONS = new Set(['TODAY','NOW','PI','RAND','ROW','COLUMN']);

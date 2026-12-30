@@ -3,94 +3,90 @@ import assert from 'node:assert/strict';
 import {createInstrumentLayoutSession} from '../instrument-layout-session.js';
 
 const defaults = [{id:'risk', type:'risk', x:0, y:0, w:3, h:2}];
-const response = (version, cards, can_edit = true) => ({version, cards, can_edit});
-function fixture() {
-  const requests = [], messages = [];
+const saved = [{...defaults[0], title:'风险汇总', w:6}];
+
+test('historical cards stay read-only even if an older server grants editing', async () => {
+  const requests = [], remembered = [];
   const session = createInstrumentLayoutSession({
-    defaults, changed() {}, report:message => messages.push(message),
-    request(options) {
-      const pending = Promise.withResolvers();
-      requests.push({...pending, options});
-      return pending.promise;
+    defaults, changed() {}, remember:cards => remembered.push(cards),
+    request:async (...args) => {
+      requests.push(args);
+      return {version:3, cards:saved, can_edit:true};
     },
   });
-  return {session, requests, messages};
-}
-const tick = () => new Promise(resolve => setImmediate(resolve));
+  assert.equal(session.hasPreview, false);
+  await session.refresh();
+  assert.equal(session.hasPreview, true);
+  assert.equal(session.cards, saved);
+  assert.equal(session.save, undefined);
+  assert.deepEqual(requests, [[]]);
+  assert.deepEqual(remembered, [saved]);
+});
 
-test('a recent empty layout is read-only until confirmed and is discarded on loss of access', async () => {
-  const remembered = [];
+test('missing and empty layouts show the default cards without overwriting stored data', async () => {
+  for (const cards of [null, []]) {
+    const remembered = [];
+    const session = createInstrumentLayoutSession({
+      defaults, initialCards:cards, changed() {}, remember:value => remembered.push(value),
+      request:async () => ({version:1, cards, can_edit:false}),
+    });
+    assert.equal(session.hasPreview, true);
+    assert.equal(session.cards, defaults);
+    await session.refresh();
+    assert.equal(session.cards, defaults);
+    assert.deepEqual(remembered, [cards]);
+  }
+});
+
+test('access denial discards cached cards while older servers can still show the default dashboard', async () => {
+  const remembered = [], errors = [];
   let status = 403;
   const session = createInstrumentLayoutSession({
-    defaults, initialCards:[], remember:cards => remembered.push(cards),
-    changed() {}, report() {}, request:async () => { throw Object.assign(new Error(), {status}); },
+    defaults, initialCards:saved, remember:cards => remembered.push(cards),
+    changed:error => errors.push(error.status),
+    request:async () => { throw Object.assign(new Error(), {status}); },
   });
-  assert.equal(session.hasPreview, true);
-  assert.equal(session.canEdit, false);
-  assert.deepEqual(session.cards, []);
+  assert.equal(session.cards, saved);
   await session.refresh();
   assert.equal(session.hasPreview, false);
-  assert.equal(remembered[0], undefined);
+  assert.deepEqual(remembered, [undefined]);
   status = 404;
   await session.refresh();
   assert.equal(session.hasPreview, true);
-  assert.equal(session.canEdit, false);
   assert.equal(session.cards, defaults);
+  assert.deepEqual(errors, [403, 404]);
 });
 
-test('layout permissions come from the project, including after revocation', async () => {
-  const {session, requests} = fixture();
-  assert.equal(session.canEdit, false);
+test('concurrent reads are shared and late results cannot update a disposed dashboard', async () => {
+  const pending = Promise.withResolvers();
+  let reads = 0, changes = 0;
+  const session = createInstrumentLayoutSession({
+    defaults, request() { reads++; return pending.promise; },
+    changed() { changes++; }, remember() { changes++; },
+  });
   const first = session.refresh();
-  requests[0].resolve(response(0, null));
-  await first;
-  assert.equal(session.cards, defaults);
-  const next = session.refresh();
-  requests[1].resolve(response(1, [], false));
-  await next;
-  assert.deepEqual(session.cards, []);
-  assert.equal(session.canEdit, false);
-  await session.save(defaults);
-  assert.equal(requests.length, 2);
-});
-
-test('successive gestures serialize against the saved version even when the view is closed', async () => {
-  const {session, requests} = fixture();
-  const first = session.refresh();
-  requests[0].resolve(response(0, null));
-  await first;
-  const oldRead = session.refresh();
-  const moved = [{...defaults[0], x:2}];
-  const resized = [{...moved[0], h:3}];
-  const saving = session.save(moved);
-  await session.save(resized);
-  requests[1].resolve(response(0, null));
-  await oldRead;
-  assert.equal(session.cards, resized);
-  assert.equal(requests[2].options.body.expected_version, 0);
+  const second = session.refresh();
+  assert.equal(reads, 1);
   session.dispose();
-  requests[2].resolve(response(1, moved));
-  await tick();
-  assert.deepEqual(requests[3].options.body, {expected_version:1, cards:resized});
-  requests[3].resolve(response(2, resized));
-  await saving;
-  assert.equal(session.canEdit, false);
+  pending.resolve({version:1, cards:saved, can_edit:false});
+  await Promise.all([first, second]);
+  assert.equal(changes, 0);
+  assert.equal(session.hasPreview, false);
 });
 
-test('a conflicting write re-reads the winning layout and the current permission', async () => {
-  const {session, requests, messages} = fixture();
-  const reading = session.refresh();
-  requests[0].resolve(response(2, defaults));
-  await reading;
-  const saving = session.save([]);
-  requests[1].reject(Object.assign(new Error(), {status:409}));
-  await tick();
-  assert.equal(session.canEdit, false);
-  assert.equal(requests[2].options, undefined);
-  const other = [{...defaults[0], w:4}];
-  requests[2].resolve(response(3, other, false));
-  await saving;
-  assert.equal(session.cards, other);
-  assert.equal(session.canEdit, false);
-  assert.equal(messages.length, 1);
+test('transient errors keep the last layout available until a retry succeeds', async () => {
+  const notifications = [];
+  let attempts = 0;
+  const session = createInstrumentLayoutSession({
+    defaults, initialCards:saved, changed:error => notifications.push(error?.status),
+    request:async () => {
+      if (!attempts++) throw Object.assign(new Error(), {status:503});
+      return {version:0, cards:null, can_edit:false};
+    },
+  });
+  await session.refresh();
+  assert.equal(session.cards, saved);
+  await session.refresh();
+  assert.equal(session.cards, defaults);
+  assert.deepEqual(notifications, [503, undefined]);
 });

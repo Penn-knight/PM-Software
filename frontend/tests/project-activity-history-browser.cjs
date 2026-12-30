@@ -1,7 +1,7 @@
 const fs=require('node:fs');
 const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
-(async()=>{const browser=await chromium.launch({channel:'msedge',headless:true});try{
+(async()=>{const browser=await chromium.launch({channel:process.env.PLAYWRIGHT_CHANNEL || 'msedge',headless:true});try{
  const page=await browser.newPage();
  await page.route('http://history.test/**',route=>route.fulfill({contentType:route.request().url().endsWith('.js')?'text/javascript':'text/html',body:route.request().url().endsWith('.js')?fs.readFileSync('frontend/project-activity-history.js','utf8'):'<style>#scroll{height:500px;overflow:auto}article{height:60px}[data-history-sentinel]{height:1px}[hidden]{display:none}</style><div id="scroll"><div id="history"></div></div>'}));
  await page.goto('http://history.test/');

@@ -114,7 +114,7 @@ async function verifyPendingCases(page) {
  const risks=page.locator('[data-card-type="risk-table"]');
  await risks.getByRole('button',{name:'下一页'}).click();
  const titles=risks.locator('tbody [data-open]');
- const finalPage=extraRisks.slice(-3).map(row=>row.title);
+ const finalPage=[...extraRisks.slice(-2).map(row=>row.title), bug.title];
  assert.deepEqual(await titles.allTextContents(),finalPage);
  await page.waitForFunction(()=>{
   const slot=document.querySelector('[data-card-type="risk-table"]');

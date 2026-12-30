@@ -1,15 +1,15 @@
-import {openMacConfirm,openMacPrompt} from './mac-dialog.js?v=2';
+import {openMacConfirm,openMacPrompt} from './mac-dialog.js?v=4';
 import {createDocumentFind} from './document-find.js?v=5';
 import {mountOfficeMenus} from './document-office-menus.js?v=3';
 import {mountDocumentNotifications} from './document-notifications.js?v=6';
-import {mountSheetMore} from './document-sheet-more.js?v=5';
-import {wordFileCommands} from './document-word-file.js?v=4';
+import {mountSheetMore} from './document-sheet-more.js?v=7';
+import {wordFileCommands} from './document-word-file.js?v=5';
 import {createSheetInformation} from './document-sheet-info.js?v=2';
-import {copyShareLink} from './work-item-share.js?v=2';
-import {documentLinkURL} from './document-share-access.js?v=1';
-import {createCollaboratorPreview} from './document-collaborator-preview.js';
+import {copyShareLink} from './work-item-share.js?v=3';
+import {documentLinkURL} from './document-share-access.js?v=2';
+import {createCollaboratorPreview} from './document-collaborator-preview.js?v=1';
 
-const sharePanel = () => import('./document-collaborators.js?v=15');
+const sharePanel = () => import('./document-collaborators.js?v=18');
 
 const HIDDEN_OFFICE_EXT = /\.(?:docx?|xlsx?|pptx?|pdf|csv|odt|ods|rtf|xmind|md|txt)$/i;
 export function displayDocumentTitle(fileName) {
@@ -175,17 +175,16 @@ export async function openDocumentOffice(options) {
         });
         if (!live()) return;
         metadata = { ...metadata, file_name: checked.fileName };
-        attachment.file_name = checked.file_name;
+        attachment.file_name = checked.fileName;
         needsRefresh = true;
-        notice();
-        setSaveStatus('已保存', 'saved');
+        if (!dirty && !conflict) notice();
         void options.refresh?.();
       } catch (error) {
         if (live()) {
           notice(error?.message || '重命名失败，请重试');
-          setSaveStatus(dirty ? '未保存' : '已保存', dirty ? 'dirty' : 'saved');
         }
       } finally {
+        if (live() && session.controller) refreshSaveStatus();
         titleRenaming = false;
         titleInput = null;
         input.remove();
@@ -258,7 +257,7 @@ export async function openDocumentOffice(options) {
   async function showSheetHistory(trigger) {
     if(!options.readVersion)return options.history(trigger);
     await savedRevision();
-    const {openSheetHistory}=await import('./document-sheet-history.js?v=4');
+    const {openSheetHistory}=await import('./document-sheet-history.js?v=9');
     if(!live() || el('more').disabled)return;
     openSheetHistory({root:dialog,trigger,fileName:metadata.file_name,path:path.replace(/editor$/,'versions'),
       request,readVersion:options.readVersion,userName:options.userName,signal:abort.signal,
@@ -271,6 +270,7 @@ export async function openDocumentOffice(options) {
       find:()=>find.open(canEdit && !session.controller.isReading(),el('more')),
       request,projectID,documentID:attachment.id,download:options.download,notice,fileName:()=>metadata.file_name});
     sheetMore=mountSheetMore({word,header,guest:options.guest,controller:()=>session.controller,
+      fileName:()=>metadata?.file_name || attachment.file_name,
       library:options.library,request,path:path.replace(/\/editor$/,''),signal:abort.signal,
       currentFile,canEdit:()=>canEdit,history:options.history && (sheetFile?showSheetHistory:(opener)=>options.history(opener,async()=>{if(live())await poll();})),download:options.download,
       copy:()=>duplicate(),info:()=>showInfo(),getRevision:savedRevision,
@@ -319,6 +319,7 @@ export async function openDocumentOffice(options) {
     clearTimeout(session.autosave);clearInterval(session.poll);
     session.controller?.destroy?.();session.controller=null;
     interruptedDrafts.delete(draftKey);dirty=false;baseline=null;conflict=null;
+    setSaveStatus();
     el('stage').replaceChildren();el('stage').inert=true;el('share').disabled=true;
     el('more').disabled=true;needsRefresh=true;
     mode='read';menus.update(mode,false,false);find.refresh();
@@ -336,6 +337,12 @@ export async function openDocumentOffice(options) {
     badge.textContent=text;
     if(state)badge.dataset.state=state;else delete badge.dataset.state;
   }
+  function refreshSaveStatus() {
+    if (operation) setSaveStatus('正在保存…','saving');
+    else if (dirty) setSaveStatus('未保存','dirty');
+    else if (!canEdit) setSaveStatus('只读模式','readonly');
+    else setSaveStatus('已保存','saved');
+  }
   function queueSave() {
     clearTimeout(session.autosave);
     if (dirty && canEdit && !conflict && !composing && live()) {
@@ -351,9 +358,9 @@ export async function openDocumentOffice(options) {
   const getLatest = (since='') => request(since ? path+'?since_revision='+encodeURIComponent(since) : path,{cache:'no-store',signal:abort.signal});
   async function setFactory(nextKind) {
     if (nextKind === 'document') {
-      const word=await import('./document-word.js?v=27'); factory=word.createWordEditor;merge=word.mergeWordContent;
+      const word=await import('./document-word.js?v=31'); factory=word.createWordEditor;merge=word.mergeWordContent;
     } else if (nextKind === 'spreadsheet') {
-      const sheet=await import('./document-spreadsheet.js?v=22'); factory=sheet.createSpreadsheetEditor;merge=sheet.mergeSpreadsheetContent;
+      const sheet=await import('./document-spreadsheet.js?v=26'); factory=sheet.createSpreadsheetEditor;merge=sheet.mergeSpreadsheetContent;
     } else throw new Error('此格式暂不支持在线编辑');
     kind=nextKind;
   }
@@ -370,11 +377,11 @@ export async function openDocumentOffice(options) {
         return !dirty || save();
       },
       readSyncSource:async(documentID,signal)=>{
-        const {importDocumentDocx}=await import('./document-docx-import.js?v=9');
+        const {importDocumentDocx}=await import('./document-docx-import.js?v=13');
         return importDocumentDocx(await options.readFile(documentID,signal));
       },
       saveSyncSource:async(sourcePath,sourceRevision,content,signal)=>{
-        const {exportDocumentDocx}=await import('./document-docx-export.js?v=11');
+        const {exportDocumentDocx}=await import('./document-docx-export.js?v=15');
         const file=await base64(await exportDocumentDocx(content));
         return request(sourcePath,{method:'PUT',body:{revision:sourceRevision,content,file_base64:file},signal});
       },
@@ -386,7 +393,7 @@ export async function openDocumentOffice(options) {
       canManageProtection:()=>canShare,initialSelection:options.initialSelection,selectionLink:options.selectionLink,
       onBlockAction:options.guest ? undefined : blockAction,
       cellHistory:options.readVersion?async(name,key,XLSX)=>{
-        const {showCellHistory}=await import('./document-sheet-cell-history.js?v=1');
+        const {showCellHistory}=await import('./document-sheet-cell-history.js?v=2');
         if(live())showCellHistory({root:dialog,path:path.replace(/editor$/,'versions'),name,key,XLSX,request,readVersion:options.readVersion});
       }:undefined,
       onFind:button=>find.open(false,button)});
@@ -505,6 +512,7 @@ export async function openDocumentOffice(options) {
         return false;
       } finally {
         operation=null;
+        if(live() && session.controller && !saved)refreshSaveStatus();
         if(live() && saved && dirty)queueSave();
       }
     })();
@@ -537,7 +545,6 @@ export async function openDocumentOffice(options) {
       if(information)information.visit();
       el('stage').inert=false;el('share').disabled=false;
       mode=canEdit?'edit':'read';menus.update(mode,canEdit,true);
-      setSaveStatus(canEdit?'已保存':'只读模式',canEdit?'saved':'readonly');
       notifications.setReady(true);
       find.refresh();
       const draft=interruptedDrafts.get(draftKey);
@@ -552,6 +559,7 @@ export async function openDocumentOffice(options) {
           setRemoteConflict({content:latest,revision:latestRevision});
         } else if(dirty) { notice('已找回切换前的修改。'); queueSave(); }
       }
+      refreshSaveStatus();
       session.poll=setInterval(()=>void poll(),6000);
     } catch(error) { failed(error,true); }
     finally { if(live()){el('stage').setAttribute('aria-busy','false');el('retry').disabled=false;} }

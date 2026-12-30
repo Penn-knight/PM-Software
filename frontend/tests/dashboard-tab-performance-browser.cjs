@@ -11,7 +11,7 @@ const {chromium} = require('playwright');
     const tasks = [{id:17, project_id:1, title:'工作台任务', assignee_id:1, status:'new'}];
     const requests = [];
     let directoryProjectID = 1;
-    let gate, taskProjectionGate, historyGate, startupGate, forbidden = false, historyDenied = false, tasksUnavailable = false;
+    let gate, taskProjectionGate, historyGate, startupGate, forbidden = false, historyDenied = false, tasksUnavailable = false, historyUnavailable = false;
     await page.addInitScript(user => {
       const otherAccount = location.search === '?other';
       localStorage.setItem('token',otherAccount ? 'fixture2' : 'fixture');
@@ -45,6 +45,7 @@ const {chromium} = require('playwright');
         if (pathname === '/api/v1/projects/1/activity-logs' && historyGate) {
           await historyGate.promise;
           if (historyDenied) return route.fulfill({status:403,json:{error:'无权读取项目'}});
+          if (historyUnavailable) return route.fulfill({status:503,json:{error:'缺陷历史暂时不可用'}});
         }
         const otherAccount = route.request().headers().authorization === 'Bearer fixture2';
         return route.fulfill({json:{
@@ -101,6 +102,19 @@ const {chromium} = require('playwright');
     assert.equal(await datePicker.getAttribute('aria-expanded'),'true');
     assert.equal(await start.evaluate(input => input === document.activeElement && input.value === '2026/11/01'),true);
     await page.locator('.global-date-panel-cancel').click();
+    const range = datePicker.locator('span');
+    const originalRange = await range.innerText();
+    await datePicker.click();
+    const days = page.locator('.global-date-panel-day:not(.is-outside)');
+    const from = await days.nth(10).getAttribute('data-date');
+    const to = await days.nth(13).getAttribute('data-date');
+    await days.nth(10).click();
+    await days.nth(13).click();
+    assert.equal(await range.innerText(), originalRange);
+    assert.equal(await datePicker.getAttribute('aria-expanded'), 'true');
+    await page.mouse.click(10, 5);
+    await page.locator('.global-date-panel').waitFor({state:'detached'});
+    assert.equal(await range.innerText(), from + ' ~ ' + to);
     const initial = (await reads()) - hidden;
     const expectedSources = ['tasks?view=instrument','bugs?view=instrument','test-cases?view=instrument','activity-logs?view=instrument','task-groups','bug-groups'];
     assert.deepEqual(await page.evaluate(() => window.instrumentReads.map(url => url.split('/').pop()).sort()), expectedSources.sort());
@@ -110,11 +124,32 @@ const {chromium} = require('playwright');
     await ready();
     const warm = (await reads()) - initial - hidden;
     const sameDOM = await page.evaluate(() => window.initialMetrics === document.querySelector('.instrument-metrics'));
-    // Another client completes the task. A normal revisit must still refresh.
+    assert.equal(await range.innerText(), from + ' ~ ' + to, 'manual dates survive a refresh');
+    // Another client completes the task. A slow trend must not block a warm refresh.
+    historyGate = Promise.withResolvers();
     tasks[0].status = 'done';
     await switchTo('settings');
     await switchTo('dashboard');
-    await openTasks.getByText('0',{exact:true}).waitFor();
+    await openTasks.getByText('0',{exact:true}).waitFor({timeout:4000});
+    assert.equal(await page.locator('#projectInstrument').getAttribute('aria-busy'),'true');
+    await page.locator('#projectInstrument [data-drill="task-status:已完成"]').click();
+    const dialog = page.locator('dialog[data-instrument-drilldown][open]');
+    await dialog.getByText('工作台任务',{exact:true}).waitFor();
+    tasks[0].title = '更新后的任务';
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await dialog.getByText('更新后的任务',{exact:true}).waitFor({timeout:4000});
+    await dialog.locator('[data-drilldown-close]').click();
+    historyGate.resolve();
+    await ready();
+    // History can also fail independently. Keep the newly reopened task visible.
+    historyUnavailable = true;
+    tasks[0].status = 'new';
+    await page.locator('[data-dashboard-widget-tab="instrument"]').click();
+    await page.locator('#projectInstrument [data-refresh-error]').filter({hasText:'缺陷历史读取失败'}).waitFor();
+    assert.equal(await openTasks.locator('strong').innerText(),'1');
+    historyUnavailable = false;
+    await page.locator('#projectInstrument [data-instrument-retry]').click();
+    await ready();
     forbidden = true;
     await page.locator('[data-dashboard-widget-tab="instrument"]').click();
     const retry = page.locator('#projectInstrument').getByRole('button', {name:'重试'});
@@ -198,5 +233,11 @@ const {chromium} = require('playwright');
     });
     historyGate.resolve();
     await ready();
+    await page.clock.setFixedTime(new Date('2026-12-16T15:59:00Z'));
+    await page.locator('#projectInstrument [data-range="7"]').click();
+    assert.equal(await range.innerText(),'2026-12-10 ~ 2026-12-16');
+    await page.clock.setFixedTime(new Date('2026-12-16T16:01:00Z'));
+    await page.locator('[data-dashboard-widget-tab="instrument"]').click();
+    await page.locator('#projectInstrument [data-range-picker] span').filter({hasText:'2026-12-11 ~ 2026-12-17'}).waitFor({timeout:4000});
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode=1; });

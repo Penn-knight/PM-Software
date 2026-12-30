@@ -20,6 +20,17 @@ test('matchesWorkItemKeyword matches ID, title, member name, and multi-word quer
   assert.equal(matchesWorkItemKeyword(bug, '不存在', opts), false);
 });
 
+test('bug search matches the displayed severity independently of the blocked status', () => {
+  const bug = { severity: 'blocker', status: 'new' };
+  const resolveLabel = value => ({ blocker: '致命', blocked: '阻塞' })[value] || value;
+  assert.equal(matchesWorkItemKeyword(bug, '致命', { resolveLabel }), true);
+  assert.equal(matchesWorkItemKeyword(bug, '阻塞', { resolveLabel }), false);
+  const custom = { resolveLabel, resolveSeverity: value => value === 'blocker' ? '发布阻断' : value };
+  assert.equal(matchesWorkItemKeyword(bug, '发布阻断', custom), true);
+  assert.equal(matchesWorkItemKeyword(bug, '致命', custom), false);
+  assert.equal(matchesWorkItemKeyword({ ...bug, status: 'blocked' }, '阻塞', custom), true);
+});
+
 test('saveSavedView, loadSavedViews, and deleteSavedView isolate presets per scope and project', () => {
   const storage = memoryStorage();
   const saved = saveSavedView('bug', 5, { name: '本版本致命缺陷', statusScope: 'open', query: '支付', conditions: [{ field: 'severity', value: 'blocker' }] }, storage);

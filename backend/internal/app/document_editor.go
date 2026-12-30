@@ -72,6 +72,11 @@ func (app *App) projectDocumentResource(w http.ResponseWriter, r *http.Request, 
 			}
 			r = r.WithContext(context.WithValue(r.Context(), officeFileKey{}, file))
 			switch parts[1] {
+			case "import-feishu":
+				if len(parts) == 2 {
+					app.importStoredFeishuDocument(w, r, file)
+					return
+				}
 			case "references":
 				if len(parts) == 2 {
 					app.documentReferences(w, r, projectID, id)

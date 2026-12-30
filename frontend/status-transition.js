@@ -38,7 +38,13 @@ export function applyStatusMentionSelection(text, token, member) {
   return { value, caret };
 }
 
-export function openStatusTransition({anchor, options, current, members, assignee, canAssign, assigneePicker, renderAssignee, save, postComment}) {
+let refreshOpenTransition;
+
+export function refreshStatusTransitionPermissions() {
+  refreshOpenTransition?.();
+}
+
+export function openStatusTransition({anchor, options, current, members, assignee, readPermissions, assigneePicker, renderAssignee, save, postComment}) {
   const panel = document.createElement('dialog');
   panel.className = 'status-transition';
   const badge = anchor.querySelector('.task-status-badge, .status-pill, .bug-field-badge');
@@ -91,7 +97,6 @@ export function openStatusTransition({anchor, options, current, members, assigne
     owner.innerHTML = renderAssignee(members.find(member => member.id === id), '未分配');
   }
   setOwner(assignee);
-  owner.disabled = !canAssign;
 
   // @Mention floating project member picker for the comment textarea
   const mentionMenu = document.createElement('div');
@@ -117,9 +122,11 @@ export function openStatusTransition({anchor, options, current, members, assigne
     const menuHeight = mentionMenu.offsetHeight || 200;
     const left = Math.max(8, Math.min(rect.left, window.innerWidth - width - 8));
     const spaceBelow = window.innerHeight - rect.bottom - 8;
-    const top = spaceBelow >= Math.min(menuHeight, 140) || rect.top < menuHeight + 12
+    const openBelow = spaceBelow >= Math.min(menuHeight, 140) || rect.top < menuHeight + 12;
+    const top = openBelow
       ? Math.min(rect.bottom + 4, window.innerHeight - menuHeight - 8)
       : Math.max(8, rect.top - menuHeight - 4);
+    mentionMenu.dataset.anchorEdge = openBelow ? 'top' : 'bottom';
     mentionMenu.style.left = `${left}px`;
     mentionMenu.style.top = `${Math.max(8, top)}px`;
   }
@@ -243,14 +250,56 @@ export function openStatusTransition({anchor, options, current, members, assigne
   });
 
   const pickerOpen = () => owner.getAttribute('aria-expanded') === 'true';
+  // A picker or a queued save created before a revocation stays invalid after re-grant.
+  let assignmentRevision = 0;
+  function assignmentGuard() {
+    const revision = assignmentRevision;
+    return () => {
+      const {editable, canAssign} = readPermissions();
+      return revision === assignmentRevision && editable && canAssign;
+    };
+  }
   owner.onclick = () => {
+    if (!syncPermissions() || owner.disabled) return;
     closeMentionMenu();
     if (pickerOpen()) return assigneePicker.close({restoreFocus:true});
-    assigneePicker.open({trigger:owner, portalHost:panel, selectedID:Number(owner.value), candidates:members, onSelect:setOwner});
+    const isCurrent = assignmentGuard();
+    assigneePicker.open({
+      trigger: owner, portalHost: panel, selectedID: Number(owner.value), candidates: members,
+      onSelect(id) {
+        if (!pickerOpen() || owner.disabled || !isCurrent()) return false;
+        setOwner(id);
+        return true;
+      },
+    });
   };
   const cancel = form.querySelector('[data-cancel]');
   let saving = false;
   let fieldsSaved = false;
+  function syncPermissions() {
+    const {editable, canAssign} = readPermissions();
+    states.disabled = saving || fieldsSaved || !editable;
+    owner.disabled = states.disabled || !canAssign;
+    if (!editable || !canAssign) {
+      assignmentRevision++;
+      if (pickerOpen()) assigneePicker.close({restoreFocus: false});
+      if (!fieldsSaved && Number(owner.value) !== assignee) setOwner(assignee);
+    }
+    comment.disabled = confirm.disabled = saving || !editable;
+    cancel.disabled = saving;
+    if (!editable) {
+      closeMentionMenu();
+      error.textContent = '编辑权限已收回，当前无法更新状态';
+      error.dataset.permission = 'true';
+      error.hidden = false;
+    } else if (error.dataset.permission) {
+      error.hidden = true;
+      delete error.dataset.permission;
+    }
+    return editable;
+  }
+  refreshOpenTransition = syncPermissions;
+  syncPermissions();
   let anchorRect = anchor.getBoundingClientRect();
   function position() {
     if (anchor.isConnected) anchorRect = anchor.getBoundingClientRect();
@@ -288,6 +337,7 @@ export function openStatusTransition({anchor, options, current, members, assigne
     }
   };
   panel.onclose = () => {
+    if (refreshOpenTransition === syncPermissions) refreshOpenTransition = null;
     closeMentionMenu();
     if (pickerOpen()) assigneePicker.close();
     window.removeEventListener('resize', position);
@@ -296,22 +346,23 @@ export function openStatusTransition({anchor, options, current, members, assigne
   };
   form.onsubmit = async event => {
     event.preventDefault();
-    if (saving) return;
+    if (saving || !syncPermissions()) return;
     closeMentionMenu();
     const selected = form.querySelector('[name="status"]:checked')?.value ?? current;
     const payload = {};
     if (selected !== current) payload.status = selected;
-    if (Number(owner.value) !== assignee) payload.assignee_id = Number(owner.value);
+    if (!owner.disabled && Number(owner.value) !== assignee) payload.assignee_id = Number(owner.value);
     saving = true;
     confirm.textContent = '保存中…';
     states.disabled = owner.disabled = comment.disabled = confirm.disabled = cancel.disabled = true;
     error.hidden = true;
     try {
+      const hasComment = Boolean(comment.value.trim());
       if (!fieldsSaved && Object.keys(payload).length) {
-        await save(payload);
-        fieldsSaved = true;
+        const saved = await save(payload, assignmentGuard(), { hasComment });
+        fieldsSaved = saved !== false;
       }
-      if (comment.value.trim()) await postComment(comment.value.trim());
+      if (hasComment) await postComment(comment.value.trim());
       panel.close();
     } catch (cause) {
       const message = cause.message === 'invalid state transition' ? '当前状态不允许此流转，请选择其他状态。' : cause.message;
@@ -321,9 +372,7 @@ export function openStatusTransition({anchor, options, current, members, assigne
     } finally {
       saving = false;
       confirm.textContent = '更新状态';
-      states.disabled = fieldsSaved;
-      owner.disabled = fieldsSaved || !canAssign;
-      comment.disabled = confirm.disabled = cancel.disabled = false;
+      syncPermissions();
     }
   };
   document.body.append(panel);

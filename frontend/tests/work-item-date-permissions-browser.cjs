@@ -5,6 +5,7 @@ const {chromium}=require('playwright');
  try{
   for(const scenario of [
    {name:'other member',id:5,role:'developer',company:'member',allowed:false,field:true},
+   {name:'creator without date access',id:3,role:'developer',company:'member',allowed:false,field:true,deadline:false},
    {name:'creator',id:3,role:'developer',company:'member',allowed:true,field:false},
    {name:'assignee',id:4,role:'developer',company:'member',allowed:true,field:false},
    {name:'project owner',id:2,role:'owner',company:'member',allowed:true,field:false},
@@ -13,7 +14,7 @@ const {chromium}=require('playwright');
    const page=await browser.newPage({viewport:{width:1700,height:1000}}),errors=[];
    page.setDefaultTimeout(7000);page.on('pageerror',e=>errors.push(e.message));
    const user={id:scenario.id,username:'fixture',display_name:scenario.name,status:'active',company_role:scenario.company};
-   const grants={'field:update':scenario.field};
+   const grants={'field:update':scenario.field,'policy:deadline':scenario.deadline??true};
    const task={id:101,project_id:1,title:'任务日期权限',status:'new',priority:'P2',created_by:3,assignee_id:4,start_date:'2099-09-01',due_date:'2099-09-10'};
    const bug={...task,id:201,title:'缺陷日期权限',severity:'major'};
    let reads=0,writes=0,reject=false;
@@ -66,9 +67,24 @@ const {chromium}=require('playwright');
      assert.equal(await detailDate.isDisabled(),false,`${scenario.name} ${kind} detail`);
      await detailDate.click();await page.locator('.global-date-panel').waitFor();await page.keyboard.press('Escape');
      await detailDate.click();await page.locator('.global-date-panel').waitFor();
-     await page.locator('[data-global-date-field="endDate"]').fill('2099/09/12');
-     await drawer.click({position:{x:100,y:30}});
+     if(scenario.company==='admin'){
+      const panel=page.locator('.global-date-panel');
+      await panel.locator('[data-global-date-field="startDate"]').click();
+      await panel.locator('[data-date="2099-09-02"]').click();
+      await panel.locator('[data-date="2099-09-12"]').click();
+      await panel.locator('.global-date-panel-specific-time-input').check();
+      await panel.locator('[data-global-date-field="endTime"]').fill('17:45');
+      await panel.locator('.global-date-panel-reminder-action').click();
+      await panel.getByRole('option',{name:'截止前 1 天 09:00'}).click();
+      assert.equal(writes,beforeWrites);
+      assert.ok(await panel.isVisible());
+      await page.locator('#'+kind+'DetailBackdrop').click({position:{x:20,y:100}});
+     }else{
+      await page.locator('[data-global-date-field="endDate"]').fill('2099/09/12');
+      await drawer.click({position:{x:100,y:30}});
+     }
      await page.locator('.global-date-panel').waitFor({state:'detached'});
+     assert.ok(await drawer.isVisible(),'first outside click must only close the date panel');
      assert(writes>beforeWrites,`${scenario.name} ${kind} must save`);
     } else if(await detailDate.count()) assert.equal(await detailDate.isDisabled(),true,`${kind} ${await detailDate.evaluate(el=>el.outerHTML)}`);
     await drawer.locator(`[data-${kind}-detail-close]`).click();

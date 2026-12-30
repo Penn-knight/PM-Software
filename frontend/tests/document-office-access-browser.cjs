@@ -17,26 +17,27 @@ async function checkCollaboratorPreview(page,kind) {
   assert.equal(await previews.count(),1);
   assert.equal(await previews.first().textContent(),'文');
   assert.equal(await previews.first().locator('img').getAttribute('src'),await page.evaluate(()=>window.ownerAvatar));
-  assert.deepEqual(await page.evaluate(()=>[window.calls.previews,window.calls.members]),[1,0],
-    'opening the main panel must join the preview and avoid loading all project members');
+  assert.deepEqual(await page.evaluate(()=>[window.calls.previews,window.calls.members]),[1,1],
+    'opening the panel must join the preview and prefetch the directory exactly once');
   await page.evaluate(()=>window.releasePreview());
   await previews.nth(1).waitFor();
   assert.equal(await previews.nth(1).textContent(),'同');
   await page.keyboard.press('Escape');
+  assert.equal(await page.evaluate(()=>window.directorySignal.aborted),true,'closing cancels the pending directory request');
 
   await page.evaluate(()=>window.holdPreview());
   await share.click();
   await previews.nth(1).waitFor();
   assert.equal(await previews.nth(1).textContent(),'同','reopen must immediately show the last successful preview');
-  assert.equal(await page.evaluate(()=>window.calls.members),0);
+  assert.equal(await page.evaluate(()=>window.calls.members),2,'reopening replaces the cancelled request');
   await page.evaluate(()=>window.releasePreview());
   await sharing.getByRole('searchbox',{name:'搜索成员'}).fill('测试');
-  await page.waitForFunction(()=>window.calls.members===1);
+  await sharing.getByText('正在加载成员…',{exact:true}).waitFor();
   await sharing.getByRole('searchbox',{name:'搜索成员'}).fill('测试成');
-  assert.equal(await page.evaluate(()=>window.calls.members),1,'keystrokes share a pending directory request');
+  assert.equal(await page.evaluate(()=>window.calls.members),2,'keystrokes share the pending directory request');
   await page.evaluate(()=>window.releaseMembers());
   await sharing.getByRole('option',{name:'测试成员'}).click();
-  await sharing.getByRole('button',{name:'添加',exact:true}).click();
+  await sharing.getByRole('button',{name:'发送',exact:true}).click();
   await sharing.getByText('已添加协作者').waitFor();
   await page.keyboard.press('Escape');
   const previousReads=await page.evaluate(()=>{
@@ -53,9 +54,20 @@ async function checkCollaboratorPreview(page,kind) {
   await manage.click();
   const member=sharing.locator('.share-member-row').filter({hasText:'测试成员'});
   await member.waitFor();
+  // Reopen from cache while an older directory snapshot is still in flight.
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  const previousDirectories=await page.evaluate(()=>{window.holdMembers();return window.calls.members;});
+  await share.click();
+  await manage.click();
+  await member.waitFor();
+  assert.equal(await page.evaluate(()=>window.calls.members),previousDirectories+1);
   await member.getByRole('button').click();
-  await sharing.getByRole('menuitem',{name:'移除直接授权'}).click();
+  await sharing.getByRole('menuitem',{name:'移除',exact:true}).click();
   await member.waitFor({state:'detached'});
+  await page.evaluate(()=>window.releaseMembers());
+  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(resolve)));
+  assert.equal(await member.count(),0,'a directory fetched before removal must not restore the removed member');
   await sharing.getByRole('button',{name:'返回分享'}).click();
   await page.keyboard.press('Escape');
   await share.click();
@@ -110,10 +122,8 @@ async function checkCollaboratorPreview(page,kind) {
         if(slowMembers)members.push({id:12,display_name:'同组成员',can_invite:true,invited:true,role:'reader'});
         let previewGate,memberGate;
         window.holdPreview=()=>{previewGate=new Promise(resolve=>{window.releasePreview=()=>{previewGate=null;resolve();};});};
-        if(slowMembers){
-          window.holdPreview();
-          memberGate=new Promise(resolve=>{window.releaseMembers=()=>{memberGate=null;resolve();};});
-        }
+        window.holdMembers=()=>{memberGate=new Promise(resolve=>{window.releaseMembers=()=>{memberGate=null;resolve();};});};
+        if(slowMembers){window.holdPreview();window.holdMembers();}
         const content = kind === 'document' ? {html:'<p>项目记录</p>',comments:[]} :
           {version:1,order:['first'],sheets:{first:{name:'数据',cells:{B3:{t:'s',v:'预算'}}}}};
         await openDocumentOffice({
@@ -122,6 +132,10 @@ async function checkCollaboratorPreview(page,kind) {
           shareURL:location.origin + '/?documentProject=1&document=' + id + '&openFile=1',
           request:async (url, options={}) => {
             if (window.role === 'denied') throw Object.assign(new Error('权限已被收回'),{status:403});
+            if (url.endsWith('/documents') && options.method==='PATCH') {
+              window.calls.renamed=options.body;
+              return {};
+            }
             if (url.endsWith('/share-link')) {
               if((options.method || 'GET')!=='GET')throw new Error('打开分享面板不应修改链接权限');
               window.calls.linkReads.push(url);
@@ -146,6 +160,7 @@ async function checkCollaboratorPreview(page,kind) {
                 return {};
               }
               const result={members:structuredClone(members)};
+              window.directorySignal=options.signal;
               if(memberGate)await memberGate;
               return result;
             }
@@ -203,10 +218,19 @@ async function checkCollaboratorPreview(page,kind) {
               left:rect.left,right:rect.right,color:css.backgroundColor,font:css.fontSize};
           }));
           assert.deepEqual(geometry.map(b=>b.name),isWord?['分享','文档模式','消息通知','更多']:['分享','消息通知','更多']);
-          assert.deepEqual(geometry.map(b=>[b.width,b.height]),isWord?[[80,32],[84,32],[26,26],[26,26]]:[[80,32],[26,26],[26,26]]);
-          assert.deepEqual(geometry.slice(1).map((b,i)=>b.left-geometry[i].right),isWord?[12,16,8]:[16,8]);
-          assert.equal(geometry[0].color,'rgb(20, 86, 240)');
-          assert.equal(geometry[0].font,'14px');
+          assert.deepEqual(geometry.map(b=>[b.width,b.height]),isWord?[[80,28],[84,28],[32,28],[32,28]]:[[80,28],[32,28],[32,28]]);
+          assert.deepEqual(geometry.slice(1).map((b,i)=>b.left-geometry[i].right),isWord?[8,8,8]:[8,8]);
+          const shareColor=await actions.evaluate(el=>{
+            const sample=document.createElement('span');
+            sample.style.backgroundColor='var(--theme-btn-bg, var(--ui-brand))';
+            el.append(sample);
+            const color=getComputedStyle(sample).backgroundColor;
+            sample.remove();
+            return color;
+          });
+          assert.notEqual(shareColor,'rgba(0, 0, 0, 0)');
+          assert.equal(geometry[0].color,shareColor);
+          assert.equal(geometry[0].font,'13px');
           assert.equal((await page.locator('.office-bar').boundingBox()).height,64);
           if (process.env.OFFICE_HEADER_SCREENSHOTS) {
             await actions.screenshot({path:path.join(process.env.OFFICE_HEADER_SCREENSHOTS,kind+'-header.png')});
@@ -225,19 +249,19 @@ async function checkCollaboratorPreview(page,kind) {
         assert.deepEqual(await page.evaluate(()=>window.calls.linkReads),
           ['/api/v1/projects/1/documents/' + (isWord?'10':'20') + '/share-link']);
         assert.equal(await sharing.locator('[data-scope]').isVisible(),false);
-        assert.equal(await sharing.getByRole('button',{name:'权限设置'}).count(),manager?1:0);
+        assert.equal(await sharing.locator('[data-settings],[data-secure-link]').count(),0);
         assert.equal(await sharing.locator('[data-access-error]').textContent(),'');
         assert.equal(await page.evaluate(()=>window.calls.copied),
           origin + '/?documentProject=1&document=' + (isWord?'10':'20') + '&openFile=1');
         if (manager) {
-          await sharing.getByRole('button',{name:'权限设置'}).click();
+          await sharing.getByRole('button',{name:'管理协作者'}).click();
           assert.ok(await sharing.getByRole('button',{name:'仅受邀成员可访问'}).isEnabled());
           await sharing.getByRole('button',{name:'返回分享'}).click();
           await sharing.getByRole('searchbox').fill('测试');
           await sharing.getByRole('option',{name:'测试成员',exact:true}).click();
-          await sharing.getByRole('button',{name:'添加',exact:true}).click();
+          await sharing.getByRole('button',{name:'发送',exact:true}).click();
           await sharing.getByText('已添加协作者').waitFor();
-          assert.deepEqual(await page.evaluate(()=>window.calls.grants), [{user_id:9,role:'reader',can_delete:false}]);
+          assert.deepEqual(await page.evaluate(()=>window.calls.grants), [{user_id:9,role:'reader',can_delete:false,notify:true}]);
           assert.equal(await sharing.locator('[data-member-retry]').isVisible(),false);
         } else {
           assert.deepEqual(await page.evaluate(()=>[window.calls.previews,window.calls.members]),[0,0]);
@@ -263,7 +287,7 @@ async function checkCollaboratorPreview(page,kind) {
           const fileMenu=page.getByRole('menu',{name:'更多操作'});
           assert.deepEqual(await fileMenu.locator('button').evaluateAll(items=>items.map(b=>b.querySelector('span').textContent)),
             ['页宽设置','演示模式','关注文档更新','关注文档评论','查找和替换','添加快捷方式到','移动到','添加到“置顶”','添加到收藏','保存为我的模板','创建副本','下载为','翻译为英语','打印','另存为版本','文档小组件','文档信息','提及的人','历史记录','历史评论','更多','删除']);
-          assert.equal(Math.round((await fileMenu.boundingBox()).width),186);
+          assert.equal(Math.round((await fileMenu.boundingBox()).width),202);
           await menuItem('页宽设置').click();
           await radio('较宽').click();
           assert.equal(await page.locator('#documentOfficeEditor').getAttribute('data-word-width'),'wide');
@@ -344,6 +368,7 @@ async function checkCollaboratorPreview(page,kind) {
         if (!isWord) {
           if (manager) {
             await page.setViewportSize({width:1258,height:893});
+            await info.evaluate(el=>Promise.all(el.getAnimations().map(animation=>animation.finished)));
             const box=await info.boundingBox();
             for(const [key,value] of Object.entries({x:209,y:165.5,width:840,height:562})) {
               assert.ok(Math.abs(box[key]-value)<=1,'document information '+key+' = '+box[key]);
@@ -397,6 +422,28 @@ async function checkCollaboratorPreview(page,kind) {
         const downloaded=await page.evaluate(()=>window.calls.downloaded);
         assert.equal(downloaded.name, isWord ? '记录.docx' : '预算.xlsx');
         await checkFileBytes(downloaded.bytes,kind,isDraft);
+        const title=page.locator('#documentOfficeName');
+        assert.equal(await title.innerText(),isWord?'记录':'预算');
+        assert.equal(await title.getAttribute('role'),manager?'button':null);
+        if(manager){
+          const ext=isWord?'.docx':'.xlsx';
+          await title.click();
+          const rename=page.getByRole('textbox',{name:'重命名文档'});
+          await rename.fill('评审.v2'+ext);
+          await rename.press('Enter');
+          await rename.waitFor({state:'detached'});
+          assert.equal(await title.innerText(),'评审.v2');
+          assert.equal(await page.evaluate(()=>window.calls.renamed.name),'评审.v2'+ext);
+          await more.click();await menuItem('创建副本').click();
+          const prompt=page.getByRole('dialog',{name:'创建副本'});
+          assert.equal(await prompt.getByRole('textbox').inputValue(),'评审.v2 - 副本');
+          await prompt.getByRole('button',{name:'取消',exact:true}).click();
+          await page.evaluate(()=>{window.calls.downloaded=null;});
+          await more.click();await menuItem('下载为').click();
+          await page.locator('[role=menu] [data-command="'+ext.slice(1)+'"]').click();
+          await page.waitForFunction(()=>window.calls.downloaded);
+          assert.equal(await page.evaluate(()=>window.calls.downloaded.name),'评审.v2'+ext);
+        }
       }
       await page.evaluate(kind=>mount(kind,'manager'),kind);
       await share.click();

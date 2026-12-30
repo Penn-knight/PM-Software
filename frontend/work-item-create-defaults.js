@@ -29,9 +29,10 @@ export function setBugCreationOptions(form) {
 export function defaultBugVersionID(options, listName) {
   const normalize = name => String(name || '').trim().replace(/版本$/, '').trim().toLowerCase();
   const list = normalize(listName);
-  const versions = Array.from(options).filter(option => Number(option.value) > 0 && !option.disabled && option.dataset.versionStatus !== 'archived');
-  const rank = option => (list && normalize(option.textContent) === list ? 2 : 0)
-    + (['', 'active'].includes(option.dataset.versionStatus || '') ? 1 : 0);
+  if (!list) return '0';
+  const versions = Array.from(options).filter(option => Number(option.value) > 0 && !option.disabled
+    && option.dataset.versionStatus !== 'archived' && normalize(option.textContent) === list);
+  const rank = option => Number(['', 'active'].includes(option.dataset.versionStatus || ''));
   versions.sort((a, b) => rank(b) - rank(a) || Number(b.value) - Number(a.value));
   return versions[0]?.value || '0';
 }

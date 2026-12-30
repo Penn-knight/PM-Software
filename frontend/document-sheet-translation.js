@@ -1,4 +1,4 @@
-import {openMacConfirm} from './mac-dialog.js?v=2';
+import {openMacConfirm} from './mac-dialog.js?v=4';
 
 const hasWords=text=>typeof text==='string' && /\p{L}/u.test(text) && !/^(?:https?:\/\/|mailto:)/i.test(text);
 const languageCode=code=>code==='zh-Hant'||/^zh-(?:TW|HK|MO)/i.test(code)?'zh-Hant':code.split('-')[0];

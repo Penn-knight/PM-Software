@@ -152,7 +152,6 @@ type dateSettingKey struct {
 
 type MemoryStore struct {
 	groupBotRecords                 map[groupBotRecordKey]groupBotRecord
-	dashboardLayouts                map[int64]DashboardLayout
 	taskDisclosures                 map[[2]int64]map[TaskDisclosure]bool
 	documentPresence                map[int64]map[documentPresenceKey]time.Time
 	documentVisits                  map[int64]map[string]documentVisit
@@ -166,6 +165,10 @@ type MemoryStore struct {
 	projectAPISettings              map[int64]map[string]string
 	taskListCollaborators           map[int64]map[int64]bool
 	taskListCollaboratorRoles       map[int64]map[int64]string
+	calendarEvents                  map[int64]domain.CalendarEvent
+	nextCalendarEventID             int64
+	projectCalendars                map[int64]domain.ProjectCalendar
+	nextProjectCalendarID           int64
 	mu                              sync.RWMutex
 	permissionMatrices              map[int64]PermissionMatrix
 	users                           map[int64]UserRecord
@@ -186,6 +189,8 @@ type MemoryStore struct {
 	taskLists                       map[int64]domain.TaskList
 	taskGroups                      map[int64]domain.TaskGroup
 	bugGroups                       map[int64]domain.BugGroup
+	lastTaskGroupID                 int64 // Never reuse deleted IDs referenced by drafts or workflow edges.
+	lastBugGroupID                  int64
 	bugLists                        map[int64]domain.BugList
 	nextBugListID                   int64
 	tasks                           map[int64]domain.Task
@@ -254,6 +259,8 @@ func NewMemoryStore() *MemoryStore {
 		dateSettings:                    make(map[dateSettingKey]domain.DateSetting),
 		dateReminderDeliveries:          make(map[int64]domain.DateReminderDelivery),
 		workCalendarDays:                make(map[string]domain.WorkCalendarDay),
+		calendarEvents:                  make(map[int64]domain.CalendarEvent),
+		projectCalendars:                make(map[int64]domain.ProjectCalendar),
 		projects:                        make(map[int64]domain.Project),
 		projectGroups:                   make(map[int64]domain.ProjectGroup),
 		projectGroupProjects:            make(map[int64]domain.ProjectGroupProject),
@@ -1555,7 +1562,6 @@ func (store *MemoryStore) DeleteProject(projectID int64, actor domain.User) (dom
 		return domain.Project{}, ErrNotFound
 	}
 	delete(store.projects, projectID)
-	delete(store.dashboardLayouts, projectID)
 	for id, member := range store.members {
 		if member.ProjectID == projectID {
 			delete(store.members, id)
@@ -2468,17 +2474,18 @@ func (store *MemoryStore) UpdateTask(taskID int64, input UpdateTaskInput, actor 
 	if !ok {
 		return domain.Task{}, ErrNotFound
 	}
-	if !store.hasProjectPermissionLocked(actor, task.ProjectID, "field:update") {
+	if input.KeepAssignee {
+		input.AssigneeID = task.AssigneeID
+	}
+	grants, err := store.projectPermissionsLocked(actor, task.ProjectID)
+	if err != nil || !grants["field:update"] || (input.AssigneeID != task.AssigneeID && !grants["task:assign"]) {
 		return domain.Task{}, ErrUnauthorized
 	}
 	if err := store.validateProjectFieldValueChangeLocked(task.ProjectID, "task", "priority", task.Priority, priority); err != nil {
 		return domain.Task{}, err
 	}
-	if input.AssigneeID != 0 {
-		assignee, ok := store.users[input.AssigneeID]
-		if !ok || (!domain.IsCompanyAdmin(assignee.User.CompanyRole) && !store.canAssignProjectUserLocked(task.ProjectID, input.AssigneeID)) {
-			return domain.Task{}, ErrUnauthorized
-		}
+	if input.AssigneeID != task.AssigneeID && input.AssigneeID != 0 && !store.canAssignProjectUserLocked(task.ProjectID, input.AssigneeID) {
+		return domain.Task{}, ErrUnauthorized
 	}
 	before := task
 	oldAssignee := task.AssigneeID
@@ -2574,7 +2581,8 @@ func (store *MemoryStore) UpdateTaskFields(taskID int64, input UpdateTaskFieldsI
 	if !ok {
 		return domain.Task{}, ErrNotFound
 	}
-	if ((input.DueDate != nil && *input.DueDate != task.DueDate) || (input.StartDate != nil && *input.StartDate != task.StartDate)) && !store.canEditWorkItemDatesLocked(actor, task.ProjectID, task.CreatedBy, task.AssigneeID) {
+	input.StartDate, input.DueDate = changedWorkItemDates(task.StartDate, task.DueDate, input.StartDate, input.DueDate)
+	if (input.StartDate != nil || input.DueDate != nil) && !store.canEditWorkItemDatesLocked(actor, task.ProjectID, task.CreatedBy, task.AssigneeID) {
 		return domain.Task{}, ErrUnauthorized
 	}
 	if !store.hasProjectPermissionLocked(actor, task.ProjectID, "field:update") {
@@ -2596,7 +2604,15 @@ func (store *MemoryStore) UpdateTaskFields(taskID int64, input UpdateTaskFieldsI
 		return domain.Task{}, errors.New("due_date must not be before start_date")
 	}
 	var statusGroup domain.TaskGroup
-	if input.Status != nil {
+	if input.Move != nil {
+		if !input.Move.matchesTask(task, input) {
+			return domain.Task{}, ErrInvalidState
+		}
+		if err := store.checkListMoveLocked("task", *input.Move); err != nil {
+			return domain.Task{}, err
+		}
+		statusGroup = store.taskGroups[input.Move.ToGroupID]
+	} else if input.Status != nil {
 		if task.TaskGroupID > 0 || strings.HasPrefix(*input.Status, "group:") {
 			if input.TaskListID != nil && *input.TaskListID != task.TaskListID {
 				return domain.Task{}, ErrInvalidState
@@ -2678,8 +2694,10 @@ func (store *MemoryStore) UpdateTaskFields(taskID int64, input UpdateTaskFieldsI
 	groupChanged := statusGroup.ID != 0 && before.TaskGroupID != statusGroup.ID
 	if groupChanged {
 		if dateReminderTaskComplete(task) {
-			completed := task.UpdatedAt
-			task.CompletedAt = &completed
+			if task.CompletedAt == nil || input.Move == nil {
+				completed := task.UpdatedAt
+				task.CompletedAt = &completed
+			}
 			store.cancelDateRemindersForEntityLocked("task", task.ID)
 		} else {
 			task.CompletedAt = nil
@@ -2811,7 +2829,8 @@ func (store *MemoryStore) UpdateTaskAssignee(taskID int64, assigneeID int64, act
 	if !ok {
 		return domain.Task{}, ErrNotFound
 	}
-	if !store.hasProjectPermissionLocked(actor, task.ProjectID, "field:update") {
+	grants, err := store.projectPermissionsLocked(actor, task.ProjectID)
+	if err != nil || !grants["field:update"] || !grants["task:assign"] {
 		return domain.Task{}, ErrUnauthorized
 	}
 	if assigneeID != 0 && !store.canAssignProjectUserLocked(task.ProjectID, assigneeID) {
@@ -3111,10 +3130,15 @@ func (store *MemoryStore) UpdateBug(bugID int64, input UpdateBugInput, actor dom
 	if !ok {
 		return domain.Bug{}, ErrNotFound
 	}
-	if input.DueDate != nil && *input.DueDate != bug.DueDate && !store.canEditWorkItemDatesLocked(actor, bug.ProjectID, bug.CreatedBy, bug.AssigneeID) {
+	input.StartDate, input.DueDate = changedWorkItemDates(bug.StartDate, bug.DueDate, input.StartDate, input.DueDate)
+	if (input.StartDate != nil || input.DueDate != nil) && !store.canEditWorkItemDatesLocked(actor, bug.ProjectID, bug.CreatedBy, bug.AssigneeID) {
 		return domain.Bug{}, ErrUnauthorized
 	}
-	if !store.hasProjectPermissionLocked(actor, bug.ProjectID, "field:update") {
+	if input.KeepAssignee {
+		input.AssigneeID = bug.AssigneeID
+	}
+	grants, err := store.projectPermissionsLocked(actor, bug.ProjectID)
+	if err != nil || !grants["field:update"] || (input.AssigneeID != bug.AssigneeID && !grants["bug:assign"]) {
 		return domain.Bug{}, ErrUnauthorized
 	}
 	fieldConfigurations := store.projectFieldConfigurationsLocked(bug.ProjectID)
@@ -3128,7 +3152,7 @@ func (store *MemoryStore) UpdateBug(bugID int64, input UpdateBugInput, actor dom
 	if err := store.validateProjectFieldValueChangeLocked(bug.ProjectID, "bug", "priority", bug.Priority, priority); err != nil {
 		return domain.Bug{}, err
 	}
-	if input.AssigneeID != 0 && !store.canAssignProjectUserLocked(bug.ProjectID, input.AssigneeID) {
+	if input.AssigneeID != bug.AssigneeID && input.AssigneeID != 0 && !store.canAssignProjectUserLocked(bug.ProjectID, input.AssigneeID) {
 		return domain.Bug{}, ErrUnauthorized
 	}
 	startDate, dueDate, err := normalizeBugUpdateDates(bug, input)
@@ -3194,6 +3218,14 @@ func (store *MemoryStore) UpdateBugStatus(bugID int64, status string, actor doma
 }
 
 func (store *MemoryStore) UpdateBugStatusAndAssignee(bugID int64, status string, assigneeID *int64, actor domain.User) (domain.Bug, error) {
+	return store.updateBugStatusAndAssignee(bugID, status, assigneeID, actor, nil)
+}
+
+func (store *MemoryStore) MoveBugToGroup(bugID int64, move ListStatusMove, assigneeID *int64, actor domain.User) (domain.Bug, error) {
+	return store.updateBugStatusAndAssignee(bugID, move.targetKey(), assigneeID, actor, &move)
+}
+
+func (store *MemoryStore) updateBugStatusAndAssignee(bugID int64, status string, assigneeID *int64, actor domain.User, move *ListStatusMove) (domain.Bug, error) {
 	status = strings.TrimSpace(status)
 	store.mu.Lock()
 	defer store.mu.Unlock()
@@ -3211,10 +3243,22 @@ func (store *MemoryStore) UpdateBugStatusAndAssignee(bugID int64, status string,
 		}
 		bug.AssigneeID = *assigneeID
 	}
+	if move != nil {
+		if !move.matches(bug.ProjectID, bug.BugListID, bug.BugGroupID, bug.Status) {
+			return domain.Bug{}, ErrInvalidState
+		}
+		if err := store.checkListMoveLocked("bug", *move); err != nil {
+			return domain.Bug{}, err
+		}
+		bug.BugListID = move.ToListID
+	}
 	updated := bug
 	var err error
 	if status != "" || assigneeID == nil {
 		updated, err = store.applyBugStatusLocked(bug, status, actor)
+	}
+	if err == nil && move != nil {
+		store.appendActivityLocked(bug.ProjectID, actor.ID, "bug", bug.ID, "bug_list_changed", formatID(move.FromListID), formatID(move.ToListID))
 	}
 	if err == nil && oldAssignee != updated.AssigneeID {
 		updated.UpdatedAt = time.Now().UTC()
@@ -3289,7 +3333,8 @@ func (store *MemoryStore) UpdateBugAssignee(bugID int64, assigneeID int64, actor
 	if !ok {
 		return domain.Bug{}, ErrNotFound
 	}
-	if !store.hasProjectPermissionLocked(actor, bug.ProjectID, "field:update") {
+	grants, err := store.projectPermissionsLocked(actor, bug.ProjectID)
+	if err != nil || !grants["field:update"] || !grants["bug:assign"] {
 		return domain.Bug{}, ErrUnauthorized
 	}
 	if assigneeID != 0 && !store.canAssignProjectUserLocked(bug.ProjectID, assigneeID) {
@@ -3364,6 +3409,24 @@ func (store *MemoryStore) createTestCaseLocked(input CreateTestCaseInput, actor 
 	if input.AssigneeID != 0 && !store.canAssignProjectUserLocked(input.ProjectID, input.AssigneeID) {
 		return domain.TestCase{}, nil, ErrUnauthorized
 	}
+	type normalizedStep struct {
+		order    int
+		action   string
+		expected string
+	}
+	normalizedSteps := make([]normalizedStep, 0, len(input.Steps))
+	for index, stepInput := range input.Steps {
+		action := strings.TrimSpace(stepInput.Action)
+		expected := strings.TrimSpace(stepInput.ExpectedResult)
+		if action == "" || expected == "" {
+			return domain.TestCase{}, nil, errors.New("step action and expected_result are required")
+		}
+		order := stepInput.StepOrder
+		if order <= 0 {
+			order = index + 1
+		}
+		normalizedSteps = append(normalizedSteps, normalizedStep{order: order, action: action, expected: expected})
+	}
 	testCase := domain.TestCase{
 		ImportModule:  input.ImportModule,
 		ImportFeature: input.ImportFeature,
@@ -3388,23 +3451,14 @@ func (store *MemoryStore) createTestCaseLocked(input CreateTestCaseInput, actor 
 	}
 	store.nextTestCaseID++
 	store.testCases[testCase.ID] = testCase
-	steps := make([]domain.TestCaseStep, 0, len(input.Steps))
-	for index, stepInput := range input.Steps {
-		action := strings.TrimSpace(stepInput.Action)
-		expected := strings.TrimSpace(stepInput.ExpectedResult)
-		if action == "" || expected == "" {
-			return domain.TestCase{}, nil, errors.New("step action and expected_result are required")
-		}
-		order := stepInput.StepOrder
-		if order <= 0 {
-			order = index + 1
-		}
+	steps := make([]domain.TestCaseStep, 0, len(normalizedSteps))
+	for _, stepInput := range normalizedSteps {
 		step := domain.TestCaseStep{
 			ID:             store.nextTestCaseStepID,
 			TestCaseID:     testCase.ID,
-			StepOrder:      order,
-			Action:         action,
-			ExpectedResult: expected,
+			StepOrder:      stepInput.order,
+			Action:         stepInput.action,
+			ExpectedResult: stepInput.expected,
 			CreatedAt:      now,
 			UpdatedAt:      now,
 		}
@@ -3442,7 +3496,7 @@ func (store *MemoryStore) UpdateTestCase(testCaseID int64, input UpdateTestCaseI
 	store.mu.Lock()
 	defer store.mu.Unlock()
 	testCase, ok := store.testCases[testCaseID]
-	if !ok {
+	if !ok || !testCase.VisibleTo(actor.ID) {
 		return domain.TestCase{}, ErrNotFound
 	}
 	if !store.canManageTestCasesLocked(actor, testCase.ProjectID) {
@@ -3450,6 +3504,9 @@ func (store *MemoryStore) UpdateTestCase(testCaseID int64, input UpdateTestCaseI
 	}
 	if input.AssigneeID != 0 && !store.canAssignProjectUserLocked(testCase.ProjectID, input.AssigneeID) {
 		return domain.TestCase{}, ErrUnauthorized
+	}
+	if testCase.PrivateGeneration() && input.AssigneeID != 0 && input.AssigneeID != actor.ID {
+		return domain.TestCase{}, ErrInvalidState
 	}
 	oldTitle := testCase.Title
 	oldAssignee := testCase.AssigneeID
@@ -3494,7 +3551,7 @@ func (store *MemoryStore) UpdateTestCaseSteps(testCaseID int64, input UpdateTest
 	store.mu.Lock()
 	defer store.mu.Unlock()
 	testCase, ok := store.testCases[testCaseID]
-	if !ok {
+	if !ok || !testCase.VisibleTo(actor.ID) {
 		return nil, ErrNotFound
 	}
 	if !store.canManageTestCasesLocked(actor, testCase.ProjectID) {
@@ -3548,7 +3605,7 @@ func (store *MemoryStore) ReviewTestCase(testCaseID int64, status string, actor 
 
 func (store *MemoryStore) reviewTestCaseLocked(testCaseID int64, status string, actor domain.User) (domain.TestCase, error) {
 	testCase, ok := store.testCases[testCaseID]
-	if !ok {
+	if !ok || !testCase.VisibleTo(actor.ID) {
 		return domain.TestCase{}, ErrNotFound
 	}
 	if !store.canManageTestCasesLocked(actor, testCase.ProjectID) {
@@ -3583,7 +3640,7 @@ func (store *MemoryStore) DeprecateTestCase(testCaseID int64, actor domain.User)
 	store.mu.Lock()
 	defer store.mu.Unlock()
 	testCase, ok := store.testCases[testCaseID]
-	if !ok {
+	if !ok || !testCase.VisibleTo(actor.ID) {
 		return domain.TestCase{}, ErrNotFound
 	}
 	if testCase.Status == domain.TestCaseStatusInLibrary && !store.hasProjectPermissionLocked(actor, testCase.ProjectID, "policy:testcase-delete") {
@@ -3610,7 +3667,7 @@ func (store *MemoryStore) AssignTestCase(testCaseID int64, assigneeID int64, act
 	store.mu.Lock()
 	defer store.mu.Unlock()
 	testCase, ok := store.testCases[testCaseID]
-	if !ok {
+	if !ok || !testCase.VisibleTo(actor.ID) {
 		return domain.TestCase{}, ErrNotFound
 	}
 	if !store.hasProjectPermissionLocked(actor, testCase.ProjectID, "testcase:assign") {
@@ -3619,6 +3676,9 @@ func (store *MemoryStore) AssignTestCase(testCaseID int64, assigneeID int64, act
 	if assigneeID != 0 && !store.canAssignProjectUserLocked(testCase.ProjectID, assigneeID) {
 		return domain.TestCase{}, ErrUnauthorized
 	}
+	if testCase.PrivateGeneration() && assigneeID != 0 && assigneeID != actor.ID {
+		return domain.TestCase{}, ErrInvalidState
+	}
 	if testCase.SourceCaseID != 0 {
 		return domain.TestCase{}, ErrInvalidState
 	}
@@ -3626,7 +3686,7 @@ func (store *MemoryStore) AssignTestCase(testCaseID int64, assigneeID int64, act
 		if assigneeID == 0 {
 			return domain.TestCase{}, ErrInvalidState
 		}
-		return store.copyTestCaseForExecutionLocked(testCase, assigneeID, actor)
+		return store.copyTestCaseForExecutionLocked(testCase, store.listTestCaseStepsLocked(testCaseID), assigneeID, actor), nil
 	}
 	old := testCase.AssigneeID
 	testCase.AssigneeID = assigneeID
@@ -3686,12 +3746,12 @@ func (store *MemoryStore) AIGenerationJobByID(id int64) (domain.AIGenerationJob,
 	return job, ok
 }
 
-func (store *MemoryStore) ListAIGenerationJobs(projectID int64) []domain.AIGenerationJob {
+func (store *MemoryStore) ListAIGenerationJobs(projectID, creatorID int64) []domain.AIGenerationJob {
 	store.mu.RLock()
 	defer store.mu.RUnlock()
 	jobs := make([]domain.AIGenerationJob, 0)
 	for _, job := range store.aiGenerationJobs {
-		if job.ProjectID == projectID {
+		if job.ProjectID == projectID && job.CreatedBy == creatorID {
 			jobs = append(jobs, job)
 		}
 	}
@@ -3808,12 +3868,12 @@ func (store *MemoryStore) UpdateTestRunStatus(testRunID int64, status string, ac
 	return run, nil
 }
 
-func (store *MemoryStore) ListTestRunResults(testRunID int64) []domain.TestRunResult {
+func (store *MemoryStore) ListTestRunResults(testRunID, viewerID int64) []domain.TestRunResult {
 	store.mu.RLock()
 	defer store.mu.RUnlock()
 	results := make([]domain.TestRunResult, 0)
 	for _, result := range store.testRunResults {
-		if result.TestRunID == testRunID {
+		if result.TestRunID == testRunID && store.testCases[result.TestCaseID].VisibleTo(viewerID) {
 			results = append(results, result)
 		}
 	}
@@ -3835,7 +3895,7 @@ func (store *MemoryStore) CreateTestRunResult(input CreateTestRunResultInput, ac
 		return domain.TestRunResult{}, ErrNotFound
 	}
 	testCase, ok := store.testCases[input.TestCaseID]
-	if !ok || testCase.ProjectID != run.ProjectID {
+	if !ok || testCase.ProjectID != run.ProjectID || testCase.PrivateGeneration() {
 		return domain.TestRunResult{}, ErrNotFound
 	}
 	if testCase.Status == domain.TestCaseStatusDeprecated {
@@ -3885,7 +3945,7 @@ func (store *MemoryStore) UpdateTestRunResult(resultID int64, input UpdateTestRu
 	store.mu.Lock()
 	defer store.mu.Unlock()
 	result, ok := store.testRunResults[resultID]
-	if !ok {
+	if !ok || !store.testCases[result.TestCaseID].VisibleTo(actor.ID) {
 		return domain.TestRunResult{}, ErrNotFound
 	}
 	run, ok := store.testRuns[result.TestRunID]
@@ -3939,7 +3999,7 @@ func (store *MemoryStore) CreateBugFromTestRunResult(resultID int64, input Creat
 		return domain.Bug{}, domain.TestRunResult{}, ErrNotFound
 	}
 	testCase, ok := store.testCases[result.TestCaseID]
-	if !ok || testCase.ProjectID != run.ProjectID {
+	if !ok || testCase.ProjectID != run.ProjectID || testCase.PrivateGeneration() {
 		return domain.Bug{}, domain.TestRunResult{}, ErrNotFound
 	}
 	if result.Result != domain.TestResultFailed {
@@ -3951,7 +4011,7 @@ func (store *MemoryStore) CreateBugFromTestRunResult(resultID int64, input Creat
 	if !store.canCreateBugLocked(actor, run.ProjectID) && actor.ID != result.ExecutorID {
 		return domain.Bug{}, domain.TestRunResult{}, ErrUnauthorized
 	}
-	if input.AssigneeID != 0 && !store.canAssignProjectUserLocked(run.ProjectID, input.AssigneeID) {
+	if input.AssigneeID != 0 && (!store.hasProjectPermissionLocked(actor, run.ProjectID, "bug:assign") || !store.canAssignProjectUserLocked(run.ProjectID, input.AssigneeID)) {
 		return domain.Bug{}, domain.TestRunResult{}, ErrUnauthorized
 	}
 	status := domain.BugStatusNew
@@ -4077,7 +4137,8 @@ func (store *MemoryStore) CreateComment(input CreateCommentInput, actor domain.U
 	if !validCommentTarget(input.TargetType) {
 		return domain.Comment{}, errors.New("invalid comment target type")
 	}
-	if !store.commentTargetExistsLocked(input.TargetType, input.TargetID, input.ProjectID) {
+	if !store.commentTargetExistsLocked(input.TargetType, input.TargetID, input.ProjectID) ||
+		!store.testEventVisibleLocked(input.TargetType, input.TargetID, actor.ID, input.ProjectID) {
 		return domain.Comment{}, ErrNotFound
 	}
 	if input.ParentID != 0 {
@@ -4195,7 +4256,8 @@ func (store *MemoryStore) CreateAttachment(input CreateAttachmentInput, actor do
 	if input.TargetType != "document" && !validCommentTarget(input.TargetType) {
 		return domain.Attachment{}, errors.New("invalid attachment target type")
 	}
-	if !store.commentTargetExistsLocked(input.TargetType, input.TargetID, input.ProjectID) {
+	if !store.commentTargetExistsLocked(input.TargetType, input.TargetID, input.ProjectID) ||
+		!store.testEventVisibleLocked(input.TargetType, input.TargetID, actor.ID, input.ProjectID) {
 		return domain.Attachment{}, ErrNotFound
 	}
 	if input.TargetType == "document" && !store.writableFolderLocked(input.ProjectID, input.DocumentPath, actor) {
@@ -4269,6 +4331,10 @@ func (store *MemoryStore) VisibleActivityLogs(projectID, userID int64) []domain.
 }
 
 func (store *MemoryStore) ProjectStats(projectID int64) domain.ProjectStats {
+	return store.projectStatsForViewer(projectID, 0)
+}
+
+func (store *MemoryStore) projectStatsForViewer(projectID, userID int64) domain.ProjectStats {
 	store.mu.RLock()
 	defer store.mu.RUnlock()
 	stats := newProjectStats(projectID)
@@ -4276,35 +4342,17 @@ func (store *MemoryStore) ProjectStats(projectID int64) domain.ProjectStats {
 		if _, deleted := store.deletedTaskIDs[task.ID]; deleted || task.ProjectID != projectID {
 			continue
 		}
-		stats.TasksTotal++
-		stats.TaskStatusDistribution[task.Status]++
-		stats.TaskReportStatuses[reportStatusKey(task.TaskListID, task.TaskGroupID, task.Status)]++
-		if task.Status == domain.TaskStatusDone || task.Status == domain.TaskStatusClosed {
-			stats.TasksDone++
-		} else {
-			stats.TasksActive++
-		}
+		countReportTasks(&stats, task.TaskListID, task.TaskGroupID, task.Status, 1)
 	}
 	for _, bug := range store.bugs {
 		if _, deleted := store.deletedBugIDs[bug.ID]; deleted || bug.ProjectID != projectID {
 			continue
 		}
-		stats.BugsTotal++
-		stats.BugStatusDistribution[bug.Status]++
-		stats.BugReportStatuses[reportStatusKey(bug.BugListID, bug.BugGroupID, bug.Status)]++
-		stats.BugSeverityDistribution[bug.Severity]++
-		if bug.Status == domain.BugStatusClosed {
-			stats.BugsClosed++
-		} else {
-			stats.BugsOpen++
-		}
-		if bug.Severity == domain.BugSeverityBlocker || bug.Severity == domain.BugSeverityCritical {
-			stats.CriticalBugs++
-		}
+		countReportBugs(&stats, bug.BugListID, bug.BugGroupID, bug.Status, bug.Severity, 1)
 	}
 	for _, testCase := range store.testCases {
-		if testCase.ProjectID == projectID {
-			countReportTestCase(&stats, testCase)
+		if testCase.ProjectID == projectID && testCase.VisibleTo(userID) {
+			countReportTestCases(&stats, testCase.SourceCaseID > 0, testCase.Status, testCase.ExecutionResult, 1)
 		}
 	}
 	runIDs := make(map[int64]bool)
@@ -4315,10 +4363,10 @@ func (store *MemoryStore) ProjectStats(projectID int64) domain.ProjectStats {
 		}
 	}
 	for _, result := range store.testRunResults {
-		if !runIDs[result.TestRunID] {
+		if !runIDs[result.TestRunID] || !store.testCases[result.TestCaseID].VisibleTo(userID) {
 			continue
 		}
-		countExecutionResult(&stats, result.Result)
+		countExecutionResults(&stats, result.Result, 1)
 	}
 	for _, log := range store.taskWorkLogs {
 		if log.ProjectID == projectID {
@@ -4679,13 +4727,17 @@ func (store *MemoryStore) listTestCaseStepsLocked(testCaseID int64) []domain.Tes
 			steps = append(steps, step)
 		}
 	}
+	sortTestCaseSteps(steps)
+	return steps
+}
+
+func sortTestCaseSteps(steps []domain.TestCaseStep) {
 	sort.Slice(steps, func(left int, right int) bool {
 		if steps[left].StepOrder != steps[right].StepOrder {
 			return steps[left].StepOrder < steps[right].StepOrder
 		}
 		return steps[left].ID < steps[right].ID
 	})
-	return steps
 }
 
 func (store *MemoryStore) appendActivityLocked(projectID int64, actorID int64, targetType string, targetID int64, action string, oldValue string, newValue string) {
@@ -5217,50 +5269,69 @@ func formatID(id int64) string {
 	return strconv.FormatInt(id, 10)
 }
 
-func reportStatusKey(listID, groupID int64, status string) string {
-	if listID > 0 {
-		return "group:" + formatID(groupID)
+func countReportTasks(stats *domain.ProjectStats, listID, groupID int64, status string, count int) {
+	stats.TasksTotal += count
+	stats.TaskStatusDistribution[status] += count
+	stats.TaskReportStatuses[domain.ReportStatus{ListID: listID, GroupID: groupID, Status: status}] += count
+	if status == domain.TaskStatusDone || status == domain.TaskStatusClosed {
+		stats.TasksDone += count
+	} else {
+		stats.TasksActive += count
 	}
-	return status
 }
 
-func countReportTestCase(stats *domain.ProjectStats, item domain.TestCase) {
-	stats.TestCasesTotal++
-	if item.SourceCaseID > 0 {
-		switch item.Status {
+func countReportBugs(stats *domain.ProjectStats, listID, groupID int64, status, severity string, count int) {
+	stats.BugsTotal += count
+	stats.BugStatusDistribution[status] += count
+	stats.BugReportStatuses[domain.ReportStatus{ListID: listID, GroupID: groupID, Status: status}] += count
+	stats.BugSeverityDistribution[severity] += count
+	if status == domain.BugStatusClosed {
+		stats.BugsClosed += count
+	} else {
+		stats.BugsOpen += count
+	}
+	if severity == domain.BugSeverityBlocker || severity == domain.BugSeverityCritical {
+		stats.CriticalBugs += count
+	}
+}
+
+func countReportTestCases(stats *domain.ProjectStats, hasSource bool, status, result string, count int) {
+	stats.TestCasesTotal += count
+	if hasSource {
+		switch status {
 		case executionPending:
-			stats.CaseExecutionStatuses[domain.TestResultNotRun]++
+			stats.CaseExecutionStatuses[domain.TestResultNotRun] += count
 		case executionCompleted:
-			if item.ExecutionResult == domain.TestResultPassed || item.ExecutionResult == domain.TestResultFailed {
-				stats.CaseExecutionStatuses[item.ExecutionResult]++
+			if result == domain.TestResultPassed || result == domain.TestResultFailed {
+				stats.CaseExecutionStatuses[result] += count
 			}
 		}
 	}
-	if item.Status == executionCompleted && item.ExecutionResult != "" {
-		countExecutionResult(stats, item.ExecutionResult)
+	if status == executionCompleted && result != "" {
+		countExecutionResults(stats, result, count)
 	}
 }
 
-func countExecutionResult(stats *domain.ProjectStats, result string) {
-	stats.TestResultsTotal++
-	stats.TestResultDistribution[result]++
+func countExecutionResults(stats *domain.ProjectStats, result string, count int) {
+	stats.TestResultsTotal += count
+	stats.TestResultDistribution[result] += count
 	switch result {
 	case domain.TestResultPassed:
-		stats.TestResultsPassed++
+		stats.TestResultsPassed += count
 	case domain.TestResultFailed:
-		stats.TestResultsFailed++
+		stats.TestResultsFailed += count
 	case domain.TestResultBlocked:
-		stats.TestResultsBlocked++
+		stats.TestResultsBlocked += count
 	case domain.TestResultSkipped:
-		stats.TestResultsSkipped++
+		stats.TestResultsSkipped += count
 	}
 }
 
 func newProjectStats(projectID int64) domain.ProjectStats {
 	return domain.ProjectStats{
 		ProjectID:               projectID,
-		TaskReportStatuses:      make(map[string]int),
-		BugReportStatuses:       make(map[string]int),
+		TaskReportStatuses:      make(map[domain.ReportStatus]int),
+		BugReportStatuses:       make(map[domain.ReportStatus]int),
 		CaseExecutionStatuses:   make(map[string]int),
 		TaskStatusDistribution:  make(map[string]int),
 		BugStatusDistribution:   make(map[string]int),
@@ -5468,6 +5539,7 @@ type CreateDateSettingInput struct {
 }
 
 type UpdateTaskInput struct {
+	KeepAssignee  bool    `json:"-"`
 	ModuleID      int64   `json:"module_id"`
 	VersionID     int64   `json:"version_id"`
 	Title         string  `json:"title"`
@@ -5482,6 +5554,7 @@ type UpdateTaskInput struct {
 }
 
 type UpdateTaskFieldsInput struct {
+	Move         *ListStatusMove `json:"-"`
 	Status       *string         `json:"status"`
 	AssigneeID   *int64          `json:"assignee_id"`
 	StartDate    *string         `json:"start_date"`
@@ -5535,6 +5608,7 @@ type CreateBugInput struct {
 }
 
 type UpdateBugInput struct {
+	KeepAssignee           bool     `json:"-"`
 	ProjectID              *int64   `json:"project_id"`
 	ModuleID               int64    `json:"module_id"`
 	FoundVersionID         int64    `json:"found_version_id"`

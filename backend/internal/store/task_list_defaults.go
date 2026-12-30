@@ -16,14 +16,9 @@ func (s *MemoryStore) seedTaskListGroupsLocked(list domain.TaskList, actor domai
 	if s.taskGroups == nil {
 		s.taskGroups = map[int64]domain.TaskGroup{}
 	}
-	nextID := int64(1)
-	for id := range s.taskGroups {
-		if id >= nextID {
-			nextID = id + 1
-		}
-	}
 	for index, name := range defaultTaskListGroups {
-		id := nextID + int64(index)
+		s.lastTaskGroupID++
+		id := s.lastTaskGroupID
 		s.taskGroups[id] = domain.TaskGroup{ID: id, ProjectID: list.ProjectID, TaskListID: list.ID, Name: name, CreatedBy: actor.ID, SortOrder: int64(index + 1)}
 	}
 }

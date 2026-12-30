@@ -1,7 +1,7 @@
 const fs = require('node:fs'), path = require('node:path'), assert = require('node:assert/strict');
 const { chromium } = require('playwright');
 (async () => {
- const browser = await chromium.launch({channel:'msedge',headless:true});
+ const browser = await chromium.launch({channel:process.env.PLAYWRIGHT_CHANNEL || 'msedge',headless:true});
  try {
   const page = await browser.newPage({viewport:{width:1800,height:1000}});
   const user = {id:1,username:'alice',company_role:'admin'};
@@ -44,14 +44,18 @@ const { chromium } = require('playwright');
   await page.locator('.rail-item[data-tab-shortcut="testcase-review"]').click();
   const pending=page.locator('#pendingReviewList'), rejected=page.locator('#rejectedReviewList');
   await pending.locator('button').first().waitFor();
+  const thumbVisible = el => {
+   const style = getComputedStyle(el,'::-webkit-scrollbar-thumb');
+   return style.backgroundImage !== 'none' || style.backgroundColor !== 'rgba(0, 0, 0, 0)';
+  };
   for (const list of [pending,rejected]) {
    assert(await list.evaluate(el=>el.clientHeight>0 && el.scrollHeight>el.clientHeight));
    await list.hover();
-   assert.notEqual(await list.evaluate(el=>getComputedStyle(el,'::-webkit-scrollbar-thumb').backgroundImage),'none');
+   assert(await list.evaluate(thumbVisible));
    await list.evaluate(el=>{el.scrollTop=100;});
    assert.equal(await list.evaluate(el=>el.scrollTop),100);
   }
-  assert.equal(await pending.evaluate(el=>getComputedStyle(el,'::-webkit-scrollbar-thumb').backgroundImage),'none');
+  assert.equal(await pending.evaluate(thumbVisible),false);
   await rejected.evaluate(el=>{el.scrollTop=0;});
   assert.equal(await pending.evaluate(el=>el.scrollTop),100);
   await page.locator('#caseReviewRows [data-case-select="1"]').check();
@@ -98,7 +102,11 @@ const { chromium } = require('playwright');
   assert.equal(await features.count(),2);
   assert.equal(await features.first().getAttribute('aria-current'),'page');
   assert.equal(await page.locator('#caseLibraryRows tr').count(),1);
+  const originalButton = await features.first().elementHandle();
   await features.last().click();
+  assert(await originalButton.evaluate(el=>el===document.querySelector('#caseLibraryModules-all button')),'changing features should reuse sidebar buttons');
+  assert.equal(await features.first().getAttribute('aria-current'),null);
+  assert.equal(await features.last().getAttribute('aria-current'),'page');
   assert.match(await page.locator('#caseLibraryRows').innerText(),/画质测试/);
   await page.locator('.rail-item[data-view="testcases"]').click();
   assert.equal(await features.first().getAttribute('aria-current'),'page');

@@ -87,12 +87,8 @@ export function separateCopiedDates(root,page){
 }
 export function insertDateReminder({page,anchor,signal}){
   if(signal?.aborted || !page?.isContentEditable || !anchor || !page.contains(anchor))return null;
-  const data=initial(),chip=dateReminderNode(data);
-  anchor.replaceChildren(chip);
-  const range=document.createRange();range.setStartAfter(chip);range.collapse(true);
-  const selection=getSelection();selection.removeAllRanges();selection.addRange(range);
-  page.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:'insertReplacementText'}));
-  chip.dispatchEvent(new CustomEvent('word-date-inserted',{bubbles:true}));
+  // Keep the blank block untouched until the user commits the date.
+  anchor.dispatchEvent(new CustomEvent('word-date-insert',{bubbles:true,detail:initial()}));
   return null;
 }
 function button(label,click){
@@ -114,7 +110,7 @@ export function mountDateReminders({page,teamContext={},changed,signal,author}){
   const {request,projectID,documentID,commitDocument}=teamContext,server=Boolean(request && projectID && documentID);
   const workspace=page.closest('.word-workspace') || page.parentElement;
   const states=new Map(),delivered=new Set();
-  let panel=null,anchor=null,currentMonth='',timer;
+  let panel=null,anchor=null,draft=null,currentMonth='',timer;
   const path=id=>'/api/v1/projects/'+projectID+'/documents/'+documentID+'/reminders/'+id;
   const writable=()=>page.isContentEditable && !workspace.classList.contains('word-suggesting');
   function state(id){if(!states.has(id))states.set(id,{version:0,pending:Promise.resolve()});return states.get(id);}
@@ -123,50 +119,106 @@ export function mountDateReminders({page,teamContext={},changed,signal,author}){
     if(area){area.textContent=message;area.hidden=!message;}
   }
   function synchronize(data,enabled){
-    const local=state(data.id);local.subscribed=enabled;
-    if(!server)return;
+    const local=state(data.id);
+    if(enabled!==undefined)local.subscribed=enabled;
     const version=++local.version;
     local.pending=local.pending.catch(()=>{}).then(async()=>{
+      // A date can be committed before the personal subscription GET returns.
+      if(enabled===undefined){
+        await local.reading;
+        if(!local.subscribed)return;
+        enabled=true;
+      }
       if(version!==local.version || signal.aborted)return;
       if(commitDocument && !(await commitDocument()))throw Error('文档尚未保存，提醒未更新');
       if(version!==local.version || signal.aborted)return;
       const at=new Date(dateReminderTrigger(data)).toISOString();
       await request(path(data.id),enabled?{method:'PUT',body:{remind_at:at},signal}:{method:'DELETE',signal});
-      if(version===local.version){local.error='';if(anchor?.dataset.wordDate && JSON.parse(anchor.dataset.wordDate).id===data.id)presentState();}
+      if(version===local.version){local.error='';if(draft?.data.id===data.id)presentState();}
     }).catch(error=>{
       if(signal.aborted || version!==local.version)return;
-      local.error=error.message || '提醒未更新';if(anchor && JSON.parse(anchor.dataset.wordDate).id===data.id)draw(false);
+      local.error=error.message || '提醒未更新';if(draft?.data.id===data.id)draw(false);
     });
   }
-  function close(){panel?.remove();panel=null;anchor=null;}
+  function close(){panel?.remove();panel=null;anchor=null;draft=null;}
+  function commit(){
+    if(!anchor?.isConnected || !page.contains(anchor)){close();return;}
+    const clock=panel.querySelector('input[type=time]');
+    // pointerdown precedes blur/change for a focused time input.
+    if(clock && !clock.disabled && clock.value!==draft.data.time){
+      const value=parseDateReminder({...draft.data,time:clock.value});
+      if(!value){presentState('请填写有效的时间');return;}
+      draft.data=value;
+    }
+    const {data,original,inserted,subscription}=draft;
+    const updated=inserted || JSON.stringify(data)!==JSON.stringify(original);
+    if(updated){
+      if(!writable()){close();return;}
+      if(inserted){
+        if(anchor.textContent.trim() || [...anchor.children].some(node=>!node.matches('br'))){close();return;}
+        const chip=paint(document.createElement('span'),data,true);
+        anchor.replaceChildren(chip);
+        const range=document.createRange();range.setStartAfter(chip);range.collapse(true);
+        const selection=getSelection();selection.removeAllRanges();selection.addRange(range);
+        page.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:'insertReplacementText'}));
+      }else{
+        paint(anchor,data,true);changed({target:anchor});
+      }
+      schedule();
+    }
+    const local=state(data.id);
+    const toggled=subscription!==undefined && subscription!==local.subscribed;
+    if(server && (toggled || (updated && local.subscribed!==false))){
+      synchronize(data,subscription ?? local.subscribed);
+    }
+    close();
+  }
   function buttonDay(text,day,choose){
     const b=button(text,choose);b.dataset.day=day;b.setAttribute('aria-label',day);return b;
   }
   function draw(focus=false,focusDay=''){
     if(!anchor?.isConnected){close();return;}
-    const data=parseDateReminder(anchor.dataset.wordDate);if(!data){close();return;}
-    const local=state(data.id),enabled=local.subscribed ?? data.reminder,editable=writable();
+    const {data}=draft;
+    const local=state(data.id),enabled=draft.subscription ?? local.subscribed ?? data.reminder,editable=writable();
     const [year,month]=dateParts(currentMonth);
     const previous=panel.contains(document.activeElement)?document.activeElement:null;
-    const paintChange=next=>{
+    const updateDraft=(next,redraw=true)=>{
       if(!editable || !writable() || !page.contains(anchor))return;
-      const value=parseDateReminder({...data,...next});
+      const value=parseDateReminder({...draft.data,...next});
       if(!value){presentState('这个时间在所选时区不存在');return;}
-      paint(anchor,value,true);changed();
-      if('reminder' in next || local.subscribed===true || !server)synchronize(value,'reminder' in next?next.reminder:enabled);
-      currentMonth=value.day;draw();schedule();
+      draft.data=value;
+      if(redraw){currentMonth=value.day;draw();}
+      else presentState(local.error);
     };
-    const arrow=(text,delta)=>{
-      const b=button(text,()=>{currentMonth=calendarDate(year,month-1+delta,1);draw();});
+    const navSVG = pathD => {
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('viewBox', '0 0 16 16');
+      svg.setAttribute('width', '14');
+      svg.setAttribute('height', '14');
+      svg.setAttribute('fill', 'none');
+      svg.setAttribute('stroke', 'currentColor');
+      svg.setAttribute('stroke-width', '1.65');
+      svg.setAttribute('stroke-linecap', 'round');
+      svg.setAttribute('stroke-linejoin', 'round');
+      svg.setAttribute('aria-hidden', 'true');
+      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      path.setAttribute('d', pathD);
+      svg.appendChild(path);
+      return svg;
+    };
+    const arrow=(delta)=>{
+      const b=button('',()=>{currentMonth=calendarDate(year,month-1+delta,1);draw();});
+      b.className='word-date-nav';
+      b.append(navSVG(delta<0?'M10.25 3.75 5.75 8l4.5 4.25':'M5.75 3.75 10.25 8l-4.5 4.25'));
       b.setAttribute('aria-label',delta<0?'上个月':'下个月');return b;
     };
     const monthBar=document.createElement('header'),caption=document.createElement('strong');caption.textContent=year+'年'+month+'月';
-    const dismiss=button('×',close);dismiss.setAttribute('aria-label','关闭');monthBar.append(arrow('‹',-1),caption,arrow('›',1),dismiss);
+    const dismiss=button('',close);dismiss.className='word-date-nav';dismiss.append(navSVG('M4.5 4.5 11.5 11.5M11.5 4.5 4.5 11.5'));dismiss.setAttribute('aria-label','关闭');monthBar.append(arrow(-1),caption,arrow(1),dismiss);
     const grid=document.createElement('div');grid.className='word-date-grid';
     for(const day of '日一二三四五六'){const label=document.createElement('small');label.textContent=day;grid.append(label);}
     const first=calendarDate(year,month-1,1),start=addDays(first,-new Date(first).getUTCDay());
     for(let index=0;index<42;index++){
-      const day=addDays(start,index),b=buttonDay(String(Number(day.slice(-2))),day,()=>paintChange({day}));
+      const day=addDays(start,index),b=buttonDay(String(Number(day.slice(-2))),day,()=>updateDraft({day}));
       b.disabled=!editable;b.classList.toggle('other-month',Number(day.slice(5,7))!==month);
       const selected=day===data.day;
       b.setAttribute('aria-pressed',String(selected));
@@ -184,23 +236,23 @@ export function mountDateReminders({page,teamContext={},changed,signal,author}){
       box.type='checkbox';box.checked=checked;box.disabled=!available;box.onchange=()=>set(box.checked);
       name.append(box,label);row.append(name);fields.append(row);return row;
     }
-    const timeRow=check('设置时间',data.withTime,withTime=>paintChange({withTime}));
+    const timeRow=check('设置时间',data.withTime,withTime=>updateDraft({withTime}));
     if(data.withTime){
       const clock=document.createElement('input');clock.type='time';clock.value=data.time;clock.disabled=!editable;clock.setAttribute('aria-label','时间');
-      clock.onchange=()=>{if(clock.value)paintChange({time:clock.value});};timeRow.append(clock);
+      clock.oninput=()=>{if(clock.value)updateDraft({time:clock.value},false);};timeRow.append(clock);
     }
     const alarmRow=check('提醒',enabled,reminder=>{
-      if(server){synchronize(data,reminder);draw();}
-      else paintChange({reminder});
+      if(server){draft.subscription=reminder;draw();}
+      else updateDraft({reminder});
     },server || editable);
     if(enabled){
       const prior=document.createElement('select');prior.setAttribute('aria-label','提醒时机');prior.disabled=!editable;
       for(const [minutes,label] of (data.withTime?periods:allDayPeriods))prior.append(new Option(label,String(minutes)));
-      prior.value=String(data.offset);prior.onchange=()=>paintChange({offset:Number(prior.value)});alarmRow.append(prior);
+      prior.value=String(data.offset);prior.onchange=()=>updateDraft({offset:Number(prior.value)});alarmRow.append(prior);
     }
     const status=document.createElement('div');status.setAttribute('role','status');
-    const retry=button('重试',()=>{local.error='';synchronize(data,enabled);draw();});retry.hidden=!local.error || !(editable || server);
-    const download=button('添加到日历',()=>downloadDate(data,enabled));download.className='word-date-download';
+    const retry=button('重试',()=>{local.error='';synchronize(draft.original,local.subscribed);draw();});retry.hidden=!local.error || !server;
+    const download=button('添加到日历',()=>downloadDate(draft.data,enabled));download.className='word-date-download';
     const recipient=document.createElement('small');recipient.className='word-date-recipient';recipient.hidden=!enabled || !author;
     if(!recipient.hidden)recipient.textContent='提醒：'+author;
     panel.replaceChildren(monthBar,grid,fields,recipient,status,retry,download);presentState(local.error);
@@ -215,30 +267,34 @@ export function mountDateReminders({page,teamContext={},changed,signal,author}){
       replacement?.focus({preventScroll:true});
     }
   }
-  function open(chip,inserted=false){
-    close();const data=parseDateReminder(chip.dataset.wordDate);if(!data)return;
+  function open(chip,initialData){
+    if(anchor===chip)return;
+    close();const data=parseDateReminder(initialData ?? chip.dataset.wordDate);if(!data)return;
+    draft={data,original:data,inserted:Boolean(initialData),subscription:server?initialData?.reminder:undefined};
     anchor=chip;currentMonth=data.day;
     panel=document.createElement('div');panel.className='word-date-panel';panel.setAttribute('role','dialog');panel.setAttribute('aria-label','日期提醒');
     panel.popover='manual';workspace.append(panel);panel.showPopover();
     const local=state(data.id);
-    if(inserted)synchronize(data,data.reminder);
-    else if(server && local.subscribed===undefined){
-      const version=local.version;
-      void request(path(data.id),{cache:'no-store',signal}).then(result=>{
-        if(version!==local.version || signal.aborted)return;
+    if(!initialData && server && local.subscribed===undefined && !local.reading){
+      local.reading=request(path(data.id),{cache:'no-store',signal}).then(result=>{
+        if(local.subscribed!==undefined || signal.aborted)return;
         local.subscribed=Boolean(result?.remind_at);
-        if(anchor===chip)draw();
-      }).catch(error=>{if(!signal.aborted && anchor===chip)presentState(error.message || '提醒状态暂时无法读取');});
+        if(draft?.data.id===data.id && draft.subscription===undefined)draw();
+      }).catch(error=>{if(!signal.aborted && anchor===chip)presentState(error.message || '提醒状态暂时无法读取');})
+        .finally(()=>{local.reading=null;});
     }
     draw(true);
   }
-  page.addEventListener('word-date-inserted',event=>open(event.target,true),{signal});
+  page.addEventListener('word-date-insert',event=>open(event.target,event.detail),{signal});
   page.addEventListener('click',event=>{const chip=event.target.closest(selector);if(chip)open(chip);},{signal});
   page.addEventListener('keydown',event=>{
     const chip=event.target.closest(selector);
     if(chip && ['Enter',' '].includes(event.key)){event.preventDefault();open(chip);}
   },{signal});
-  document.addEventListener('pointerdown',event=>{if(panel && !panel.contains(event.target) && event.target!==anchor)close();},{signal});
+  document.addEventListener('pointerdown',event=>{
+    if(!panel || event.button!==0 || panel.contains(event.target))return;
+    if(draft.inserted || !anchor.contains(event.target))commit();
+  },{signal,capture:true});
   document.addEventListener('keydown',event=>{
     if(panel && event.key==='Escape'){event.preventDefault();event.stopPropagation();const chip=anchor;close();chip?.focus({preventScroll:true});}
   },{signal,capture:true});

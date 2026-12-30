@@ -2,6 +2,7 @@ package app
 
 import (
 	"errors"
+	"io"
 	"net/http"
 	"path/filepath"
 	"strconv"
@@ -147,11 +148,10 @@ func (app *App) projectDocuments(w http.ResponseWriter, r *http.Request, project
 		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
-	replaceID := int64(0)
-	expectedKey := ""
+	target := domain.Attachment{ProjectID: projectID}
+	var canReplaceShortcut bool
 	if raw := r.URL.Query().Get("replace_id"); raw != "" {
-		var err error
-		replaceID, err = strconv.ParseInt(raw, 10, 64)
+		replaceID, err := strconv.ParseInt(raw, 10, 64)
 		if err != nil || replaceID <= 0 {
 			writeError(w, http.StatusBadRequest, "invalid replace_id")
 			return
@@ -164,19 +164,21 @@ func (app *App) projectDocuments(w http.ResponseWriter, r *http.Request, project
 			writeError(w, http.StatusForbidden, "document update access required")
 			return
 		}
-		expectedKey = file.Item.StorageKey
+		target = file.Item
+		canReplaceShortcut = target.UploadedBy == user.ID && file.Access.CanManage
 	}
 	path, validFolder := documentFolder(r.URL.Query().Get("folder"))
 	if !validFolder {
 		writeError(w, http.StatusBadRequest, "invalid document folder")
 		return
 	}
-	if replaceID == 0 {
+	if target.ID == 0 {
 		var ok bool
 		path, ok = app.resolveDocumentFolder(w, projectID, path, user)
 		if !ok || !app.documentDestination(w, projectID, path, user) {
 			return
 		}
+		target.DocumentPath = path
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, maxMultipartUploadSize)
 	defer func() {
@@ -193,20 +195,79 @@ func (app *App) projectDocuments(w http.ResponseWriter, r *http.Request, project
 		writeError(w, http.StatusBadRequest, "one file is required")
 		return
 	}
-	if replaceID != 0 {
-		item, _ := app.store.AttachmentByID(replaceID)
-		if !strings.EqualFold(filepath.Ext(item.FileName), filepath.Ext(headers[0].Filename)) {
-			writeError(w, http.StatusBadRequest, "请选择与原文件相同格式的文件")
+	header := headers[0]
+	if target.ID == 0 {
+		target.FileName = filepath.Base(strings.ReplaceAll(strings.TrimSpace(header.Filename), "\\", "/"))
+	} else if !strings.EqualFold(filepath.Ext(target.FileName), filepath.Ext(header.Filename)) {
+		// An uploader may already have the original Office export on disk.
+		// Keep its local shortcut's ID, name, permissions and history.
+		if format, ok := editableFileFormat(header.Filename); ok && isInternetShortcut(target.FileName) {
+			if !canReplaceShortcut {
+				writeError(w, http.StatusForbidden, "请由原上传者替换快捷方式")
+				return
+			}
+			source, err := header.Open()
+			if err != nil {
+				writeError(w, http.StatusBadRequest, "无法读取上传的文件")
+				return
+			}
+			content, err := io.ReadAll(source)
+			closeErr := source.Close()
+			if err != nil || closeErr != nil || format.validateFile(content) != nil {
+				writeError(w, http.StatusBadRequest, "请选择有效的 DOCX 文档或 XLSX 表格，原快捷方式已保留")
+				return
+			}
+			name := strings.TrimSuffix(target.FileName, filepath.Ext(target.FileName)) + format.extension
+			app.saveImportedOffice(w, r, user, target, name, format, content, "office")
+			return
+		}
+		writeError(w, http.StatusBadRequest, "请选择与原文件相同格式的文件")
+		return
+	}
+	if isInternetShortcut(target.FileName) {
+		source, err := header.Open()
+		if err != nil {
+			writeError(w, http.StatusBadRequest, "无法读取快捷方式")
+			return
+		}
+		if app.importFeishuShortcut(w, r, user, target, source) {
 			return
 		}
 	}
-	staged, status, message := app.stageAttachment(headers[0], projectID, projectID)
+	staged, status, message := app.stageAttachment(header, projectID, projectID)
 	if status != 0 {
 		writeError(w, status, message)
 		return
 	}
-	if replaceID != 0 {
-		err := app.store.ReplaceDocument(projectID, replaceID, expectedKey, store.CreateAttachmentInput{StorageKey: staged.Input.StorageKey, FileSize: staged.Input.FileSize, ContentType: staged.Input.ContentType}, user)
+	app.saveProjectDocument(w, r, user, target, staged, "")
+}
+
+func (app *App) saveImportedOffice(w http.ResponseWriter, r *http.Request, user domain.User, target domain.Attachment, name string, format nativeDocumentFormat, content []byte, source string) {
+	staged, status, message := app.stageAttachmentBytes(name, content, target.ProjectID, target.ProjectID)
+	if status != 0 {
+		writeError(w, status, message)
+		return
+	}
+	staged.Input.ContentType = format.mime
+	app.saveProjectDocument(w, r, user, target, staged, source)
+}
+
+func (app *App) saveProjectDocument(w http.ResponseWriter, r *http.Request, user domain.User, target domain.Attachment, staged stagedAttachment, importedFrom string) {
+	projectID := target.ProjectID
+	input := store.CreateAttachmentInput{
+		ProjectID: projectID, TargetType: "document", TargetID: projectID, DocumentPath: target.DocumentPath,
+		FileName: staged.Input.FileName, FileSize: staged.Input.FileSize, ContentType: staged.Input.ContentType, StorageKey: staged.Input.StorageKey,
+	}
+	response := map[string]any{}
+	if importedFrom != "" {
+		response["imported_from"] = importedFrom
+	}
+	if target.ID != 0 {
+		replace := app.store.ReplaceDocument
+		if importedFrom != "" {
+			replace = app.store.ImportDocumentShortcut
+		}
+		err := replace(projectID, target.ID, target.StorageKey, input, user)
 		if err != nil {
 			if errors.Is(err, store.ErrVersionConflict) || errors.Is(err, store.ErrNotFound) || errors.Is(err, store.ErrUnauthorized) {
 				staged.cleanup()
@@ -214,15 +275,13 @@ func (app *App) projectDocuments(w http.ResponseWriter, r *http.Request, project
 			writeStoreError(w, err)
 			return
 		}
-		attachment, _ := app.store.AttachmentByID(replaceID)
+		attachment, _ := app.store.AttachmentByID(target.ID)
 		attachment.DocumentPath = ""
-		writeJSON(w, http.StatusOK, map[string]any{"attachment": attachment})
+		response["attachment"] = attachment
+		writeJSON(w, http.StatusOK, response)
 		return
 	}
-	attachment, err := app.store.CreateAttachment(store.CreateAttachmentInput{
-		ProjectID: projectID, TargetType: "document", TargetID: projectID, DocumentPath: path,
-		FileName: staged.Input.FileName, FileSize: staged.Input.FileSize, ContentType: staged.Input.ContentType, StorageKey: staged.Input.StorageKey,
-	}, user)
+	attachment, err := app.store.CreateAttachment(input, user)
 	if err != nil {
 		staged.cleanup()
 		writeStoreError(w, err)
@@ -232,5 +291,6 @@ func (app *App) projectDocuments(w http.ResponseWriter, r *http.Request, project
 	if attachment.DocumentPath == "" {
 		attachment.DocumentPath = "project"
 	}
-	writeJSON(w, http.StatusCreated, map[string]any{"attachment": attachment})
+	response["attachment"] = attachment
+	writeJSON(w, http.StatusCreated, response)
 }

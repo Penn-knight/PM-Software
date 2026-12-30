@@ -19,7 +19,7 @@ export function shouldEnhanceCompactDropdown(select) {
 export function compactDropdownOptions(select) {
   return [...(select?.options || [])].map(option => ({
     value: String(option.value ?? ""),
-    label: String(option.textContent ?? "").trim(),
+    label: (select?.name === "priority" && ({ P0: "紧急", P1: "高", P2: "中", P3: "低", P4: "最低" })[String(option.value ?? "")] && String(option.textContent ?? "").trim() === String(option.value ?? "")) ? ({ P0: "紧急", P1: "高", P2: "中", P3: "低", P4: "最低" })[String(option.value ?? "")] : String(option.textContent ?? "").trim(),
     selected: Boolean(option.selected),
     disabled: Boolean(option.disabled),
   }));
@@ -53,7 +53,7 @@ export function computeCompactDropdownMenuWidth({
 let compactDropdownID = 0;
 
 function selectedLabel(select) {
-  const selected = [...select.selectedOptions].map(option => option.textContent.trim()).filter(Boolean);
+  const selected = [...select.selectedOptions].map(option => { const t = option.textContent.trim(); const v = String(option.value ?? ""); const m = { P0: "紧急", P1: "高", P2: "中", P3: "低", P4: "最低" }; return select?.name === "priority" && m[v] && t === v ? m[v] : t; }).filter(Boolean);
   if (selected.length) return selected.join("、");
   const placeholder = select.dataset.placeholder || [...select.options].find(option => option.value === "")?.textContent;
   return String(placeholder || "请选择").trim();
@@ -163,6 +163,7 @@ export function mountCompactDropdowns(root = document) {
       trigger.dataset.value = select.multiple ? "" : String(select.selectedOptions[0]?.value ?? "");
       trigger.title = triggerLabel.textContent;
       trigger.disabled = select.disabled;
+      if (select.disabled) close();
       trigger.setAttribute("aria-required", select.required ? "true" : "false");
       menu.setAttribute("aria-multiselectable", select.multiple ? "true" : "false");
       menu.replaceChildren();
@@ -229,7 +230,7 @@ export function mountCompactDropdowns(root = document) {
     };
 
     const open = ({ focusSelected = false } = {}) => {
-      if (select.disabled) return;
+      if (select.disabled || !select.isConnected) return close();
       if (openController && openController !== controller) openController.close();
       const menuHost = select.closest("dialog") || ownerDocument.body;
       if (menu.parentElement !== menuHost) menuHost.append(menu);
@@ -245,6 +246,7 @@ export function mountCompactDropdowns(root = document) {
     };
 
     const choose = optionButton => {
+      if (menu.hidden || select.disabled || !select.isConnected) return close();
       const index = Number(optionButton?.dataset.optionIndex);
       const sourceOption = select.options[index];
       if (!sourceOption || sourceOption.disabled) return;

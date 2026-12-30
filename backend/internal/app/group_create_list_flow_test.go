@@ -12,6 +12,57 @@ import (
 	"project-management-system/backend/internal/store"
 )
 
+func TestGroupBugVersionOnlyFollowsMatchingListUntilEdited(t *testing.T) {
+	app, data, _ := groupFlowFixture(t)
+	owner, _ := data.UserByID(2)
+	folder, err := data.CreateBugList(store.CreateTaskListInput{ProjectID: 1, Name: "2026"}, owner)
+	if err != nil {
+		t.Fatal(err)
+	}
+	newList := func(name string) groupCreateList {
+		t.Helper()
+		list, err := data.CreateBugList(store.CreateTaskListInput{ProjectID: 1, ParentID: folder.ID, Name: name}, owner)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return groupCreateList{ID: list.ID, Name: list.Name}
+	}
+	first, second := newList("1.8.0.0"), newList("1.9.0.0")
+	draft, err := app.buildGroupCreateDraft(1, owner, "bug", "版本测试", first)
+	if err != nil || draft.Bug.FoundVersionID != 0 {
+		t.Fatalf("unexpected default with demo data: %v %v", draft, err)
+	}
+	menu, err := app.groupDraftEditMenu(1, owner, "bug", first.ID, draft)
+	if err != nil || !strings.Contains(menu, "版本：-空-") || strings.Contains(menu, "v0.1") {
+		t.Fatalf("empty version in draft: %s, %v", menu, err)
+	}
+	version, err := data.CreateVersion(store.CreateVersionInput{ProjectID: 1, Name: second.Name}, owner)
+	if err != nil {
+		t.Fatal(err)
+	}
+	switchList := func(list groupCreateList, want int64) {
+		t.Helper()
+		app.syncGroupCreateDraftList(1, owner, "bug", draft, list)
+		if got := draft.Bug.FoundVersionID; got != want {
+			t.Fatalf("list %s: got %d, want %d", list.Name, got, want)
+		}
+	}
+	switchList(second, version.ID)
+	switchList(first, 0)
+	for _, edit := range []string{"版本=" + version.Name, "版本=清空"} {
+		cmd := groupWorkCommand{Kind: "bug", Draft: draft}
+		if problem, err := app.applyGroupDraftEdits(1, owner, &cmd, nil, []string{edit}); problem != "" || err != nil {
+			t.Fatalf("%s: %s %v", edit, problem, err)
+		}
+		if edit == "版本=清空" {
+			switchList(second, 0)
+		} else {
+			switchList(second, version.ID)
+			switchList(first, version.ID)
+		}
+	}
+}
+
 func TestGroupCreateChoosesListInAutoMode(t *testing.T) {
 	app, data, _ := groupFlowFixture(t)
 	owner, _ := data.UserByID(2)

@@ -40,16 +40,20 @@ const {chromium}=require('playwright');
     const entry=name=>page.getByRole('menuitem',{name,exact:true});
     await more.click();
     const menuBox=await menu.boundingBox();
-    assert.equal(menuBox.width,175);
-    assert.equal(menuBox.height,631);
-    assert.equal(await entry('关注文档更新').locator('svg').evaluate(icon=>getComputedStyle(icon).color),'rgb(100, 106, 115)');
+    assert.equal(menuBox.width,202);
+    for(const row of await menu.getByRole('menuitem').evaluateAll(items=>items.map(item=>{
+      const style=getComputedStyle(item),icon=item.querySelector('svg');
+      return [item.offsetHeight,style.fontSize,style.paddingLeft,style.paddingRight,style.columnGap,
+        icon.getBoundingClientRect().width,item.querySelector('span').getBoundingClientRect().left-item.getBoundingClientRect().left];
+    })))assert.deepEqual(row,[32,'14px','10px','10px','10px',16,36]);
+    assert.equal(await entry('关注文档更新').locator('svg').evaluate(icon=>getComputedStyle(icon).color),'rgb(71, 85, 105)');
     assert.deepEqual(await menu.getByRole('menuitem').allTextContents(),['关注文档更新','添加快捷方式到','移动到','添加到“置顶”','添加到收藏','保存为我的模板','创建副本','下载为','翻译为','打印','另存为版本','文档信息','提及的人','历史记录','历史评论','举报','删除']);
     await entry('关注文档更新').click();await more.click();
     assert.equal(await menu.getByRole('switch').getAttribute('aria-checked'),'true');
     await entry('下载为').focus();await page.keyboard.press('ArrowRight');
     const downloadMenu=await page.getByRole('menu',{name:'下载为',exact:true}).boundingBox();
-    assert.equal(downloadMenu.width,193);
-    assert.equal(downloadMenu.height,174);
+    assert.equal(downloadMenu.width,202);
+    assert.equal((await entry('本地 Excel 表格(.xlsx)').boundingBox()).height,32);
     assert.equal(await entry('本地 Excel 表格(.xlsx)').evaluate(n=>n===document.activeElement),true);
     const pending=page.waitForEvent('download');await entry('本地 CSV 文件(.csv)').click();
     const csv=await pending;assert.equal(csv.suggestedFilename(),'发布清单.csv');

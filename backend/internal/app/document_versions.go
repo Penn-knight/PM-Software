@@ -102,6 +102,10 @@ func (app *App) documentVersions(w http.ResponseWriter, r *http.Request, project
 		app.streamAttachment(w, r, domain.Attachment{ID: id, FileName: version.FileName, ContentType: version.ContentType, StorageKey: version.StorageKey})
 		return
 	}
+	if isInternetShortcut(version.FileName) != isInternetShortcut(item.FileName) {
+		writeError(w, http.StatusConflict, "快捷方式与文档格式不同，请下载历史文件")
+		return
+	}
 	var input struct {
 		Revision string `json:"revision"`
 	}

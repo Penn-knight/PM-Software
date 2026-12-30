@@ -37,17 +37,23 @@ func taskCreationStatusGroup(groups []domain.TaskGroup, groupID int64, status st
 // Groups are the identity of task statuses. Familiar names retain their
 // completion/reporting semantics; arbitrary names retain a stable group ID.
 func taskGroupStatus(group domain.TaskGroup) string {
+	return ListGroupStatus(group.ID, group.Name)
+}
+
+// ListGroupStatus resolves a list group's current meaning without changing
+// the stored status of its items. Unknown names retain their group identity.
+func ListGroupStatus(id int64, label string) string {
 	name := strings.Map(func(r rune) rune {
 		if unicode.IsLetter(r) || unicode.IsDigit(r) {
 			return r
 		}
 		return -1
-	}, group.Name)
+	}, label)
 	known := map[string]string{"待开始": "new", "未开始": "new", "新建": "new", "进行中": "in_progress", "处理中": "in_progress", "已解决": "fixed", "已验收": "verified", "已完成": "done", "已关闭": "closed", "延期中": "deferred", "延期": "deferred", "重新激活": "reopened", "已驳回": "rejected"}
 	if status := known[name]; status != "" {
 		return status
 	}
-	return fmt.Sprintf("group:%d", group.ID)
+	return fmt.Sprintf("group:%d", id)
 }
 
 func parseTaskGroupStatus(value string) (int64, error) {

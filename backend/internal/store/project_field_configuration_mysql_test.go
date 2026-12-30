@@ -451,6 +451,55 @@ func TestProjectFieldConfigurationMySQLUsageSQLCoversEveryField(t *testing.T) {
 	}
 }
 
+func TestProjectFieldConfigurationLegacyBugSeverity(t *testing.T) {
+	for _, tc := range []struct{ name, blocker, critical, want string }{
+		{"legacy", "阻塞", "严重", "致命"},
+		{"custom", "无法使用", "严重", "无法使用"},
+		{"name in use", "阻塞", "致命", "阻塞"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			saved, ok := findProjectFieldConfiguration(DefaultProjectFieldConfigurations(1), "bug", "severity")
+			if !ok || saved.Options[0].ID != domain.BugSeverityBlocker {
+				t.Fatal("missing built-in severity")
+			}
+			saved.Version = 3
+			saved.Options[0].Label, saved.Options[0].Color = tc.blocker, "purple"
+			saved.Options[1].Label = tc.critical
+			want := cloneProjectFieldConfiguration(saved)
+			want.Options[0].Label = tc.want
+			check := func(got domain.ProjectFieldConfiguration, err error) {
+				t.Helper()
+				if err != nil || got.Version != saved.Version || !reflect.DeepEqual(got.Options, want.Options) {
+					t.Fatalf("unexpected severity options %+v, err %v", got, err)
+				}
+			}
+
+			s := NewMemoryStore()
+			key := projectFieldConfigurationStorageKey(1, "bug", "severity")
+			s.projectFieldConfigurations[key] = saved
+			actor, _ := s.UserByID(2)
+			configs, err := s.ListProjectFieldConfigurations(1, actor)
+			current, _ := findProjectFieldConfiguration(configs, "bug", "severity")
+			check(current, err)
+			if s.projectFieldConfigurations[key].Options[0].Label != tc.blocker {
+				t.Fatal("reading the configuration mutated stored data")
+			}
+
+			raw, err := json.Marshal(saved.Options)
+			if err != nil {
+				t.Fatal(err)
+			}
+			row := map[string]string{
+				"project_id": "1", "target": "bug", "field_key": "severity", "field_type": saved.FieldType,
+				"version": "3", "options": string(raw), "updated_by": "2",
+			}
+			check(projectFieldConfigurationResultFromRow(row))
+			row["created_at"], row["updated_at"] = "2026-09-01 08:00:00", "2026-09-01 09:00:00"
+			check(projectFieldConfigurationFromRow(row))
+		})
+	}
+}
+
 func TestProjectFieldConfigurationFromRowStrict(t *testing.T) {
 	configuration := DefaultProjectFieldConfigurations(7)[1]
 	options, _ := json.Marshal(configuration.Options)

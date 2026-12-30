@@ -1,6 +1,6 @@
-import { caseRemark, renderReviewPriority } from './test-case-review.js?v=19';
+import { caseRemark, renderReviewPriority } from './test-case-review.js?v=21';
 
-function openActionDialog({ id, title, content, submitText, run, onComplete, setup, destructive = false, className = '' }) {
+function openActionDialog({ id, title, content, submitText, run, onComplete, setup, pendingText = '正在处理，请稍候…', destructive = false, className = '' }) {
   if (document.getElementById(id)) return;
   const dialog = document.createElement('dialog');
   dialog.id = id;
@@ -29,7 +29,7 @@ function openActionDialog({ id, title, content, submitText, run, onComplete, set
     const disabledBefore = new Set(controls.filter(control => control.disabled));
     controls.forEach(control => control.disabled = true);
     const result = dialog.querySelector('[data-result]');
-    result.textContent = '正在处理，请稍候…';
+    result.textContent = pendingText;
     try {
       const value = await run(form);
       busy = false;
@@ -46,7 +46,7 @@ function openActionDialog({ id, title, content, submitText, run, onComplete, set
   dialog.showModal();
 }
 
-export function openCaseExecution({ ids, results, complete, refresh, onComplete }) {
+export function openCaseExecution({ ids, results, completeBatch, refresh, onComplete }) {
   const completed = new Set();
   const selectedResults = Object.fromEntries(ids.map(id => [id, results[id]]));
   openActionDialog({ id: 'caseExecutionDialog', title: '完成用例', submitText: '完成',
@@ -55,24 +55,30 @@ export function openCaseExecution({ ids, results, complete, refresh, onComplete 
       <label>实际结果<textarea name="actual_result" rows="4" placeholder="可填写执行情况或失败原因"></textarea></label>`,
     run: async form => {
       const actualResult = form.elements.actual_result.value.trim();
-      const failures = [];
-      for (const id of ids) {
-        if (completed.has(id)) continue;
-        try { await complete(id, { result: selectedResults[id], actual_result: actualResult }); completed.add(id); }
-        catch (error) { failures.push(error.message || '请求失败'); }
+      const pending = ids.filter(id => !completed.has(id));
+      let reason = '用例状态或负责人已变化，请刷新后核对';
+      for (let offset = 0; offset < pending.length; offset += 500) {
+        const items = pending.slice(offset, offset + 500).map(id => ({ id, result: selectedResults[id] }));
+        try {
+          const confirmed = await completeBatch({ items, actual_result: actualResult });
+          for (const id of confirmed) completed.add(id);
+        } catch (error) {
+          reason = error.message || '请求失败';
+          break;
+        }
       }
-      await refresh();
-      if (failures.length) {
+      if (completed.size < ids.length) {
+        await refresh();
         if (completed.size) form.querySelectorAll('select,textarea').forEach(control => control.dataset.locked = 'true');
-        throw new Error(`${completed.size} 条已完成，${failures.length} 条失败：${failures[0]}。可重试失败的用例。`);
+        throw new Error(`${completed.size} 条已完成，${ids.length - completed.size} 条失败：${reason}。可重试未完成的用例。`);
       }
     }, onComplete,
   });
 }
 
-export function openCaseAssignment({ ids, members, escapeHTML, memberMarkup, assign, refresh, onComplete }) {
-  const assigned = new Map();
+export function openCaseAssignment({ ids, members, escapeHTML, memberMarkup, assignBatch, onComplete }) {
   openActionDialog({ id: 'caseAssignmentDialog', title: '分配用例', submitText: '确认分配',
+    pendingText: `正在分配 ${ids.length} 条用例…`,
     content: `<p>已选择 ${ids.length} 条用例</p><div class="case-assignee-field"><label id="caseAssigneeLabel">负责人</label><input type="hidden" name="assignee_id" value=""><button type="button" class="case-assignee-trigger" aria-labelledby="caseAssigneeLabel" aria-haspopup="listbox" aria-expanded="false"><span data-assignee-value>请选择项目成员</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button><div class="case-assignee-menu" hidden><input type="search" data-assignee-search placeholder="添加负责人" aria-label="搜索项目成员" autocomplete="off"><div class="case-assignee-options" role="listbox" aria-label="项目成员"></div></div></div>`,
     setup: form => {
       const trigger = form.querySelector('.case-assignee-trigger');
@@ -116,14 +122,8 @@ export function openCaseAssignment({ ids, members, escapeHTML, memberMarkup, ass
     run: async form => {
       const assigneeID = Number(form.elements.assignee_id.value);
       if (!members.some(member => Number(member.id) === assigneeID)) throw new Error('请选择项目成员');
-      const failed = [];
-      for (const id of ids) {
-        if (assigned.get(id) === assigneeID) continue;
-        try { await assign(id, assigneeID); assigned.set(id, assigneeID); }
-        catch (error) { failed.push(error.message || '请求失败'); }
-      }
-      await refresh();
-      if (failed.length) throw new Error(`${ids.length - failed.length} 条已分配，${failed.length} 条失败：${failed[0]}。可重试失败的用例。`);
+      if (ids.length > 10000) throw new Error('每次最多分配 10000 条用例，请分批选择');
+      return assignBatch(ids, assigneeID);
     }, onComplete,
   });
 }

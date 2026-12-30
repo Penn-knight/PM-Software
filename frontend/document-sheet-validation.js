@@ -1,4 +1,4 @@
-import {createSheetDialog} from './mac-dialog.js?v=2';
+import {createSheetDialog} from './mac-dialog.js?v=4';
 import {position} from './document-sheet-address.js?v=1';
 import {refFor,replaceValidations} from './document-sheet-dropdowns.js?v=4';
 import {inputCell} from './document-spreadsheet-model.js?v=9';

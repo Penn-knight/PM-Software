@@ -1,4 +1,4 @@
-import {openMacConfirm} from './mac-dialog.js?v=2';
+import {openMacConfirm} from './mac-dialog.js?v=4';
 
 export async function downloadDocumentVersion(path, fileName, bearer) {
   const response = await fetch(path, {headers: {Authorization: 'Bearer ' + bearer}, cache: 'no-store'});
@@ -56,13 +56,14 @@ export function openDocumentVersions({projectID, attachmentID, fileName, request
         time.dateTime = version.archived_at;
         time.textContent = new Date(version.archived_at).toLocaleString('zh-CN', {hour12: false});
         const resource = path + '/' + version.id;
-        if (version.label) {
+        const originalShortcut = /\.url$/i.test(version.file_name) && /\.(?:docx|xlsx)$/i.test(fileName);
+        if (version.label || originalShortcut) {
           const name=document.createElement('strong');
-          name.textContent=version.label;
+          name.textContent=version.label || '原始快捷方式';
           row.append(name);
         }
         row.append(time, button('下载', () => download(resource + '/download', version.file_name)));
-        if (canRestore && data.can_restore) {
+        if (canRestore && data.can_restore && !originalShortcut) {
           row.append(button('恢复', async () => {
             if (!await openMacConfirm({title: '恢复这个版本？', message: '当前内容将保留在历史版本中。', confirmText: '恢复版本'})) return;
             await request(resource + '/restore', {method: 'POST', body: {revision}});

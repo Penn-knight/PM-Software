@@ -1,20 +1,20 @@
-import {openMacPrompt,openMacConfirm} from './mac-dialog.js?v=2';
-import {parseDateReminder,dateReminderNode,mountDateReminders,separateCopiedDates} from './document-word-date-reminder.js?v=2';
+import {openMacPrompt,openMacConfirm} from './mac-dialog.js?v=4';
+import {parseDateReminder,dateReminderNode,mountDateReminders,separateCopiedDates} from './document-word-date-reminder.js?v=4';
 import {mountWordRevisions,revisionInfo,revisionNode} from './document-word-revisions.js?v=2';
 import {mountWordDrawings,preserveWordDrawing} from './document-word-drawing.js?v=2';
-import {mountSheetBlocks,sanitizeSheetBlock} from './document-word-sheet-block.js?v=3';
-import {mountBaseBlocks,sanitizeBaseBlock} from './document-word-base.js?v=4';
+import {mountSheetBlocks,sanitizeSheetBlock} from './document-word-sheet-block.js?v=6';
+import {mountBaseBlocks,sanitizeBaseBlock} from './document-word-base.js?v=5';
 import {createWordWidget,mountWordWidgets,sanitizeWordWidget} from './document-word-widgets.js?v=3';
-import {mountTeamBlocks,sanitizeTeamBlock,mergeTeamBlockHTML} from './document-word-team.js?v=5';
-import {exportDocumentDocx} from './document-docx-export.js?v=11';
+import {mountTeamBlocks,sanitizeTeamBlock,mergeTeamBlockHTML} from './document-word-team.js?v=6';
+import {exportDocumentDocx} from './document-docx-export.js?v=15';
 import {createWordSearch} from './document-word-search.js?v=4';
 import {commentAnchor,commentRange,commentThreads,updateCommentAnchors} from './document-word-comments.js?v=2';
 import {mountWordCommentsUI} from './document-word-comments-ui.js?v=4';
-import {mountWordBlockMenu} from './document-word-block-menu.js?v=14';
+import {mountWordBlockMenu} from './document-word-block-menu.js?v=18';
 import {cleanFormula,mountWordFormulas} from './document-word-formula.js?v=1';
 import {cleanCallout,mountWordCallouts} from './document-word-callout.js?v=1';
-import {mountWordTables} from './document-word-table.js?v=6';
-import {mountWritingTools,mountDocumentHeader} from './document-word-writing.js?v=19';
+import {mountWordTables} from './document-word-table.js?v=7';
+import {mountWritingTools,mountDocumentHeader} from './document-word-writing.js?v=23';
 import {mountWordSubscriptions} from './document-word-follow.js?v=2';
 import {cleanPollBlock,mountPolls,publishedPolls,separateCopiedPolls} from './document-word-poll.js?v=2';
 import {cleanSyncReference,mountSyncReferences,pasteSyncReferences,syncClipboardHTML,syncClipboardLink,syncLinkHTML} from './document-word-sync.js?v=3';
@@ -244,7 +244,7 @@ export function mergeWordContent(base,local,remote) {
 export async function createWordEditor({root,content,blob,readOnly,author,authorAvatar,creatorName,creatorAvatar,updatedAt,createdAt,onChange,uploadDocumentFile,fileName,teamContext,initialSelection,onBlockAction,onFind}) {
   const canWrite=!readOnly;
   if (!content && blob) {
-    const {importDocumentDocx}=await import('./document-docx-import.js?v=9');
+    const {importDocumentDocx}=await import('./document-docx-import.js?v=13');
     content=await importDocumentDocx(blob);
   }
   root.innerHTML = '<div class="word-workspace"><div class="word-tools" role="toolbar" aria-label="文档格式"></div><div class="word-body"><nav class="word-outline" aria-label="文档大纲" hidden><h3>文档大纲</h3><div></div></nav><div class="word-scroll"><article class="word-page" data-word-editor role="textbox" aria-multiline="true" aria-label="文档正文"></article><aside class="word-comments" hidden aria-label="文档批注"></aside></div></div></div>';

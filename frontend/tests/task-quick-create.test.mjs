@@ -168,6 +168,38 @@ test('project switches never submit an old draft to the newly selected project',
   assert.equal(count,0);assert.equal(ctx.taskQuickCreateOpen,true);
   assert.match(ctx.elements.taskQuickCreateRows.innerHTML,/项目已切换/);
 });
+test('revoking task creation pauses the active draft and restoring grants lets it be submitted once',async()=>{
+  let allowed = true;
+  const writes = [];
+  const {ctx,input} = setup({
+    api:async(path,{body})=>{writes.push({path,body});return {task:{id:123}};},
+    canProjectAction:()=>allowed,
+    document:{querySelector:()=>null,getElementById:()=>null},
+    closeTaskCreateMenu(){},closeTaskGroupMenu(){},
+  });
+  vm.runInContext(fn('renderTaskCreationVisibility'),ctx);
+  input.value='保留的标题';
+  const draft = ctx.taskQuickCreateDraft;
+  draft.priority='P1';
+  allowed=false;
+  ctx.renderTaskCreationVisibility();
+  ctx.renderTaskQuickCreateRow(['title','priority']);
+  assert.equal(ctx.taskQuickCreateDraft,draft);
+  assert.match(ctx.elements.taskQuickCreateRows.innerHTML,/aria-busy="false" inert/);
+  assert.match(ctx.elements.taskQuickCreateRows.innerHTML,/data-discard-task-draft/);
+  await ctx.submitTaskQuickCreate();
+  assert.equal(writes.length,0);
+  allowed=true;
+  ctx.renderTaskCreationVisibility();
+  ctx.renderTaskQuickCreateRow(['title','priority']);
+  assert.doesNotMatch(ctx.elements.taskQuickCreateRows.innerHTML,/ inert|data-discard-task-draft/);
+  assert.match(ctx.elements.taskQuickCreateRows.innerHTML,/保留的标题/);
+  assert.equal(writes.length,0);
+  await ctx.submitTaskQuickCreate();
+  assert.equal(writes.length,1);
+  assert.equal(writes[0].body.title,'保留的标题');
+  assert.equal(writes[0].body.priority,'P1');
+});
 test('selected dates are sent unchanged and invalid date ranges retain the draft',async()=>{
   let body;
   const {ctx}=setup({api:async(_url,options)=>{body=options.body;return {task:{id:123}};}});

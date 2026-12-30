@@ -58,6 +58,12 @@ async function testEditors(origin, temp) {
       return link;
     }
     await openDocuments();
+    await page.locator('#documentCreateButton').click();
+    const menu = page.locator('#documentCreateMenu');
+    assert.deepEqual(await menu.getByRole('menuitem').allTextContents(), ['文档', '电子表格', '文件夹']);
+    await menu.getByRole('menuitem', {name:'文件夹', exact:true}).click();
+    await page.getByRole('dialog', {name:'新建文件夹'}).getByRole('button', {name:'取消'}).click();
+    await Promise.all([page.waitForEvent('filechooser'), page.locator('#documentUploadButton').click()]);
     const word = await createFile(page, 'document', '会议纪要');
     const editor = page.getByRole('textbox', {name:'文档正文'});
     await afterSave(page, () => editor.fill('内网协作纪要'));
@@ -100,12 +106,13 @@ async function testEditors(origin, temp) {
       if (initial) {
         await sharing.getByRole('searchbox').fill('bob');
         await sharing.locator('[data-candidates]').getByRole('option', {name:/bob/i}).click();
-        await sharing.getByLabel('邀请权限').selectOption(role);
-        await sharing.getByRole('button', {name:'添加',exact:true}).click();
+        await sharing.locator('[data-invite-role]').click();
+        await sharing.locator('.share-invite-role-menu').getByRole('menuitemradio', {name:role === 'reader' ? '可阅读' : '可编辑'}).click();
+        await sharing.getByRole('button', {name:'发送',exact:true}).click();
       } else {
         await sharing.getByRole('button',{name:'管理协作者'}).click();
         await sharing.locator('.share-member-row').filter({hasText:/bob/i}).getByRole('button').click();
-        if (role==='remove') await sharing.getByRole('menuitem',{name:'移除直接授权'}).click();
+        if (role==='remove') await sharing.getByRole('menuitem',{name:'移除',exact:true}).click();
         else await sharing.getByRole('menuitemradio',{name:'可编辑'}).click();
       }
       assert.equal((await write).status(), 200);

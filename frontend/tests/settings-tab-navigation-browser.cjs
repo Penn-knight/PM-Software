@@ -68,7 +68,7 @@ for (const kind of ['task', 'bug']) {
     await page.locator('#projectAPISettings').waitFor();
     await openTab('notification-message-settings');
     await showView('dashboard');
-    await page.locator('.instrument-metrics').waitFor();
+    await page.locator('#projectInstrument .instrument-metrics').first().waitFor();
     await showView('settings');
 
     const firstFrame = [];

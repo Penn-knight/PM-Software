@@ -1,4 +1,4 @@
-import {openMacConfirm} from './mac-dialog.js?v=2';
+import {openMacConfirm} from './mac-dialog.js?v=4';
 
 export const FEISHU_CELL_FILLS = [
   ['无填充', ''],
@@ -192,19 +192,25 @@ function normalizeRect(info, rect) {
 }
 
 function recordsInRect(info, rect) {
-  const norm = normalizeRect(info, rect);
+  // Dragging across cells includes entire merged cells. A row or column bar
+  // selects exactly those grid indices, even when a cell crosses the boundary.
+  const norm = rect.mode === 'row' || rect.mode === 'col' ? rect : normalizeRect(info, rect);
   const items = info.records.filter(rec =>
-    rec.r >= norm.top && rec.bottom - 1 <= norm.bottom && rec.col >= norm.left && rec.right - 1 <= norm.right
+    rec.r <= norm.bottom && rec.bottom > norm.top && rec.col <= norm.right && rec.right > norm.left
   );
   return {rect: norm, items};
+}
+
+function canMergeCells(items, rect) {
+  return items.length > 1 && items.every(rec => rec.section === items[0].section &&
+    rec.r >= rect.top && rec.bottom - 1 <= rect.bottom && rec.col >= rect.left && rec.right - 1 <= rect.right);
 }
 
 export function mergeCellRange(table, rect) {
   const info = tableLayout(table);
   const {rect: norm, items} = recordsInRect(info, rect);
   if (items.length <= 1) return items[0]?.cell || null;
-  const sections = new Set(items.map(i => i.section));
-  if (sections.size > 1) return null;
+  if (!canMergeCells(items, norm)) return null;
   items.sort((a, b) => a.r - b.r || a.col - b.col);
   const anchor = items[0].cell;
   for (let i = 1; i < items.length; i++) {
@@ -309,6 +315,31 @@ function insertColAt(table, atIndex) {
   return inserted;
 }
 
+// A covered row may have no cells of its own, and a spanning cell may start
+// in an earlier column. Delete by grid index rather than by a cell's origin.
+function deleteRowAt(info, r) {
+  const {rows, records, byCell} = info;
+  const row = rows[r], next = rows[r + 1];
+  if (!row || rows.length <= 1) return;
+  for (const item of records) {
+    if (item.r > r || item.bottom <= r || (item.r === r && item.bottom === r + 1)) continue;
+    if (item.cell.rowSpan) item.cell.rowSpan--;
+    if (item.r === r && next?.parentElement === item.section) {
+      const after = [...next.cells].find(other => byCell.get(other)?.col > item.col);
+      next.insertBefore(item.cell, after || null);
+    }
+  }
+  row.remove();
+}
+
+function deleteColAt(info, col) {
+  if (info.width <= 1) return;
+  for (const item of info.records) {
+    if (item.col > col || item.right <= col) continue;
+    if (item.cell.colSpan > 1) item.cell.colSpan--; else item.cell.remove();
+  }
+}
+
 function editGrid(table, cell, operation) {
   const info = tableLayout(table), {rows, records, byCell, width} = info, selected = byCell.get(cell);
   if (!selected) return cell;
@@ -349,22 +380,11 @@ function editGrid(table, cell, operation) {
   if (operation === 'row-delete') {
     if (rows.length <= 1) return cell;
     const next = rows[r + 1], prev = rows[r - 1];
-    for (const item of records.filter(item => item.section === section && item.r <= r && item.bottom > r)) {
-      if (item.r === r && item.bottom === r + 1) continue;
-      if (item.cell.rowSpan) item.cell.rowSpan--;
-      if (item.r === r && next?.parentElement === section) {
-        const after = [...next.cells].find(other => byCell.get(other)?.col > item.col);
-        next.insertBefore(item.cell, after || null);
-      }
-    }
-    row.remove();
+    deleteRowAt(info, r);
     return next?.cells[0] || prev?.cells[0] || table.querySelector('td,th');
   }
   if (operation === 'col-delete') {
-    if (width <= 1) return cell;
-    for (const item of records.filter(item => item.col <= col && col < item.right)) {
-      if (item.cell.colSpan > 1) item.cell.colSpan--; else item.cell.remove();
-    }
+    deleteColAt(info, col);
     return cell.isConnected ? cell : row.cells[0] || table.querySelector('td,th');
   }
   const at = operation === 'col-before' ? col : right;
@@ -554,7 +574,7 @@ export function mountWordTables({page, changed, signal, onBlockAction, onFind}) 
   const workspace = page.closest('.word-workspace');
   const scrollEl = workspace.querySelector('.word-scroll');
 
-  // 1. Single-cell compact toolbar (preserved for backwards compatibility with document-word-table-browser.cjs)
+  // 1. Legacy single-cell compact toolbar (kept hidden on cell focus).
   const tools = document.createElement('div');
   tools.className = 'word-table-tools';
   tools.hidden = true;
@@ -1478,15 +1498,11 @@ export function mountWordTables({page, changed, signal, onBlockAction, onFind}) 
       }
       if (sel.mode === 'col') {
         for (let c = sel.right; c >= sel.left; c--) {
-          const curInfo = tableLayout(t);
-          const anchor = curInfo.records.find(rec => rec.col <= c && c < rec.right)?.cell;
-          if (anchor && curInfo.width > 1) editGrid(t, anchor, 'col-delete');
+          deleteColAt(c === sel.right ? info : tableLayout(t), c);
         }
       } else {
         for (let r = sel.bottom; r >= sel.top; r--) {
-          const curInfo = tableLayout(t);
-          const anchor = curInfo.rows[r]?.cells[0];
-          if (anchor && curInfo.rows.length > 1) editGrid(t, anchor, 'row-delete');
+          deleteRowAt(r === sel.bottom ? info : tableLayout(t), r);
         }
       }
       const nextCell = t.querySelector('td,th');
@@ -1521,7 +1537,7 @@ export function mountWordTables({page, changed, signal, onBlockAction, onFind}) 
     headerBtn.replaceChildren(makeSvg(isCol ? 'headerCol' : 'headerRow'));
     headerBtn.setAttribute('aria-pressed', String(headerActive));
 
-    const canMerge = items.length > 1 && new Set(items.map(i => i.section)).size === 1;
+    const canMerge = canMergeCells(items, sel);
     const canSplit = items.length === 1 && ((items[0].cell.colSpan || 1) > 1 || (items[0].bottom - items[0].r) > 1);
     mergeBtn.disabled = !canMerge && !canSplit;
     bindTip(mergeBtn, canSplit ? '拆分单元格' : '合并单元格');

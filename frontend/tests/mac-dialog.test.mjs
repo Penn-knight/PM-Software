@@ -70,6 +70,18 @@ test('openMacConfirm renders a modal sheet and resolves true on submit, false on
   assert.equal(await p2, false);
 });
 
+test('a revoked confirmation closes immediately and cannot submit', async () => {
+  const { doc, created } = createFakeDocument();
+  const controller = new AbortController();
+  const pending = openMacConfirm({ title: '批量删除', doc, signal: controller.signal });
+  const dialog = created.find(n => n.tagName === 'DIALOG' && n.open);
+  controller.abort();
+  assert.equal(dialog.open, false);
+  assert.equal(dialog.isConnected, false);
+  assert.equal(await pending, false);
+  assert.equal(await openMacConfirm({ doc, signal: controller.signal }), false);
+});
+
 test('openMacPrompt validates input before resolving trimmed or raw value', async () => {
   const { doc, created } = createFakeDocument();
   const p = openMacPrompt({

@@ -1,6 +1,8 @@
-import {dismissDocumentOffice, openDocumentOffice} from './document-office.js?v=61';
+import {dismissDocumentOffice, openDocumentOffice} from './document-office.js?v=68';
+import {installDateInputPanels} from './global-date-panel.js?v=20261230-perf-v39';
 import {mergeSessionRefresh, mountSessionActivity, sameSession, sessionExpired} from './session-activity.js?v=2';
 
+installDateInputPanels();
 const token = location.hash.slice(1);
 const target = new URLSearchParams(location.search);
 const message = document.querySelector('[role=status]');

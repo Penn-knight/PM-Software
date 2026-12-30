@@ -67,6 +67,13 @@ const { chromium } = require('playwright');
     const form = page.locator('#projectAPISettings');
     const name = form.locator('[name=ai_name]');
     const key = form.locator('[name=ai_key]');
+    const keyAction = form.locator('[name=ai_key] + button');
+    const aiSave = page.locator('#saveAIServiceSettings');
+    async function assertMasked(input) {
+      assert.equal(await input.inputValue(), '', 'the mask must not be a credential value');
+      assert.equal(await input.isEditable(), false);
+      assert.equal(await input.getAttribute('placeholder'), '************');
+    }
     const status = page.locator('#apiSettingsStatus');
     const open = tab => page.locator('[data-tab="' + tab + '"]').click();
     const apiTab = () => open('api-settings');
@@ -123,6 +130,16 @@ const { chromium } = require('playwright');
     await ready();
     assert.equal(requests.length, countBeforeFocus + 1, 'activation consumes the prepared response');
 
+    await assertMasked(key);
+    assert.equal(await keyAction.innerText(), '清除');
+    await keyAction.click();
+    assert(await key.isEditable());
+    assert.equal(await keyAction.innerText(), '撤销');
+    await key.fill('unsaved');
+    await keyAction.click();
+    await assertMasked(key);
+    assert(await aiSave.isDisabled());
+    await keyAction.click();
     await key.fill('unsaved');
     await name.fill('  unsaved name  ');
     await messageTab();
@@ -147,6 +164,10 @@ const { chromium } = require('playwright');
     await ready();
     assert.equal(await name.inputValue(), server[1].ai_name);
 
+    await assertMasked(key);
+    // A browser extension filling a locked field must not change a stored key.
+    await key.evaluate(input => { input.value = 'autofilled'; input.dispatchEvent(new Event('input', { bubbles:true })); });
+    assert(await aiSave.isDisabled());
     await name.fill('已修改');
     await page.locator('#saveAIServiceSettings').click();
     const saving = await nextRequest(1, 'PATCH');
@@ -159,6 +180,37 @@ const { chromium } = require('playwright');
     await ready();
     assert.equal(await name.inputValue(), '已修改');
     assert.equal(pending.length, 0, 'the PATCH response supplies the authoritative form');
+
+    // Clearing unlocks a draft. Replacement and explicit removal each use a single PATCH.
+    await assertMasked(key);
+    await keyAction.click();
+    await key.fill('fixture-replacement');
+    assert.equal(pending.length, 0);
+    await aiSave.click();
+    const replacement = await nextRequest(1, 'PATCH');
+    assert.deepEqual(replacement.request().postDataJSON(), {ai_key: 'fixture-replacement'});
+    await replacement.fulfill({json:server[1]});
+    await ready();
+    await assertMasked(key);
+    assert(await aiSave.isDisabled());
+    await keyAction.click();
+    await aiSave.click();
+    const clearKey = await nextRequest(1, 'PATCH');
+    assert.deepEqual(clearKey.request().postDataJSON(), {ai_key: ''});
+    delete server[1].configured.ai_key;
+    await clearKey.fulfill({json:server[1]});
+    await ready();
+    assert(await keyAction.isHidden());
+    assert(await key.isEditable());
+    assert.equal(await key.getAttribute('placeholder'), '输入 API Key');
+    await key.fill('fixture-new');
+    await aiSave.click();
+    const newKey = await nextRequest(1, 'PATCH');
+    assert.deepEqual(newKey.request().postDataJSON(), {ai_key:'fixture-new'});
+    server[1].configured.ai_key = true;
+    await newKey.fulfill({json:server[1]});
+    await ready();
+    await assertMasked(key);
 
     await messageTab();
     await apiTab();
@@ -225,7 +277,7 @@ const { chromium } = require('playwright');
     await form.getByRole('button', {name:'复制钉钉回调地址'}).click();
     assert.equal(await page.evaluate(() => window.copiedBotAddress), callback('dingtalk'));
     await form.getByText('查看群指令示例').click();
-    assert.equal(await form.getByText('新建缺陷 登录后出现白屏', {exact:true}).isVisible(),true);
+    assert.equal(await form.getByText(/^新建缺陷 登录后白屏/).isVisible(),true);
     await page.locator('#saveProjectAPISettings').click();
     const bots = await nextRequest(1,'PATCH');
     const changed = bots.request().postDataJSON();
@@ -237,8 +289,16 @@ const { chromium } = require('playwright');
     server[1].configured.fs_app_secret = true;
     await bots.fulfill({json:server[1]});
     await ready();
-    assert.equal(await field('fs_app_secret').inputValue(),'');
-    assert.equal(await field('fs_app_secret').getAttribute('placeholder'),'已配置，输入新值可替换');
+    await assertMasked(field('fs_app_secret'));
+    await form.locator('[name=fs_app_secret] + button').click();
+    await field('fs_app_secret').fill('fixture-replacement-secret');
+    await assertMasked(key);
+    await page.locator('#saveProjectAPISettings').click();
+    const replaceSecret = await nextRequest(1, 'PATCH');
+    assert.deepEqual(replaceSecret.request().postDataJSON(), {fs_app_secret:'fixture-replacement-secret'});
+    await replaceSecret.fulfill({json:server[1]});
+    await ready();
+    await assertMasked(field('fs_app_secret'));
     assert.equal(await field('fs_task_list_id').locator('option:checked').textContent(),'群内选择清单');
     assert.equal(await field('fs_bug_list_id').locator('option:checked').textContent(),'群内选择清单');
     // Existing projects default to webhooks. Switching modes must preserve stored callback credentials.
@@ -266,6 +326,19 @@ const { chromium } = require('playwright');
     await field('intake_channel').selectOption('wechat_gateway');
     assert.equal(await form.locator('#gatewayCallbackAddress').inputValue(),callback('messages'));
     assert.equal(await field('dt_enabled').inputValue(),'1');
+
+    // Access may be revoked after an authorized user has unlocked a credential.
+    await keyAction.click();
+    await key.fill('fixture-expired-access');
+    await aiSave.click();
+    const deniedWrite = await nextRequest(1, 'PATCH');
+    await deniedWrite.fulfill({status:403, json:{error:'设置权限已收回'}});
+    await status.getByText('设置权限已收回').waitFor();
+    assert(await form.isHidden());
+    assert.equal(await key.inputValue(), '');
+    assert.equal(await key.getAttribute('placeholder'), '输入 API Key');
+    assert(await keyAction.evaluate(button => button.hidden));
+    assert(await aiSave.isDisabled());
 
     await messageTab();
     await apiTab();

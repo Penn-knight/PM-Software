@@ -1,3 +1,5 @@
+import { flashButtonConfirmation } from './d3motion.js?v=2';
+
 // Only a work-item identity belongs in a share URL, never auth or UI parameters.
 export function workItemShareURL(href, kind, id) {
   if (!['task', 'bug'].includes(kind) || !Number.isSafeInteger(Number(id)) || Number(id) <= 0) return '';
@@ -43,7 +45,9 @@ export function openWorkItemShare(label, url) {
     error.hidden = true;
     try {
       await copyShareLink(input);
-      dialog.close('copied');
+      flashButtonConfirmation(confirm, { doneLabel: '已复制 ✓', defaultLabel: '复制链接', holdMs: 600 });
+      await new Promise(resolve => setTimeout(resolve, 440));
+      if (dialog.open) dialog.close('copied');
     } catch (failure) {
       error.textContent = failure.message;
       error.hidden = false;

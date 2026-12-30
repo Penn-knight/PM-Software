@@ -1,3 +1,5 @@
+import { rollElementText } from './d3motion.js?v=2';
+
 const pages = new Map();
 const sizes = [30, 50, 100, 150];
 export function workItemPageSize(key, fallbackKey = key, defaultSize = 50) {
@@ -32,14 +34,27 @@ export function paginateWorkItems(items, {key, fallbackKey, workView, target, ta
     (table.closest('.table-wrap') || table).after(nav);
   }
   if (nav) {
-    nav.toggleAttribute('data-work-view', workView);
-    nav.hidden = !workView && count <= 1;
-    const sizePicker = workView ? `<select aria-label="每页显示数量" data-page-size-picker="${target}">${sizes.map(value => `<option value="${value}" ${value === size ? 'selected' : ''}>${value} 条/页</option>`).join('')}</select>` : '';
-    nav.innerHTML = `<span>共 ${items.length} 条</span>${sizePicker}<button type="button" data-step="-1" ${state.page === 1 ? 'disabled' : ''}>上一页</button><span aria-live="polite">${state.page} / ${count}</span><button type="button" data-step="1" ${state.page === count ? 'disabled' : ''}>下一页</button>`;
+    const nextHidden = !workView && count <= 1;
+    if (nav.hasAttribute?.('data-work-view') !== Boolean(workView)) {
+      nav.toggleAttribute('data-work-view', workView);
+    }
+    if (nav.hidden !== nextHidden) nav.hidden = nextHidden;
+    nav.parentElement?.classList?.toggle('has-visible-pagination', !nextHidden);
+    const nextSig = `${workView ? 1 : 0}|${nextHidden ? 1 : 0}|${items.length}|${size}|${state.page}|${count}`;
+    if (nav._paginationSig !== nextSig || !(nav.childElementCount > 0)) {
+      const sizePicker = workView ? `<select aria-label="每页显示数量" data-page-size-picker="${target}">${sizes.map(value => `<option value="${value}" ${value === size ? 'selected' : ''}>${value} 条/页</option>`).join('')}</select>` : '';
+      nav.innerHTML = `<span>共 ${items.length} 条</span>${sizePicker}<button type="button" data-step="-1" ${state.page === 1 ? 'disabled' : ''}>上一页</button><span aria-live="polite">${state.page} / ${count}</span><button type="button" data-step="1" ${state.page === count ? 'disabled' : ''}>下一页</button>`;
+      nav._paginationSig = nextSig;
+    }
     nav.onclick = event => {
       const button = event.target.closest('[data-step]');
       if (!button || button.disabled) return;
+      const prevPageText = nav.querySelector('[aria-live="polite"]')?.textContent?.trim() || '';
       state.page += Number(button.dataset.step); render();
+      const nextLive = nav.querySelector('[aria-live="polite"]');
+      if (nextLive && prevPageText && nextLive.textContent.trim() !== prevPageText) {
+        rollElementText(nextLive, prevPageText, nextLive.textContent.trim(), { duration: 200 });
+      }
       const wrap = table?.closest('.table-wrap');
       if (wrap) wrap.scrollTop = 0;
       nav.querySelector(`[data-step="${button.dataset.step}"]:not(:disabled)`)?.focus();

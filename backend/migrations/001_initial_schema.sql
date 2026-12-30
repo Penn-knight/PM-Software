@@ -64,6 +64,33 @@ CREATE TABLE IF NOT EXISTS project_dashboard_layouts (
   FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+CREATE TABLE IF NOT EXISTS project_calendar_events (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  project_id BIGINT NOT NULL,
+  title VARCHAR(255) NOT NULL,
+  icon VARCHAR(16) NOT NULL DEFAULT '📅',
+  category VARCHAR(24) NOT NULL DEFAULT 'event',
+  all_day TINYINT(1) NOT NULL DEFAULT 0,
+  event_date VARCHAR(16) NOT NULL DEFAULT '',
+  start_minute INT NOT NULL DEFAULT 0,
+  end_minute INT NOT NULL DEFAULT 0,
+  bucket VARCHAR(24) NOT NULL DEFAULT '',
+  completed TINYINT(1) NOT NULL DEFAULT 0,
+  participant_ids JSON NOT NULL,
+  action_label VARCHAR(80) NOT NULL DEFAULT '',
+  action_url VARCHAR(512) NOT NULL DEFAULT '',
+  action_tone VARCHAR(16) NOT NULL DEFAULT 'blue',
+  linked_type VARCHAR(24) NOT NULL DEFAULT '',
+  linked_id BIGINT NOT NULL DEFAULT 0,
+  reminder_min INT NOT NULL DEFAULT 0,
+  notes TEXT NOT NULL,
+  created_by BIGINT NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  KEY ix_project_calendar_date (project_id, event_date),
+  FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 CREATE TABLE IF NOT EXISTS user_task_disclosures (
   user_id BIGINT NOT NULL,
   project_id BIGINT NOT NULL,

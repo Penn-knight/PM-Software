@@ -18,7 +18,7 @@ import (
 
 func TestFeishuReplyCardFormattingAndFallback(t *testing.T) {
 	// 1. Success card with clickable link & dimmed empty field
-	cardJSON, err := buildFeishuReplyCard("已创建缺陷 #100004 登录白屏\n所属清单：2026年版本 / 1.8.0.0\n查看缺陷：https://pm.example.test/?bug=4\n测试环境：未填写\n请在 10 分钟内回复：确认【0】，取消【1】。")
+	cardJSON, err := buildFeishuReplyCard("已创建缺陷 #100004 登录白屏\n所属清单：2026年版本 / 1.8.0.0\n查看缺陷：https://pm.example.test/?bug=4\n测试环境：未填写\n请在 10 分钟内回复：确认【0】，取消【1】。", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -40,7 +40,7 @@ func TestFeishuReplyCardFormattingAndFallback(t *testing.T) {
 	}
 
 	// 2. Help card uses indigo header
-	helpCardJSON, err := buildFeishuReplyCard(groupHelp)
+	helpCardJSON, err := buildFeishuReplyCard(feishuGroupHelp, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -85,6 +85,9 @@ func TestFeishuReplyCardFormattingAndFallback(t *testing.T) {
 			_ = json.NewDecoder(r.Body).Decode(&body)
 			seenTypes = append(seenTypes, body["msg_type"])
 			if body["msg_type"] == "interactive" {
+				if !strings.Contains(body["content"], `"tag":"collapsible_panel"`) {
+					t.Errorf("bare mention did not produce the help panels")
+				}
 				return &http.Response{StatusCode: 200, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(`{"code":230099,"msg":"card unsupported"}`))}, nil
 			}
 			var payload struct {
@@ -110,7 +113,7 @@ func TestFeishuReplyCardFormattingAndFallback(t *testing.T) {
 	if len(seenTypes) != 2 || seenTypes[0] != "interactive" || seenTypes[1] != "text" {
 		t.Fatalf("expected interactive->text fallback, got %v", seenTypes)
 	}
-	if !strings.Contains(fallbackText, "Q-FORGE 群机器人指令速查") {
+	if fallbackText != feishuGroupHelp {
 		t.Fatalf("expected bare @bot to return help, got: %s", fallbackText)
 	}
 }
@@ -156,11 +159,11 @@ func TestGroupBotOptimizedOperationsAndFeedback(t *testing.T) {
 	}
 
 	// 2. One-shot multi-line bug create with name-based list + fields
-	prompt := send("oneshot-bug", "新建缺陷 【背包】- 切换页签闪退\n清单=1.8.0.0\n优先级=紧急\n严重程度=阻塞\n是否必现=是\n负责人="+member.DisplayName)
+	prompt := send("oneshot-bug", "新建缺陷 【背包】- 切换页签闪退\n清单=1.8.0.0\n优先级=紧急\n严重程度=致命\n是否必现=是\n负责人="+member.DisplayName)
 	for _, want := range []string{
 		"待确认：新建缺陷「【背包】- 切换页签闪退」",
 		"优先级：紧急",
-		"严重程度：阻塞",
+		"严重程度：致命",
 		"是否必现：是",
 		"负责人：" + member.DisplayName,
 		"确认【0】，取消【1】，更改字段【2】",
@@ -247,13 +250,16 @@ func TestGroupBotOptimizedOperationsAndFeedback(t *testing.T) {
 		t.Fatal(err)
 	}
 	myWork := send("my-work", "我的待办")
-	for _, want := range []string{"我的待办", "整理发版清单", "【背包】- 切换页签闪退", "已逾期"} {
+	for _, want := range []string{"我的待办", "整理发版清单", "【背包】- 切换页签闪退", "截止：2020-01-01"} {
 		if !strings.Contains(myWork, want) {
 			t.Fatalf("my_work missing %q:\n%s", want, myWork)
 		}
 	}
+	if strings.Contains(myWork, "已逾期") || strings.Contains(myWork, groupOverdueMark) {
+		t.Fatalf("plain deadlines must not repeat the overdue warning: %s", myWork)
+	}
 	overview := send("overview", "概览")
-	for _, want := range []string{"项目概览", "【任务统计】", "【缺陷统计】", "【我的待办】", "阻塞 1", "已逾期 1"} {
+	for _, want := range []string{"项目概览", "【任务统计】", "【缺陷统计】", "【我的待办】", "致命 1", "已逾期 1"} {
 		if !strings.Contains(overview, want) {
 			t.Fatalf("overview missing %q:\n%s", want, overview)
 		}
@@ -393,19 +399,19 @@ func TestGroupBotOptimizedOperationsAndFeedback(t *testing.T) {
 		t.Fatalf("bug not updated atomically: status=%s assignee=%d", bugUpdated.Status, bugUpdated.AssigneeID)
 	}
 	// 15d. Help mentions combined status+assignee & update-fields instructions
-	if help := send("help-check-combined", "帮助"); !strings.Contains(help, "更改100015，状态待开始，负责人张三") || !strings.Contains(help, "改其他字段") {
+	if help := send("help-check-combined", "帮助"); !strings.Contains(help, "更改100015，状态待开始，负责人张三") || !strings.Contains(help, "修改缺陷 #100004 严重程度=致命") {
 		t.Fatalf("help missing combined/update-fields syntax:\n%s", help)
 	}
 
 	// 16. Modify arbitrary fields on existing bug (confirm mode -> 0) and task (auto mode)
-	bugEditAsk := send("edit-bug-fields-ask", "修改 #"+webBug.BugCode+" 优先级=紧急，严重程度=阻塞，是否必现=是，平台=iOS、PC\n复现步骤=1、进入装备界面，2、点击其他职业武器")
-	for _, want := range []string{"待确认：修改缺陷 #" + webBug.BugCode, "优先级：紧急", "严重程度：阻塞", "是否必现：是", "平台：iOS、PC"} {
+	bugEditAsk := send("edit-bug-fields-ask", "修改 #"+webBug.BugCode+" 优先级=紧急，严重程度=致命，是否必现=是，平台=iOS、PC\n复现步骤=1、进入装备界面，2、点击其他职业武器")
+	for _, want := range []string{"待确认：修改缺陷 #" + webBug.BugCode, "优先级：紧急", "严重程度：致命", "是否必现：是", "平台：iOS、PC"} {
 		if !strings.Contains(bugEditAsk, want) {
 			t.Fatalf("bug field edit confirm prompt missing %q:\n%s", want, bugEditAsk)
 		}
 	}
 	bugEditDone := send("edit-bug-fields-ok", "0")
-	for _, want := range []string{"已修改缺陷 #" + webBug.BugCode, "优先级：紧急", "严重程度：阻塞", "是否必现：是", "平台：iOS、PC", "复现步骤：\n1、进入装备界面，\n2、点击其他职业武器"} {
+	for _, want := range []string{"已修改缺陷 #" + webBug.BugCode, "优先级：紧急", "严重程度：致命", "是否必现：是", "平台：iOS、PC", "复现步骤：\n1、进入装备界面，\n2、点击其他职业武器"} {
 		if !strings.Contains(bugEditDone, want) {
 			t.Fatalf("bug field edit receipt missing %q:\n%s", want, bugEditDone)
 		}

@@ -1,4 +1,4 @@
-import {createSheetDialog} from './mac-dialog.js?v=2';
+import {createSheetDialog} from './mac-dialog.js?v=4';
 
 const reasons=['欺诈','违规行为及违禁品','涉政谣言','色情低俗','恐怖暴力','非法宗教活动','引流/骚扰','其他'];
 const allowedImages=['image/jpeg','image/png','image/gif','image/webp'];

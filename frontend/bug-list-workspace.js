@@ -1,7 +1,7 @@
-import {taskGroupStatusOptions,groupStatusMeaning,groupHeadingLabel} from './task-group-status.js?v=5';
-import {openTaskGroupCreate} from './task-group-create.js?v=2';
-import {setupBugGroupActions} from './bug-group-actions.js?v=4';
-import {openMacConfirm} from './mac-dialog.js?v=2';
+import {taskGroupStatusOptions,groupStatusMeaning,groupHeadingLabel} from './task-group-status.js?v=6';
+import {openTaskGroupCreate} from './task-group-create.js?v=3';
+import {setupBugGroupActions} from './bug-group-actions.js?v=5';
+import {openMacConfirm} from './mac-dialog.js?v=4';
 import {pendingListRow} from './list-create-preview.js?v=1';
 
 export function bugGroupOptions(bug, groups) {
@@ -32,7 +32,7 @@ export function setupBugListWorkspace({context,api,escapeHTML:esc,select,changed
   const current=c=>identity()===`${c.userID}/${c.projectID}`;
   const canDelete=(c,item)=>c.canDelete && Number(item.owner_id||item.created_by)===Number(c.userID);
   const groups=()=>context().groups.filter(g=>Number(g.bug_list_id)===Number(context().listID));
-  const groupActions=setupBugGroupActions({context:()=>({...context(),bugs:context().bugs,editable:context().canCreateItem}),api,toast,updated:next=>changed({groups:next})});
+  const groupActions=setupBugGroupActions({context:()=>{const c=context();return {...c,editable:c.canCreateItem};},api,toast,updated:next=>changed({groups:next})});
   function error(message=''){feedback.textContent=message;feedback.hidden=!message;}
   function closeInput(){editing=null;parentID=0;inputRow.hidden=true;input.value='';error();}
   function openInput(parent=0,item=null){if(busy||pendingCreate||!context().canCreate)return;closeMenus();editing=item;parentID=parent;input.value=item?.name||'';input.placeholder=item?'清单名称':parent?'子清单名称':'缺陷清单名称';inputRow.hidden=false;const row=root.querySelector(`[data-bug-list-row-id="${item?.id||parent}"]`);if(row){collapsed.delete(parent);row.after(inputRow);}else root.before(inputRow);input.focus();}
@@ -110,7 +110,7 @@ export function setupBugListWorkspace({context,api,escapeHTML:esc,select,changed
       if (l === pendingCreate) return pendingListRow(l, depth, esc);
       return `<div class="task-list-item ${parent?'task-list-parent':'task-list-child'}" data-bug-list-row-id="${id}" style="--task-list-indent:${depth*16}px">
       ${parent||hasChildren?`<button type="button" class="task-list-toggle" data-bug-list-toggle="${id}" aria-label="展开或收起${esc(l.name)}" aria-expanded="${!collapsed.has(id)}"><svg class="ui-tree-arrow" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 3 11 8 5.5 13Z"/></svg></button>`:''}
-      <button type="button" class="menu-item task-tree-item${active?' active':''}" data-bug-list-id="${id}" aria-current="${active?'page':'false'}">${parent?'':'<svg class="task-list-child-icon" width="16" height="16" viewBox="0 0 20 20" fill="none" aria-hidden="true"><rect x="3" y="3" width="14" height="14" rx="2.5" stroke="currentColor" stroke-width="1.5"/><path d="m6.5 10 2.3 2.3 4.7-4.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>'}<span class="task-list-label">${esc(l.name)}</span></button>
+      <button type="button" class="menu-item task-tree-item${active?' active':''}" data-bug-list-id="${id}" aria-current="${active?'page':'false'}">${parent?'':'<svg class="task-list-child-icon" width="16" height="16" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M7.2 17H5.3a1.8 1.8 0 0 1-1.8-1.8V4.8A1.8 1.8 0 0 1 5.3 3h7.4a1.8 1.8 0 0 1 1.8 1.8v4.8" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"/><path d="M7.4 6.2h3.2" stroke="currentColor" stroke-width="1.45" stroke-linecap="round"/><path d="m9.2 13.6 2.4 2.4 5.2-5.2" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"/></svg>'}<span class="task-list-label">${esc(l.name)}</span></button>
       ${c.canCreate||canDelete(c,l)?`<div class="task-list-more"><button type="button" class="task-list-more-button" data-bug-list-more="${id}" aria-label="更多" aria-haspopup="menu" aria-expanded="false"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="3" cy="8" r="1"/><circle cx="8" cy="8" r="1"/><circle cx="13" cy="8" r="1"/></svg></button>${c.canCreate&&parent?`<button type="button" class="task-list-more-button task-list-add-button" data-bug-list-add="${id}" aria-label="新建子清单"><svg width="16" height="16" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M10 3v14M3 10h14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button>`:''}<div class="task-list-more-menu" role="menu" hidden>${c.canCreate?`<button type="button" role="menuitem" data-bug-list-rename="${id}">重命名</button>`:''}${canDelete(c,l)?`<button type="button" role="menuitem" data-bug-list-delete="${id}">删除清单</button>`:''}</div></div>`:''}</div>${collapsed.has(id)?'':(children.get(id)||[]).map(child=>row(child,depth+1)).join('')}`;
     }
     root.innerHTML=(children.get(0)||[]).map(l=>row(l,0)).join('');
@@ -125,7 +125,15 @@ export function setupBugListWorkspace({context,api,escapeHTML:esc,select,changed
   }
   document.getElementById('bugRows').addEventListener('click',e=>{
     const toggle=e.target.closest('[data-bug-group-toggle]');if(toggle){const id=Number(toggle.dataset.bugGroupToggle);collapsedGroups.has(id)?collapsedGroups.delete(id):collapsedGroups.add(id);changed({});return;}
-    const button=e.target.closest('[data-bug-group-create]');if(button&&context().canGroup){const c=context();openTaskGroupCreate({trigger:button,onSave:async name=>{if(!current(c))throw Error('项目已切换');await api(`/api/v1/projects/${c.projectID}/bug-groups`,{method:'POST',body:{name,bug_list_id:c.listID}});if(current(c))await refresh();}});}
+    const button=e.target.closest('[data-bug-group-create]');
+    if(button&&context().canGroup){
+      const c=context();
+      openTaskGroupCreate({trigger:button,canEdit:()=>current(c)&&context().canGroup,onSave:async name=>{
+        if(Number(context().listID)!==Number(c.listID))throw Error('清单已切换，请重新创建分组');
+        await api(`/api/v1/projects/${c.projectID}/bug-groups`,{method:'POST',body:{name,bug_list_id:c.listID}});
+        if(current(c))await refresh();
+      }});
+    }
   });
   function reveal(bug){collapsedGroups.delete(Number(bug?.bug_group_id));}
   async function prepareCreate(form,projectID,groupID=0){
@@ -143,5 +151,5 @@ export function setupBugListWorkspace({context,api,escapeHTML:esc,select,changed
       group.value=String(selected?.id||0);
     }catch(e){if(request===formRequest)toast(e.message||'清单加载失败，请重新打开',true);}
   }
-  return {render,rows,reveal,prepareCreate,syncAddButton,reset:()=>{scope='';formRequest++;closeInput();groupActions.close();}};
+  return {render,rows,reveal,prepareCreate,syncAddButton,syncGroupPermissions:groupActions.syncPermissions,reset:()=>{scope='';formRequest++;closeInput();groupActions.close();}};
 }

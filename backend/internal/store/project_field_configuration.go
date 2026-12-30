@@ -66,7 +66,7 @@ var projectFieldConfigurationDefaults = []domain.ProjectFieldConfiguration{
 		defaultProjectFieldOption("SDK", "SDK", "gray", ""),
 	}),
 	newDefaultProjectFieldConfiguration("bug", "severity", "single-select", []domain.ProjectFieldOption{
-		defaultProjectFieldOption("blocker", "阻塞", "red", ""),
+		defaultProjectFieldOption(domain.BugSeverityBlocker, "致命", "red", ""),
 		defaultProjectFieldOption("critical", "严重", "red", ""),
 		defaultProjectFieldOption("major", "一般", "orange", ""),
 		defaultProjectFieldOption("minor", "轻微", "yellow", ""),
@@ -415,6 +415,26 @@ func cloneProjectFieldConfiguration(configuration domain.ProjectFieldConfigurati
 		}
 	}
 	return clone
+}
+
+// Saved option lists replace the defaults. Apply the rename only to a private
+// copy or a freshly decoded row, and never shadow another option's label.
+func upgradeBugSeverityLabel(config *domain.ProjectFieldConfiguration) {
+	if config.Target != "bug" || config.FieldKey != "severity" {
+		return
+	}
+	legacy := -1
+	for i, option := range config.Options {
+		if option.Label == "致命" {
+			return
+		}
+		if option.BuiltIn && option.ID == domain.BugSeverityBlocker && option.Label == "阻塞" {
+			legacy = i
+		}
+	}
+	if legacy >= 0 {
+		config.Options[legacy].Label = "致命"
+	}
 }
 
 func newProjectFieldOptionID(existing map[string]struct{}) (string, error) {

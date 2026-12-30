@@ -1,6 +1,6 @@
 // Inline keyword search matcher & per-project Saved Filter Views (localStorage-backed)
 
-export function matchesWorkItemKeyword(item, query, { resolveUser = () => '', displayID = row => row?.id, resolveLabel = v => v } = {}) {
+export function matchesWorkItemKeyword(item, query, { resolveUser = () => '', displayID = row => row?.id, resolveLabel = v => v, resolveSeverity = resolveLabel } = {}) {
   const q = String(query || '').trim().toLocaleLowerCase();
   if (!q) return true;
   const tokens = q.split(/\s+/).filter(Boolean);
@@ -13,7 +13,7 @@ export function matchesWorkItemKeyword(item, query, { resolveUser = () => '', di
     item?.description,
     item?.type,
     resolveLabel(item?.status),
-    resolveLabel(item?.severity),
+    resolveSeverity(item?.severity),
     resolveLabel(item?.priority),
     resolveUser(item?.assignee_id),
     resolveUser(item?.created_by),

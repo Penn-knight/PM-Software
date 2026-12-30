@@ -3,8 +3,9 @@ const meanings = {
   '已解决':'fixed', '已验收':'verified', '已完成':'done', '已关闭':'closed', '延期中':'deferred',
   '延期':'deferred', '重新激活':'reopened', '已驳回':'rejected',
 };
-export function groupStatusMeaning(name) {
-  return meanings[String(name || '').replace(/[^\p{L}\p{N}]/gu,'')] || 'in_progress';
+export function groupStatusMeaning(name, fallback = 'in_progress') {
+  const key = String(name || '').replace(/[^\p{L}\p{N}]/gu,'');
+  return Object.hasOwn(meanings, key) ? meanings[key] : fallback;
 }
 export function groupStatusLabel(name) {
   return String(name || '').replace(/^[^\p{L}\p{N}]+/u, '').trim();

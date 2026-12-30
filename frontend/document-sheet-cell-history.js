@@ -10,7 +10,7 @@ export function showCellHistory({root,path,name,key,XLSX,request,readVersion}){
     try{
       if(!queue.length&&!exhausted){
         const page=await request(path+(before?'?before='+before:''),{cache:'no-store',signal:controller.signal});
-        queue=page.versions.slice();before=page.before;exhausted=!before;
+        queue=page.versions.filter(item => !/\.url$/i.test(item.file_name));before=page.before;exhausted=!before;
       }
       for(let i=0;i<5&&queue.length;i++){
         const v=queue[0],buffer=await readVersion(path+'/'+v.id+'/download',controller.signal);

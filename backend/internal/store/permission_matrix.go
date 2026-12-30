@@ -10,7 +10,7 @@ import (
 var PermissionCatalog = []map[string]string{
 	{"code": "field:manage", "name": "自定义字段及字段显示隐藏", "module": "field"},
 	{"code": "field:reorder", "name": "调整个人字段顺序", "module": "field"},
-	{"code": "field:update", "name": "编辑任务与缺陷字段值", "module": "field", "description": "包含标题、描述、负责人和状态；日期另按创建者、负责人、项目拥有者及企业管理员校验。"},
+	{"code": "field:update", "name": "编辑任务与缺陷字段值", "module": "field", "description": "包含标题、描述和状态等字段。修改负责人还需相应的指派权限。日期另按创建者、负责人、项目拥有者及企业管理员校验。"},
 	{"code": "project:delete", "name": "删除项目", "module": "project"},
 	{"code": "project:update", "name": "编辑项目", "module": "project"},
 	{"code": "task:group_create", "name": "新建任务分组", "module": "task"},
@@ -19,11 +19,11 @@ var PermissionCatalog = []map[string]string{
 	{"code": "bug:list_manage", "name": "创建及重命名缺陷清单", "module": "bug"},
 	{"code": "task:create", "name": "创建任务", "module": "task"},
 	{"code": "task:update", "name": "删除任务", "module": "task", "description": "沿用原权限配置；还须是企业管理员、项目拥有者或该任务负责人。已有字段编辑由字段值权限控制。"},
-	{"code": "task:assign", "name": "新建任务时指定负责人", "module": "task"},
+	{"code": "task:assign", "name": "指派任务负责人", "module": "task", "description": "新建任务时指定负责人。通过行内编辑、详情或批量操作更换、清空负责人还需字段编辑权限。"},
 	{"code": "testcase:assign", "name": "分配用例", "module": "testcase"},
 	{"code": "testcase:execute", "name": "执行用例", "module": "testcase", "description": "还须是该用例的负责人，且用例处于可执行状态。"},
 	{"code": "bug:create", "name": "提交缺陷", "module": "bug"},
-	{"code": "bug:assign", "name": "新建缺陷时指定负责人", "module": "bug"},
+	{"code": "bug:assign", "name": "指派缺陷负责人", "module": "bug", "description": "新建缺陷时指定负责人。通过行内编辑、详情或批量操作更换、清空负责人还需字段编辑权限。"},
 	{"code": "admin:workflow", "name": "任务与缺陷流转", "module": "admin"},
 	{"code": "policy:project-members", "name": "管理项目成员、模块及版本", "module": "project"},
 	{"code": "policy:project-view", "name": "查看项目及报表", "module": "project"},
@@ -34,6 +34,7 @@ var PermissionCatalog = []map[string]string{
 	{"code": "policy:testcase-manage", "name": "创建、导入、生成、评审及管理用例库", "module": "testcase"},
 	{"code": "policy:testcase-delete", "name": "删除用例库用例", "module": "testcase"},
 	{"code": "policy:document-upload", "name": "在文档根目录新建和上传", "module": "document"},
+	{"code": "document:feishu_import", "name": "导入飞书云文档", "module": "document", "description": "使用项目飞书应用的身份读取并导出文件。请仅授予可访问该应用所管理文档的角色。"},
 }
 
 type PermissionMatrix struct {
@@ -119,6 +120,7 @@ func applyWorkflowPermission(matrix *PermissionMatrix) {
 		matrix.Grants[role]["policy:deadline"] = role != domain.CompanyRoleGuest
 		matrix.Grants[role]["policy:project-members"] = domain.IsCompanyAdmin(role)
 		matrix.Grants[role]["policy:testcase-delete"] = domain.IsCompanyAdmin(role)
+		matrix.Grants[role]["document:feishu_import"] = domain.IsCompanyAdmin(role)
 	}
 }
 func mergePermissionMatrix(current PermissionMatrix, version int64, changes map[string]map[string]bool, role string) (PermissionMatrix, error) {

@@ -3,7 +3,7 @@ const path=require('node:path');
 const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
 (async()=>{
- const browser=await chromium.launch({channel:'msedge',headless:true});
+ const browser=await chromium.launch({channel:process.env.PLAYWRIGHT_CHANNEL || 'msedge',headless:true});
  try {
   const page=await browser.newPage({viewport:{width:1600,height:1000}});
   const user={id:1,username:'tester',company_role:'admin',status:'active'};
@@ -11,7 +11,7 @@ const {chromium}=require('playwright');
  const assignee={id:6,username:'yangxu',display_name:'杨旭'};
  const bug={id:2,bug_code:'100001',project_id:1,title:'真实缺陷标题',status:'new',priority:'P2',created_by:1,assignee_id:6};
  const logs=[{id:1,project_id:1,target_type:'task',target_id:100019,actor_id:1,action:'assignee_changed',new_value:'6',created_at:'2026-10-22T01:00:00Z'},{id:2,project_id:1,target_type:'bug',target_id:2,actor_id:1,action:'status_changed',new_value:'new',created_at:'2026-10-22T01:00:00Z'},{id:3,project_id:1,target_type:'task',target_id:100019,actor_id:1,action:'assignee_changed',new_value:'0',created_at:'2026-10-22T01:00:00Z'}];
- const aiJob={id:24,project_id:1,status:'failed',prompt_input:JSON.stringify({requirement_title:'装备的测试用例',module_name:'装备'})};
+ const aiJob={id:24,project_id:1,created_by:user.id,status:'failed',prompt_input:JSON.stringify({requirement_title:'装备的测试用例',module_name:'装备'})};
  logs.push(...['created','status_changed'].map((action,index)=>({id:4+index,project_id:1,target_type:'ai_generation_job',target_id:24,actor_id:1,action,new_value:index?'failed':'running',created_at:'2026-10-22T01:00:00Z'})));
  logs.push({id:10,project_id:1,target_type:'bug',target_id:2,target_title:'附件测试缺陷',actor_id:6,actor:assignee,action:'commented',new_value:'**另一成员评论正文**\n- 检查日志\n- 复现问题',created_at:'2026-10-22T02:00:00Z',comment_attachments:[{id:70,file_name:'日志.txt',content_type:'text/plain'}]},
  {id:11,project_id:1,target_type:'task',target_id:100019,target_title:'截图测试任务',actor_id:6,actor:assignee,action:'attached',new_value:'截图.png',created_at:'2026-10-22T02:01:00Z',attachment:{id:71,file_name:'截图.png',content_type:'image/png'}});

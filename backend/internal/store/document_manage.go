@@ -3,6 +3,8 @@ package store
 import (
 	"errors"
 	"fmt"
+	"path"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -20,15 +22,46 @@ func validateDocumentChange(id int64, folder, name string, remove bool) error {
 	return nil
 }
 
+type documentReplacement struct {
+	CreateAttachmentInput
+	restoreKey   string
+	fromShortcut bool
+}
+
+func (r documentReplacement) requiresManagement() bool {
+	return r.restoreKey != "" || r.fromShortcut
+}
+
+// Only shortcut imports may change the extension. Derive the stem from the
+// locked row so that renaming a shortcut during export cannot undo the rename.
+func (r documentReplacement) importExtension(expectedKey string) (string, error) {
+	if !r.fromShortcut {
+		return "", nil
+	}
+	ext := strings.ToLower(path.Ext(r.FileName))
+	if (ext != ".docx" && ext != ".xlsx") || r.FileSize <= 0 || strings.TrimSpace(r.StorageKey) == "" || r.StorageKey == expectedKey {
+		return "", ErrInvalidState
+	}
+	return ext, nil
+}
+
 func (store *MemoryStore) ReplaceDocument(projectID, id int64, expectedKey string, input CreateAttachmentInput, actor domain.User) error {
-	return store.replaceDocument(projectID, id, expectedKey, "", input, actor)
+	return store.replaceDocument(projectID, id, expectedKey, documentReplacement{CreateAttachmentInput: input}, actor)
+}
+
+func (store *MemoryStore) ImportDocumentShortcut(projectID, id int64, expectedKey string, input CreateAttachmentInput, actor domain.User) error {
+	return store.replaceDocument(projectID, id, expectedKey, documentReplacement{CreateAttachmentInput: input, fromShortcut: true}, actor)
 }
 
 func (store *MemoryStore) RestoreDocument(projectID, id int64, expectedKey, sourceKey string, input CreateAttachmentInput, actor domain.User) error {
-	return store.replaceDocument(projectID, id, expectedKey, sourceKey, input, actor)
+	return store.replaceDocument(projectID, id, expectedKey, documentReplacement{CreateAttachmentInput: input, restoreKey: sourceKey}, actor)
 }
 
-func (store *MemoryStore) replaceDocument(projectID, id int64, expectedKey, sourceKey string, input CreateAttachmentInput, actor domain.User) error {
+func (store *MemoryStore) replaceDocument(projectID, id int64, expectedKey string, input documentReplacement, actor domain.User) error {
+	ext, err := input.importExtension(expectedKey)
+	if err != nil {
+		return err
+	}
 	store.mu.Lock()
 	defer store.mu.Unlock()
 	item, ok := store.attachments[id]
@@ -36,16 +69,32 @@ func (store *MemoryStore) replaceDocument(projectID, id int64, expectedKey, sour
 		return ErrNotFound
 	}
 	access := store.documentAccessLocked(item, actor.ID)
-	if !access.CanEdit || sourceKey != "" && !access.CanManage {
+	if !access.CanEdit || input.requiresManagement() && !access.CanManage || input.fromShortcut && item.UploadedBy != actor.ID {
 		return ErrUnauthorized
 	}
 	if item.StorageKey != expectedKey {
 		return ErrVersionConflict
 	}
+	shortcut := strings.EqualFold(path.Ext(item.FileName), ".url")
+	if input.fromShortcut && (!shortcut || utf8.RuneCountInString(item.FileName) >= 255) {
+		return ErrVersionConflict
+	}
+	if input.restoreKey != "" {
+		// An archived shortcut remains downloadable, but is not Office content.
+		compatible := slices.ContainsFunc(store.documentVersions[id], func(v DocumentVersion) bool {
+			return v.StorageKey == input.restoreKey && strings.EqualFold(path.Ext(v.FileName), ".url") == shortcut
+		})
+		if !compatible {
+			return ErrVersionConflict
+		}
+	}
 	store.archiveDocumentVersionLocked(item, actor.ID)
-	store.saveSheetChangesLocked(projectID, id, input, actor.ID)
-	if sourceKey != "" {
-		store.copyDocumentContentLocked(projectID, id, sourceKey, input.StorageKey)
+	store.saveSheetChangesLocked(projectID, id, input.CreateAttachmentInput, actor.ID)
+	if input.restoreKey != "" {
+		store.copyDocumentContentLocked(projectID, id, input.restoreKey, input.StorageKey)
+	}
+	if input.fromShortcut {
+		item.FileName = item.FileName[:len(item.FileName)-len(".url")] + ext
 	}
 	item.StorageKey, item.ContentType, item.FileSize = input.StorageKey, input.ContentType, input.FileSize
 	store.attachments[id] = item
@@ -55,32 +104,53 @@ func (store *MemoryStore) replaceDocument(projectID, id int64, expectedKey, sour
 }
 
 func (store *MySQLCLIStore) ReplaceDocument(projectID, id int64, expectedKey string, input CreateAttachmentInput, actor domain.User) error {
-	return store.replaceDocument(projectID, id, expectedKey, "", input, actor)
+	return store.replaceDocument(projectID, id, expectedKey, documentReplacement{CreateAttachmentInput: input}, actor)
+}
+
+func (store *MySQLCLIStore) ImportDocumentShortcut(projectID, id int64, expectedKey string, input CreateAttachmentInput, actor domain.User) error {
+	return store.replaceDocument(projectID, id, expectedKey, documentReplacement{CreateAttachmentInput: input, fromShortcut: true}, actor)
 }
 
 func (store *MySQLCLIStore) RestoreDocument(projectID, id int64, expectedKey, sourceKey string, input CreateAttachmentInput, actor domain.User) error {
-	return store.replaceDocument(projectID, id, expectedKey, sourceKey, input, actor)
+	return store.replaceDocument(projectID, id, expectedKey, documentReplacement{CreateAttachmentInput: input, restoreKey: sourceKey}, actor)
 }
 
-func (store *MySQLCLIStore) replaceDocument(projectID, id int64, expectedKey, sourceKey string, input CreateAttachmentInput, actor domain.User) error {
+func (store *MySQLCLIStore) replaceDocument(projectID, id int64, expectedKey string, input documentReplacement, actor domain.User) error {
+	ext, err := input.importExtension(expectedKey)
+	if err != nil {
+		return err
+	}
 	capability := "edit"
-	if sourceKey != "" {
+	if input.requiresManagement() {
 		capability = "manage"
+	}
+	allowed := documentAccessSQL("a", strconv.FormatInt(actor.ID, 10), capability)
+	current := "BINARY a.storage_key=" + sqlString(expectedKey)
+	rename := ""
+	if input.fromShortcut {
+		allowed += fmt.Sprintf(" AND a.uploaded_by=%d", actor.ID)
+		current += " AND BINARY LOWER(RIGHT(a.file_name,4))='.url' AND CHAR_LENGTH(a.file_name)<255"
+		rename = ",file_name=CONCAT(LEFT(file_name,CHAR_LENGTH(file_name)-4)," + sqlString(ext) + ")"
+	}
+	if input.restoreKey != "" {
+		current += fmt.Sprintf(` AND EXISTS (SELECT 1 FROM document_versions v
+			WHERE v.project_id=a.project_id AND v.document_id=a.id AND BINARY v.storage_key=%s
+			AND (BINARY LOWER(RIGHT(v.file_name,4))='.url')=(BINARY LOWER(RIGHT(a.file_name,4))='.url'))`, sqlString(input.restoreKey))
 	}
 	condition := "@version_current=1"
 	statements := []string{"START TRANSACTION", documentProjectLockSQL(projectID), "SET @version_current=0,@can_replace=NULL",
-		fmt.Sprintf("SELECT %s,BINARY a.storage_key=%s INTO @can_replace,@version_current FROM attachments a WHERE a.id=%d AND a.project_id=%d AND a.target_type='document' AND a.deleted_at IS NULL FOR UPDATE", documentAccessSQL("a", strconv.FormatInt(actor.ID, 10), capability), sqlString(expectedKey), id, projectID),
+		fmt.Sprintf("SELECT %s,%s INTO @can_replace,@version_current FROM attachments a WHERE a.id=%d AND a.project_id=%d AND a.target_type='document' AND a.deleted_at IS NULL FOR UPDATE", allowed, current, id, projectID),
 		"SET @version_current=IFNULL(@can_replace,0) AND @version_current",
 		archiveDocumentVersionSQL(id, projectID, actor.ID, condition),
 	}
-	if sourceKey != "" {
-		statements = append(statements, copyDocumentContentSQL(projectID, id, sourceKey, input.StorageKey, condition))
+	if input.restoreKey != "" {
+		statements = append(statements, copyDocumentContentSQL(projectID, id, input.restoreKey, input.StorageKey, condition))
 	}
-	if summary := saveSheetChangesSQL(projectID, id, input, actor.ID, condition); summary != "" {
+	if summary := saveSheetChangesSQL(projectID, id, input.CreateAttachmentInput, actor.ID, condition); summary != "" {
 		statements = append(statements, strings.TrimSuffix(summary, ";"))
 	}
 	statements = append(statements,
-		fmt.Sprintf("UPDATE attachments SET storage_key=%s,content_type=%s,file_size=%d WHERE id=%d AND @version_current=1", sqlString(input.StorageKey), sqlString(input.ContentType), input.FileSize, id),
+		fmt.Sprintf("UPDATE attachments SET storage_key=%s,content_type=%s,file_size=%d%s WHERE id=%d AND @version_current=1", sqlString(input.StorageKey), sqlString(input.ContentType), input.FileSize, rename, id),
 		reconcileDocumentRemindersSQL(id, condition),
 		notifyDocumentSubscribersSQL(id, actor.ID, condition),
 		"COMMIT", "SELECT @version_current AS applied, @can_replace AS allowed")

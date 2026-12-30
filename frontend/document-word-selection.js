@@ -1,4 +1,4 @@
-import {FEISHU_TEXT_BG_FILLS, FEISHU_TEXT_INKS} from './document-word-table.js?v=6';
+import {FEISHU_TEXT_BG_FILLS, FEISHU_TEXT_INKS} from './document-word-table.js?v=7';
 
 const ICONS = {
   textT: '<path d="M3.2 3.3h9.6M3.2 3.3v1.6M12.8 3.3v1.6M8 3.3v9.4M5.8 12.7h4.4"/>',

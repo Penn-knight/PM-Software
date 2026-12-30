@@ -1,4 +1,5 @@
 // Unified macOS Flat Sheet dialogs replacing all native browser confirm()/prompt() popups.
+import { flashButtonConfirmation } from './d3motion.js?v=2';
 
 function canUseNativeDialog(doc = globalThis.document) {
   return Boolean(doc && typeof doc.createElement === 'function' && typeof doc.body?.append === 'function'
@@ -58,8 +59,10 @@ export function openMacConfirm({
   confirmText = '确认',
   cancelText = '取消',
   tone = 'default',
+  signal,
   doc = globalThis.document,
 } = {}) {
+  if (signal?.aborted) return Promise.resolve(false);
   if (!canUseNativeDialog(doc)) {
     return Promise.resolve(typeof globalThis.confirm === 'function' ? Boolean(globalThis.confirm(message || title)) : false);
   }
@@ -91,11 +94,13 @@ export function openMacConfirm({
 
   return new Promise(resolve => {
     dialog.addEventListener('close', () => {
-      const confirmed = dialog.returnValue === 'confirm';
+      signal?.removeEventListener('abort', cancel);
+      const confirmed = !signal?.aborted && dialog.returnValue === 'confirm';
       dialog.remove();
       if (returnFocus?.isConnected) returnFocus.focus({ preventScroll: true });
       resolve(confirmed);
     }, { once: true });
+    signal?.addEventListener('abort', cancel, { once: true });
     doc.body.append(dialog);
     dialog.showModal();
     (tone === 'danger' ? cancelBtn : confirmBtn).focus({ preventScroll: true });
@@ -251,6 +256,13 @@ export function openMacCopyLink({
     event.preventDefault();
     confirmBtn.disabled = true;
     statusEl.hidden = true;
+    const finishCopied = async () => {
+      flashButtonConfirmation(confirmBtn, { doneLabel: '已复制 ✓', defaultLabel: confirmText, holdMs: 600 });
+      if (confirmBtn.classList && doc.defaultView) {
+        await new Promise(resolve => setTimeout(resolve, 440));
+      }
+      if (dialog.open) dialog.close('copied');
+    };
     try {
       if (navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(input.value);
@@ -259,14 +271,14 @@ export function openMacCopyLink({
         input.select();
         if (!doc.execCommand('copy')) throw new Error('自动复制失败，请选中链接按 Ctrl+C 复制');
       }
-      dialog.close('copied');
+      await finishCopied();
     } catch {
       input.focus();
       input.select();
       let copied = false;
       try { copied = Boolean(doc.execCommand('copy')); } catch { copied = false; }
       if (copied) {
-        dialog.close('copied');
+        await finishCopied();
       } else {
         statusEl.textContent = '请按 Ctrl+C / ⌘C 复制上方链接';
         statusEl.hidden = false;

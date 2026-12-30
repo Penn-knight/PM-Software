@@ -1,4 +1,7 @@
-import { copyShareLink } from './work-item-share.js';
+import { copyShareLink } from './work-item-share.js?v=3';
+import { flashButtonConfirmation } from './d3motion.js?v=2';
+
+const SECRET_MASK = '************';
 
 export function bindProjectAPISettings(form, api, currentContext, options = {}) {
   const status = document.getElementById('apiSettingsStatus');
@@ -32,12 +35,28 @@ export function bindProjectAPISettings(form, api, currentContext, options = {}) 
     const result = {};
     for (const input of inputs) {
       if (input.closest('[data-feishu-transport][hidden]')) continue;
+      // Even an autofilled value cannot replace a stored secret until the
+      // user explicitly unlocks this field with the clear button.
+      if (input.type === 'password' && saved.configured?.[input.name] && !cleared.has(input.name)) continue;
       const value = input.value.trim();
       if (input.type === 'password' ? value || cleared.has(input.name) : value !== (saved.fields[input.name] || '')) {
         result[input.name] = value;
       }
     }
     return result;
+  }
+
+  function resetSecret(input, button) {
+    const configured = Boolean(saved?.configured?.[input.name]);
+    const editing = configured && cleared.has(input.name);
+    // Keep the fixed-length mask out of the field value and PATCH payload.
+    input.value = '';
+    input.readOnly = configured && !editing;
+    input.placeholder = input.readOnly ? SECRET_MASK
+      : editing ? '输入新值，留空保存将清除' : input.dataset.emptyHint;
+    input.title = input.readOnly ? '已配置，点击「清除」后可输入新值' : '';
+    button.hidden = !configured;
+    button.textContent = editing ? '撤销' : '清除';
   }
 
   function updateSaveControls() {
@@ -116,12 +135,7 @@ export function bindProjectAPISettings(form, api, currentContext, options = {}) 
       if (input.type !== 'password') input.value = saved.fields[input.name] || '';
     }
     updateIntakeFields();
-    for (const [input, button] of clearButtons) {
-      const configured = data.configured[input.name];
-      input.placeholder = configured ? '已配置，输入新值可替换' : input.dataset.emptyHint;
-      button.hidden = !configured;
-      button.textContent = '清除';
-    }
+    clearButtons.forEach((button, input) => resetSecret(input, button));
     updateSaveControls();
     form.hidden = !active;
   }
@@ -144,13 +158,10 @@ export function bindProjectAPISettings(form, api, currentContext, options = {}) 
     for (const address of callbackAddresses) address.value = '';
     updateIntakeFields();
     for (const select of projectOptions) select.options.length = 1;
-    for (const [input, button] of clearButtons) {
-      input.placeholder = input.dataset.emptyHint;
-      button.hidden = true;
-    }
     saved = null;
     responseSignature = null;
     cleared.clear();
+    clearButtons.forEach((button, input) => resetSecret(input, button));
     updateSaveControls();
   }
 
@@ -169,16 +180,12 @@ export function bindProjectAPISettings(form, api, currentContext, options = {}) 
     input.after(button);
     clearButtons.set(input, button);
     button.onclick = () => {
-      if (cleared.has(input.name)) {
-        cleared.delete(input.name);
-        button.textContent = '清除';
-        input.placeholder = '已配置，输入新值可替换';
-      } else {
-        input.value = '';
-        cleared.add(input.name);
-        button.textContent = '撤销';
-        input.placeholder = '保存后清除';
-      }
+      if (!active || busy || !scope || !isCurrent(scope) || !saved?.configured?.[input.name]) return;
+      if (cleared.has(input.name)) cleared.delete(input.name);
+      else cleared.add(input.name);
+      resetSecret(input, button);
+      if (!input.readOnly) input.focus();
+      status.textContent = '';
       updateSaveControls();
     };
   }
@@ -192,10 +199,6 @@ export function bindProjectAPISettings(form, api, currentContext, options = {}) 
       }
     }
     if (input.name === 'intake_channel' || input.name === 'fs_transport' || input.name.endsWith('wake_mode')) updateIntakeFields();
-    if (input.value && cleared.delete(input.name)) {
-      clearButtons.get(input).textContent = '清除';
-      input.placeholder = '已配置，输入新值可替换';
-    }
     status.textContent = '';
     updateSaveControls();
   }
@@ -207,6 +210,7 @@ export function bindProjectAPISettings(form, api, currentContext, options = {}) 
       const input = document.getElementById(button.dataset.copyCallback);
       try {
         await copyShareLink(input);
+        flashButtonConfirmation(button, { doneLabel: '已复制 ✓', holdMs: 1500 });
         options.onNotify?.('回调地址已复制', false);
       } catch {
         options.onNotify?.('请选中回调地址后手动复制', true);
@@ -257,6 +261,8 @@ export function bindProjectAPISettings(form, api, currentContext, options = {}) 
       applyResponse(data);
       if (active && submittedVisit === visit) {
         status.textContent = '已保存';
+        const saveBtn = form.querySelector('button[type="submit"]');
+        if (saveBtn) flashButtonConfirmation(saveBtn, { doneLabel: '已保存 ✓', holdMs: 1550 });
         options.onNotify?.('API 设置已保存', false);
         options.onSaved?.(original.projectID, data);
       }

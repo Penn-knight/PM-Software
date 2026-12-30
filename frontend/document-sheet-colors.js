@@ -52,7 +52,7 @@ export function mountSheetColors(editor,applyStyle) {
       for (const button of grid.children) button.setAttribute('aria-pressed',String(button.dataset.swatch===selected));
       openSheetTool(panel,group);
       arrow.setAttribute('aria-expanded','true');
-      (grid.querySelector('[aria-pressed=true]') || grid.firstElementChild).focus({preventScroll:true});
+      (grid.querySelector('[aria-pressed=true]') || grid.firstElementChild).focus();
     };
   }
   panel.addEventListener('beforetoggle',e=>{
@@ -66,7 +66,7 @@ export function mountSheetColors(editor,applyStyle) {
     const moves={ArrowRight:1,ArrowLeft:-1,ArrowDown:11,ArrowUp:-11};
     if(grid.contains(e.target) && Object.hasOwn(moves,e.key)){
       const index=Array.prototype.indexOf.call(grid.children,e.target)+moves[e.key];
-      e.preventDefault();grid.children[index]?.focus({preventScroll:true});
+      e.preventDefault();grid.children[index]?.focus();
     }
   };
 }

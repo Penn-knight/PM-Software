@@ -1,7 +1,7 @@
 import {address,position} from './document-sheet-address.js?v=1';
 import {matchesFilter,savedRules,snapshotFilter,protectedFilterAt} from './document-sheet-autofilter.js?v=1';
 import {rectangle} from './document-sheet-dropdowns.js?v=4';
-import {openMacPrompt} from './mac-dialog.js?v=2';
+import {openMacPrompt} from './mac-dialog.js?v=4';
 
 export function sheetColumns(sheet,active,textAt,header=0,extra=[]) {
   const columns=new Set([active,...extra]);

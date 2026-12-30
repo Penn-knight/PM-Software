@@ -475,7 +475,7 @@ function configure(type, options, previous) {
 export async function createTeamBlock(type, options) {
   if (!teamEntries.includes(type)) return null;
   if(type==='日期提醒' && options.page && options.anchor){
-    const {insertDateReminder}=await import('./document-word-date-reminder.js?v=2');
+    const {insertDateReminder}=await import('./document-word-date-reminder.js?v=4');
     return insertDateReminder(options);
   }
   if (type === '信息收集') return paint(element('div'), createReadReceipt());

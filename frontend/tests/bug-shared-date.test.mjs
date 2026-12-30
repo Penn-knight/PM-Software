@@ -4,13 +4,18 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import {serializeGlobalDateDraft} from '../global-date-panel.js';
 function dateContext(values) {
- return vm.createContext({state:{},configuredProjectPolicy:()=>true,serializeGlobalDateDraft,...values});
+ return vm.createContext({
+  state:{},configuredProjectPolicy:()=>true,canProjectAction:()=>true,serializeGlobalDateDraft,
+  requestProjectPermissions:async()=>({effective_permissions:{'policy:deadline':true}}),
+  ...values,
+ });
 }
 const source=readFileSync(new URL('../app.js',import.meta.url),'utf8');
 const fn=name=>{const match=new RegExp(`(?:async )?function ${name}\\(`).exec(source);assert.ok(match,name);return source.slice(match.index,source.indexOf('\nfunction ',match.index+match[0].length));};
 
 test('bug list date cells use the shared date trigger instead of native date editing',()=>{
- const ctx=dateContext({emptyDateIcon:()=>"<svg></svg>"});vm.runInContext(fn('renderBugFixedFieldCell'),ctx);
+ const ctx=dateContext({emptyDateIcon:()=>"<svg></svg>"});
+ for (const name of ['deadlineAttributes','renderBugFixedFieldCell']) vm.runInContext(fn(name),ctx);
  for(const [key,field] of [['start-at','start_date'],['due-at','due_date']]){
   const html=ctx.renderBugFixedFieldCell(key,{[key]:'-'},{id:100001});
   assert.match(html,/data-global-date-trigger/);
@@ -27,7 +32,7 @@ for(const field of ['due_date','closed_at']) for(const scope of ['bug-table','bu
  const bug={id:100001,project_id:3,created_by:7,[field]:''};
  const ctx=dateContext({state:{activeProjectId:3,projectContextRevision:1,bugs:[bug],bugDetail:{bug:{...bug}}},bugDatePanelSequence:0,bugMutationContextEpoch:1,bugDetailSessionVersion:1,bugDetailEditingField:'',bugDetailPendingCommits:new Set(),dateSettingRequestSequence:0,createProjectRequestContext:()=>({projectID:3,isCurrent:()=>true}),bugDetailCloseIsLocked:()=>false,resolveConnectedTaskDateTrigger:()=>trigger,sharedTaskDatePanel:()=>({open:options=>{panel=options;}}),commitBugDetailEditor:async()=>true,enqueueBugMutation:(_id,write)=>write(),commitBugListWrite:rows=>{ctx.state.bugs=rows;},renderBugs(){},renderBugDetailDrawer(){},saveWorkspaceBootstrapCache(){},taskDateLegacyValue:(_field,next)=>next.end_at?.slice(0,10)||'',api:async(path,options)=>{calls.push({path,options});if(options){stored={...stored,...options.body,version:stored.version+1};}return {date_setting: !options && !path.endsWith("/"+field) ? {...stored,field_key:"start_date",start_at:null,end_at:null,version:0} : {...stored}};}});
  ctx.state.user={id:7,company_role:'member'};
- for(const name of ['canEditWorkItemDates','dateSettingResourcePath','loadDateSetting','saveDateSetting','trackBugDetailPendingCommit','mergeBugDateSetting','openBugDatePanel'])vm.runInContext(fn(name),ctx);
+ for(const name of ['canEditWorkItemDates','dateSettingResourcePath','loadDateSetting','verifyDeadlinePermission','saveDateSetting','trackBugDetailPendingCommit','mergeBugDateSetting','openBugDatePanel'])vm.runInContext(fn(name),ctx);
  assert.equal(await ctx.openBugDatePanel(trigger),true);
  assert.equal(panel.primaryDateField,'endDate');
  const saving=panel.onSave({end_at:'2099-09-20T18:30:00+08:00',remind_at:'2099-09-20T18:00:00+08:00'});

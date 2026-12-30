@@ -14,9 +14,20 @@ div[data-word-base] header button { font-weight:600; overflow:hidden; text-overf
 .base-view-picker summary { display:flex; align-items:center; gap:6px; padding:3px 5px; border-radius:4px; cursor:pointer; list-style:none; }
 .base-view-picker summary::-webkit-details-marker { display:none; }
 .base-view-picker summary::after { content:''; width:5px; height:5px; margin:-3px 2px 0; border:solid var(--text-secondary); border-width:0 1px 1px 0; transform:rotate(45deg); }
-.base-view-picker > div { position:absolute; z-index:5; top:100%; left:0; display:grid; width:142px; padding:5px; border:1px solid var(--border-subtle); border-radius:6px; background:var(--bg-surface); box-shadow:0 3px 12px #1f23291f; }
-.base-view-picker > div button { text-align:start; }
-.base-view-picker button[aria-pressed=true],.base-view-picker summary:hover,.base-view-picker button:hover { background:var(--bg-surface-hover); }
+div[data-word-base] details > div {
+  box-sizing:border-box; display:grid; position:absolute; top:100%; z-index:5; width:max-content;
+  padding:var(--office-menu-pad,6px); border:1px solid var(--border-subtle); border-radius:6px;
+  background:var(--bg-surface); box-shadow:0 3px 12px #1f23291f;
+}
+div[data-word-base] .base-view-picker > div { left:0; width:142px; }
+div[data-word-base] details > div button,.base-stats-menu button {
+  box-sizing:border-box; display:block; width:100%; min-height:var(--office-menu-row,32px);
+  padding:var(--office-menu-pad,6px) var(--office-menu-inset,10px); border:0; border-radius:4px;
+  text-align:start; font-family:inherit; font-size:var(--office-menu-font,14px); line-height:20px;
+  background:none; color:var(--text-primary); cursor:pointer;
+}
+div[data-word-base] details > div button:is(:hover,:focus-visible,[aria-pressed=true]),
+.base-view-picker summary:hover { background:var(--bg-surface-hover); }
 .base-icon { display:inline-block; flex:none; width:14px; height:14px; fill:none; stroke:currentColor; stroke-width:1.25; stroke-linecap:round; stroke-linejoin:round; }
 .base-view-picker .base-icon { color:var(--accent-text); }
 .base-grid-content th > span { display:flex; align-items:center; gap:5px; }
@@ -46,8 +57,7 @@ div[data-word-base] .base-statistic { width:100%; min-width:0; height:26px; font
 .base-statistic[data-stat=none] { opacity:0; }
 .base-statistic[data-stat=none] span:empty::before { content:'统计'; }
 .base-statistic:is(:hover,:focus-visible,[aria-expanded=true]) { opacity:1; background:var(--bg-surface-hover); }
-.base-stats-menu { position:fixed; inset:auto; box-sizing:border-box; width:180px; max-width:calc(100vw - 8px); max-height:min(300px,95vh); margin:0; padding:4px; overflow:auto; background:var(--bg-surface); border:1px solid var(--border-subtle); border-radius:6px; box-shadow:0 4px 14px #1f232924; }
-.base-stats-menu button { display:block; width:100%; padding:6px 10px; border:0; border-radius:4px; text-align:left; font:inherit; font-size:14px; line-height:20px; background:none; color:var(--text-primary); cursor:pointer; }
+.base-stats-menu { position:fixed; inset:auto; box-sizing:border-box; width:180px; max-width:calc(100vw - 8px); max-height:min(300px,95vh); margin:0; padding:var(--office-menu-pad,6px); overflow:auto; background:var(--bg-surface); border:1px solid var(--border-subtle); border-radius:6px; box-shadow:0 4px 14px #1f232924; }
 .base-stats-menu button[aria-checked=true] { color:var(--accent-text); }
 .base-stats-menu button:is(:hover,:focus-visible) { background:#f1f3f5; }
 .base-table-tools { opacity:0; pointer-events:none; }
@@ -71,9 +81,7 @@ div[data-word-base] .base-grid-content tbody td.base-table-group { text-align:le
 .base-gallery-tools details { position:relative; }
 .base-gallery-tools summary { display:grid; place-items:center; width:28px; height:26px; cursor:pointer; list-style:none; }
 .base-gallery-tools summary::-webkit-details-marker { display:none; }
-.base-gallery-tools details > div { position:absolute; right:0; top:100%; z-index:5; display:grid; width:max-content; min-width:110px; padding:5px; background:var(--bg-surface); border:1px solid var(--border-subtle); border-radius:5px; }
-.base-gallery-tools details button { text-align:left; }
-.base-gallery-tools button[aria-pressed=true] { background:var(--bg-surface-hover); }
+.base-gallery-tools details > div { right:0; min-width:110px; }
 div[data-word-base] footer.base-gallery-footer { display:flex; justify-content:flex-start; }
 div[data-word-base] footer.base-gallery-footer button { font-size:14px; }
 div[data-word-base]:fullscreen,div[data-word-base].base-expanded { box-sizing:border-box; padding:20px; width:100%; height:100%; max-width:none; margin:0; overflow:auto; }
@@ -87,7 +95,7 @@ div[data-word-base]:is(:fullscreen,.base-expanded) .base-grid-content { max-heig
 .base-board-head > details { position:relative; margin-inline-start:auto; }
 .base-board-head summary { cursor:pointer; list-style:none; }
 .base-board-head summary::-webkit-details-marker { display:none; }
-.base-board-head details > div { position:absolute; z-index:2; right:0; width:max-content; }
+.base-board-head details > div { right:0; }
 .base-grid-content .base-board-head > button,.base-grid-content .base-board-add { display:block; padding:0 3px; border:0; background:transparent; text-align:center; }
 .base-grid-content .base-board-add { min-height:24px; }
 .base-grid-content .base-folded > [data-row-id],.base-grid-content .base-folded > .base-board-add { display:none; }
@@ -99,7 +107,7 @@ div[data-word-base]:has(> [data-view=甘特图]) { position:relative; left:50%; 
 .base-gantt-controls button[aria-pressed=true] { background:var(--accent-subtle); color:var(--accent-hover); }
 .base-gantt-settings { position:relative; margin-left:auto; }
 .base-gantt-settings summary { list-style:none; cursor:pointer; }
-.base-gantt-settings > div { position:absolute; z-index:4; width:max-content; right:0; padding:5px; border:1px solid var(--border-subtle); border-radius:5px; background:var(--bg-surface); }
+.base-gantt-settings > div { right:0; }
 .base-gantt-head,.base-timeline-row { display:grid; grid-template-columns:var(--gantt-name-width) minmax(0,1fr); border-top:1px solid var(--border-subtle); }
 .base-gantt-head { background:var(--bg-surface); font-size:13px; color:var(--text-secondary); }
 .base-gantt-name { display:flex; align-items:center; justify-content:space-between; padding:0 8px; }

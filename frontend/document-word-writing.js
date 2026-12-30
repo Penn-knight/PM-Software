@@ -1,6 +1,6 @@
-import {mountInsertPanel} from './document-word-insert.js?v=11';
+import {mountInsertPanel} from './document-word-insert.js?v=15';
 import {createSWOTDiagram} from './document-word-drawing.js?v=2';
-import {mountSelectionTools} from './document-word-selection.js?v=8';
+import {mountSelectionTools} from './document-word-selection.js?v=9';
 
 const templates = [
   ['会议记录（简洁版）', '<h1>会议记录</h1><h2>会议议题</h2><p><br></p><h2>讨论与结论</h2><p><br></p><h2>行动项</h2><table><tr><th>事项</th><th>负责人</th><th>截止日期</th></tr><tr><td><br></td><td><br></td><td><br></td></tr></table>'],

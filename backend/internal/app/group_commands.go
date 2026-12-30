@@ -16,6 +16,7 @@ import (
 	"unicode/utf8"
 
 	"project-management-system/backend/internal/domain"
+	"project-management-system/backend/internal/store"
 )
 
 type groupMessage struct {
@@ -31,41 +32,25 @@ type groupMessage struct {
 type groupWorkCommand struct {
 	Action, Kind, Text        string
 	Number                    int64
+	Numbers                   string `json:",omitempty"`
 	Creator, Assignee, Status string
+	Priority                  string `json:",omitempty"`
+	Severity                  string `json:",omitempty"`
+	Title                     string `json:",omitempty"`
+	WorkType                  string `json:",omitempty"`
+	StartDate                 string `json:",omitempty"`
+	DueDate                   string `json:",omitempty"`
+	Reproducible              string `json:",omitempty"`
+	FoundVersion              string `json:",omitempty"`
 	Page                      int
-	ListID                    int64             `json:",omitempty"`
-	ListQuery                 string            `json:",omitempty"`
-	InlineEdits               string            `json:",omitempty"`
-	Draft                     *groupCreateDraft `json:",omitempty"`
+	ListID                    int64                 `json:",omitempty"`
+	Move                      *store.ListStatusMove `json:",omitempty"`
+	MoveMenu                  *groupMoveMenu        `json:",omitempty"`
+	ListQuery                 string                `json:",omitempty"`
+	InlineEdits               string                `json:",omitempty"`
+	Draft                     *groupCreateDraft     `json:",omitempty"`
+	statusPhrase              bool                  // Resolve “查询联调中的任务” after loading the visible lists.
 }
-
-const groupHelp = `Q-FORGE 群机器人指令速查
-
-【快捷查看】
-我的待办 / 我的任务 / 我的缺陷（末尾可加「第2页」）
-概览（查看项目任务与缺陷进度统计）
-#100004 / 查看 #100004（直达查看工作项完整详情）
-查询所有任务 / 查询所有缺陷
-查询创建者为【张三】 / 查询负责人为【李四】的任务
-查询进行中的缺陷 / 查询待开始、延期中的任务和缺陷
-查询任务 负责人为【李四】 状态为【已解决】
-查询任务 登录 / 查询缺陷 #100000（翻页末尾加「第2页」）
-
-【新建与编辑】
-新建任务 标题 / 新建缺陷 标题
-支持多行一步填写：第一行写「新建缺陷 标题」，后续行直接写「优先级=高」「负责人=张三」「清单=1.8.0.0」
-新建草稿操作：回复 0（确认 / ok）、1（取消）、2（查看可改字段），或直接发「字段名=新值」
-选择清单：回复「选择清单 #编号」或「选择清单 清单名」/「确认清单 清单名」/「清单 第2页」
-
-【快捷协作】
-改状态：#100004 已解决 / 更改：100004状态为：已解决 / 缺陷 #100004 状态 已解决（不加负责人则负责人不变）
-改状态+负责人：更改100015，状态待开始，负责人张三 / #100004 已解决，负责人张三
-改其他字段：修改 #100004 优先级=高，严重程度=阻塞，截止时间=2026-12-20（支持多行写「字段名=新值」，可改标题/优先级/截止时间/严重程度/是否必现/平台/版本/复现步骤/预期结果/实际结果/关注人等）
-添加附件：缺陷100004附件 / 任务100015附件（可直接粘贴截图一并发送，或发指令后直接连续发送截图/视频/文件，发完回复「完成」）
-发评论：评论 #100004 已定位，@张三 请复测
-改负责人：指派 #100004 张三 / 缺陷 #100004 负责人 张三
-
-需要确认时，请用相同的唤醒方式回复「0」（确认 / ok）或「1」（取消）。`
 
 var groupStatusSyntax = regexp.MustCompile(`^(?:更改|修改)?(任务|缺陷)(?:状态)?\s*[#＃]?([0-9]+)\s*(?:状态|改为|设为|更新为)?\s+(.+)$`)
 var groupChangeSyntax = regexp.MustCompile(`^(?:更改|修改)\s*[:：]?\s*(任务|缺陷)?\s*[#＃]?([0-9]+)\s*状态为\s*[:：]?\s*(.*)$`)
@@ -120,6 +105,9 @@ func parseGroupCommand(text string) (groupWorkCommand, error) {
 		return groupWorkCommand{Action: "finish_attach"}, nil
 	case "清单":
 		return groupWorkCommand{Action: "list_page", Page: 1}, nil
+	}
+	if value, ok := strings.CutPrefix(text, "选择状态"); ok {
+		return groupWorkCommand{Action: "choose_status", Text: strings.TrimSpace(value)}, nil
 	}
 	if strings.HasPrefix(text, "确认清单") || strings.HasPrefix(text, "选择清单") {
 		if match := groupChooseListIDSyntax.FindStringSubmatch(text); match != nil {
@@ -183,7 +171,7 @@ func parseGroupCommand(text string) (groupWorkCommand, error) {
 	if m := groupAttachInfixSyntax.FindStringSubmatch(text); m != nil {
 		return parseGroupAttachMatch(m)
 	}
-	if m := groupChangeAssigneeFirstSyntax.FindStringSubmatch(text); m != nil {
+	if m := groupChangeAssigneeFirstSyntax.FindStringSubmatch(text); m != nil && !hasExtraGroupFieldEdits(m[4]) {
 		n, err := strconv.ParseInt(m[2], 10, 64)
 		assignee := strings.TrimSpace(m[3])
 		target := strings.TrimSpace(m[4])
@@ -265,11 +253,12 @@ func parseGroupCommand(text string) (groupWorkCommand, error) {
 	if m := groupCreateSyntax.FindStringSubmatch(text); m != nil {
 		rawBody := strings.ReplaceAll(m[2], "\r\n", "\n")
 		lines := strings.Split(rawBody, "\n")
-		title := strings.TrimSpace(lines[0])
+		firstLine := splitGroupInlineFields(strings.TrimSpace(lines[0]))
+		title := firstLine[0]
 		if title == "" {
 			return groupWorkCommand{}, errors.New("请在新建指令后填写标题")
 		}
-		var inlineEdits []string
+		inlineEdits := firstLine[1:]
 		for idx, rawLine := range lines[1:] {
 			line := strings.TrimSpace(rawLine)
 			if line == "" {
@@ -475,6 +464,11 @@ func groupWakeCommandText(conf map[string]string, msg groupMessage) (string, boo
 }
 
 func (app *App) processGroupMessage(projectID int64, raw map[string]string, msg groupMessage) (string, error) {
+	reply, err := app.processStyledGroupMessage(projectID, raw, msg)
+	return groupPlainReply(reply), err
+}
+
+func (app *App) processStyledGroupMessage(projectID int64, raw map[string]string, msg groupMessage) (string, error) {
 	conf, bot := groupConnection(raw, msg.Channel)
 	if bot == "" || bot != msg.BotID || msg.RoomID == "" || msg.RoomID != conf["room_id"] || msg.SenderID == "" || msg.SenderID != conf["sender_id"] || msg.MessageID == "" {
 		return "", nil
@@ -498,6 +492,9 @@ func (app *App) processGroupMessage(projectID int64, raw map[string]string, msg 
 	}
 	switch cmd.Action {
 	case "help":
+		if msg.Channel == "feishu" {
+			return feishuGroupHelp, nil
+		}
 		return groupHelp, nil
 	case "query", "my_work", "overview":
 		return app.runGroupWorkCommand(projectID, actor, conf, cmd)
@@ -544,11 +541,11 @@ func (app *App) applyGroupCommand(projectID int64, actor domain.User, conf map[s
 			return "没有待确认的操作，请重新发送指令。", nil
 		}
 		return "已取消。", nil
-	case "confirm", "choose_list", "list_page", "edit_fields", "edit_field":
+	case "confirm", "choose_list", "choose_status", "list_page", "edit_fields", "edit_field":
 		return app.confirmGroupCommand(projectID, actor, conf, pending, cmd)
 	}
 
-	if cmd.Action == "create" || conf["submit_mode"] != "auto" {
+	if cmd.Action == "create" || cmd.Action == "update_fields" || conf["submit_mode"] != "auto" {
 		var prompt string
 		if cmd.Action == "create" {
 			if conf[cmd.Kind+"_list_id"] == "" {
@@ -566,7 +563,7 @@ func (app *App) applyGroupCommand(projectID int64, actor domain.User, conf map[s
 				cmd.ListID = lists[0].ID
 			}
 			if len(lists) > 0 {
-				draft, err := app.buildGroupCreateDraft(projectID, actor, cmd.Kind, cmd.Text, app.groupDraftInitialList(lists, cmd.ListID, preferredID))
+				draft, err := app.buildGroupCreateDraft(projectID, actor, cmd.Kind, cmd.Text, groupDraftSelectedList(lists, cmd.ListID))
 				if err != nil {
 					return groupWorkStoreError(err)
 				}
@@ -591,6 +588,19 @@ func (app *App) applyGroupCommand(projectID int64, actor domain.User, conf map[s
 				if reply != "" || err != nil {
 					return reply, err
 				}
+				statuses, err := app.groupWorkStatuses(projectID, actor, cmd.Kind)
+				if err != nil {
+					return groupWorkStoreError(err)
+				}
+				listID, groupID := groupListAndStatusGroup(cmd.Kind, item)
+				target, problem := groupStatusChoice(statuses.options[listID], cmd.Text)
+				if problem != "" {
+					return problem, nil
+				}
+				if err := app.checkGroupTransition(projectID, actor, cmd.Kind, groupID, target.id); err != nil {
+					return groupWorkStoreError(err)
+				}
+				cmd.Status, cmd.Text = target.id, target.label
 				title := strings.Join(strings.Fields(item.Title), " ")
 				if cmd.Assignee != "" {
 					memberID, problem, err := app.groupEditMemberID(projectID, cmd.Assignee)
@@ -632,15 +642,21 @@ func (app *App) applyGroupCommand(projectID int64, actor domain.User, conf map[s
 				if reply != "" || err != nil {
 					return reply, err
 				}
-				prep, problem, err := app.prepareGroupExistingFieldUpdate(projectID, actor, cmd.Kind, item, cmd.InlineEdits)
+				prep, problem, err := app.prepareGroupExistingFieldUpdate(projectID, actor, cmd, item)
 				if err != nil {
 					return groupWorkStoreError(err)
 				}
 				if problem != "" {
 					return problem, nil
 				}
-				title := strings.Join(strings.Fields(item.Title), " ")
-				prompt = fmt.Sprintf("待确认：修改%s #%d「%s」\n%s\n请在 10 分钟内回复：确认【0】，取消【1】。", groupWorkNames[cmd.Kind], cmd.Number, title, strings.Join(prep.summary, "\n"))
+				if prep.menu == nil && conf["submit_mode"] == "auto" {
+					reply, err := app.writeGroupWorkFields(projectID, actor, cmd, item, prep)
+					if err == nil {
+						app.activityChanges.notify()
+					}
+					return reply, err
+				}
+				prompt = prep.bindPrompt(&cmd, item.Title)
 			default:
 				prompt = fmt.Sprintf("待确认：%s\n请在 10 分钟内回复：确认【0】，取消【1】。", text)
 			}
@@ -686,6 +702,9 @@ func describePendingGroupCommand(stored string) string {
 		case "assign":
 			return fmt.Sprintf("已有待确认的操作：将%s #%d 指派给「%s」。\n请先回复「0」确认或「1」取消，再发送新的指令。", kind, cmd.Number, cmd.Assignee)
 		case "update_fields":
+			if cmd.MoveMenu != nil {
+				return cmd.MoveMenu.prompt(cmd, "已有待选择状态的移动操作。")
+			}
 			return fmt.Sprintf("已有待确认的操作：修改%s #%d 的字段。\n请先回复「0」确认或「1」取消，再发送新的指令。", kind, cmd.Number)
 		}
 	}
@@ -743,27 +762,83 @@ func matchGroupCreateList(lists []groupCreateList, id int64, query string) (grou
 }
 
 func (app *App) applyGroupDraftEdits(projectID int64, actor domain.User, cmd *groupWorkCommand, lists []groupCreateList, lines []string) (string, error) {
-	for _, raw := range lines {
-		line := strings.TrimSpace(raw)
+	draft := cmd.Draft
+	var listID int64
+	switch {
+	case draft != nil && cmd.Kind == "task" && draft.Task != nil && draft.Task.ProjectID == projectID:
+		listID = draft.Task.TaskListID
+	case draft != nil && cmd.Kind == "bug" && draft.Bug != nil && draft.Bug.ProjectID == projectID:
+		listID = draft.Bug.BugListID
+	default:
+		return "创建草稿不可用，请重新发送新建指令。", nil
+	}
+	// A status belongs to the destination, regardless of the order of edits.
+	edits := groupDraftEditLines(lines)
+	changed := map[string]bool{}
+	for _, line := range edits {
+		key, val, ok := splitGroupFieldEdit(line)
+		if !ok || !isGroupListEditKey(key) {
+			continue
+		}
+		if changed["list"] {
+			return "所属清单只能选择一个，请只填写一次。", nil
+		}
+		chosen, problem := matchGroupCreateList(lists, 0, val)
+		if problem != "" {
+			return problem, nil
+		}
+		if err := app.syncGroupCreateDraftList(projectID, actor, cmd.Kind, draft, chosen); err != nil {
+			return "", err
+		}
+		cmd.ListID, listID = chosen.ID, chosen.ID
+		changed["list"] = true
+	}
+	var fields []groupEditableField
+	for _, line := range edits {
 		if line == "" {
 			continue
 		}
 		key, val, ok := splitGroupFieldEdit(line)
-		if ok && isGroupListEditKey(key) {
-			chosen, problem := matchGroupCreateList(lists, 0, val)
-			if problem != "" {
-				return problem, nil
-			}
-			cmd.ListID = chosen.ID
-			app.syncGroupCreateDraftList(projectID, actor, cmd.Kind, cmd.Draft, chosen)
+		if !ok || val == "" {
+			return "请发送「字段名=新值」。如需移除可选字段的值，请填写「清空」。", nil
+		}
+		if isGroupListEditKey(key) {
 			continue
 		}
-		problem, err := app.editGroupDraftField(projectID, actor, cmd.Kind, cmd.Draft, line)
+		if fields == nil {
+			var err error
+			fields, err = app.groupEditableFields(projectID, actor, cmd.Kind, listID)
+			if err != nil {
+				return "", err
+			}
+		}
+		field, found := findGroupDraftField(fields, cmd.Kind, key)
+		if !found {
+			return "该字段无法在此草稿中更改。回复 2 查看可更改字段，或发送「选择清单 #编号」更换所属清单。", nil
+		}
+		if changed[field.key] && (field.key == "priority" || field.key == "severity" || field.key == "status") {
+			return "「" + field.label + "」只能选择一个值，请只填写一次。", nil
+		}
+		changed[field.key] = true
+		if field.key == "status" {
+			if cmd.ListID == 0 {
+				// No list selected yet. Do not bind to the recommended list's group.
+				cmd.Status = val
+				continue
+			}
+			cmd.Status = ""
+		}
+		_, problem, err := app.applyGroupFieldEdit(projectID, actor, cmd.Kind, draft, field, val)
 		if err != nil {
 			return "", err
 		}
 		if problem != "" {
 			return problem, nil
+		}
+	}
+	if cmd.Status != "" && cmd.ListID > 0 {
+		if problem, err := app.resolveDraftStatus(projectID, actor, cmd); problem != "" || err != nil {
+			return problem, err
 		}
 	}
 	if cmd.Kind == "task" && cmd.Draft != nil && cmd.Draft.Task != nil {
@@ -781,6 +856,9 @@ func (app *App) confirmGroupCommand(projectID int64, actor domain.User, conf map
 	}
 	const noPending = "没有待确认的操作，请重新发送指令。"
 	if stored == "" {
+		if input.Action == "choose_status" {
+			return "当前没有需要选择状态的移动操作，请重新发送修改指令。", nil
+		}
 		return noPending, nil
 	}
 	var record struct {
@@ -791,7 +869,37 @@ func (app *App) confirmGroupCommand(projectID int64, actor domain.User, conf map
 		return "", err
 	}
 	cmd := record.groupWorkCommand
-	if cmd.Action == "create" {
+	savePending := func(updated groupWorkCommand) (bool, error) {
+		data, err := json.Marshal(struct {
+			groupWorkCommand
+			Delivery string
+		}{updated, record.Delivery})
+		if err != nil {
+			return false, err
+		}
+		return app.store.ReplaceGroupBotRecord(projectID, pending, stored, string(data), time.Now().Add(10*time.Minute))
+	}
+	if cmd.Action == "update_fields" && cmd.MoveMenu != nil {
+		step, reply, err := app.chooseGroupMoveStatus(projectID, actor, &cmd, input)
+		if err != nil {
+			return "", err
+		}
+		switch step {
+		case moveRetry:
+			return reply, nil
+		case moveInvalidated:
+			_, err = app.store.ConsumeGroupBotRecord(projectID, pending, stored)
+			return reply, err
+		}
+		if step == moveRefresh || conf["submit_mode"] != "auto" {
+			if ok, err := savePending(cmd); err != nil {
+				return "", err
+			} else if !ok {
+				return noPending, nil
+			}
+			return reply, nil
+		}
+	} else if cmd.Action == "create" {
 		lists, err := app.groupCreateLists(projectID, actor, cmd.Kind)
 		if err != nil {
 			return groupWorkStoreError(err)
@@ -800,21 +908,11 @@ func (app *App) confirmGroupCommand(projectID int64, actor domain.User, conf map
 		if input.Action == "list_page" {
 			return app.renderGroupCreatePrompt(projectID, actor, cmd, lists, input.Page, preferredID), nil
 		}
-		savePending := func(updated groupWorkCommand) (bool, error) {
-			data, err := json.Marshal(struct {
-				groupWorkCommand
-				Delivery string
-			}{updated, record.Delivery})
-			if err != nil {
-				return false, err
-			}
-			return app.store.ReplaceGroupBotRecord(projectID, pending, stored, string(data), time.Now().Add(10*time.Minute))
-		}
 		ensureDraft := func() error {
 			if cmd.Draft != nil {
 				return nil
 			}
-			draft, err := app.buildGroupCreateDraft(projectID, actor, cmd.Kind, cmd.Text, app.groupDraftInitialList(lists, cmd.ListID, preferredID))
+			draft, err := app.buildGroupCreateDraft(projectID, actor, cmd.Kind, cmd.Text, groupDraftSelectedList(lists, cmd.ListID))
 			if err != nil {
 				return err
 			}
@@ -829,8 +927,7 @@ func (app *App) confirmGroupCommand(projectID int64, actor domain.User, conf map
 			if err := ensureDraft(); err != nil {
 				return groupWorkStoreError(err)
 			}
-			list := app.groupDraftInitialList(lists, cmd.ListID, preferredID)
-			return app.groupDraftEditMenu(projectID, actor, cmd.Kind, list.ID, cmd.Draft)
+			return app.groupDraftEditMenu(projectID, actor, cmd.Kind, cmd.ListID, cmd.Draft)
 		case "edit_field":
 			if len(lists) == 0 {
 				return app.renderGroupCreatePrompt(projectID, actor, cmd, lists, 1, preferredID), nil
@@ -859,15 +956,22 @@ func (app *App) confirmGroupCommand(projectID int64, actor domain.User, conf map
 			if problem != "" {
 				return problem + "\n" + app.renderGroupCreatePrompt(projectID, actor, cmd, lists, 1, preferredID), nil
 			}
+			switchingList := cmd.ListID != 0 && cmd.ListID != chosen.ID
 			cmd.ListID = chosen.ID
-			if cmd.Draft != nil {
-				app.syncGroupCreateDraftList(projectID, actor, cmd.Kind, cmd.Draft, chosen)
+			if err := ensureDraft(); err != nil {
+				return groupWorkStoreError(err)
 			}
-			if input.Text == "select" {
-				if err := ensureDraft(); err != nil {
+			if err := app.syncGroupCreateDraftList(projectID, actor, cmd.Kind, cmd.Draft, chosen); err != nil {
+				return groupWorkStoreError(err)
+			}
+			if cmd.Status != "" {
+				if problem, err := app.resolveDraftStatus(projectID, actor, &cmd); err != nil {
 					return groupWorkStoreError(err)
+				} else if problem != "" {
+					return problem + "\n可重新选择清单，或发送「清单=清单名 状态=状态名」。", nil
 				}
-				app.syncGroupCreateDraftList(projectID, actor, cmd.Kind, cmd.Draft, chosen)
+			}
+			if input.Text == "select" || switchingList {
 				ok, err := savePending(cmd)
 				if err != nil {
 					return "", err
@@ -883,6 +987,22 @@ func (app *App) confirmGroupCommand(projectID int64, actor domain.User, conf map
 			}
 		default:
 			return app.renderGroupCreatePrompt(projectID, actor, cmd, lists, 1, preferredID), nil
+		}
+		if cmd.Draft != nil {
+			previous := cmd.Draft.StatusLabel
+			if problem, err := app.resolveDraftStatus(projectID, actor, &cmd); err != nil {
+				return groupWorkStoreError(err)
+			} else if problem != "" {
+				return problem, nil
+			}
+			if previous != "" && previous != cmd.Draft.StatusLabel {
+				if ok, err := savePending(cmd); err != nil {
+					return "", err
+				} else if !ok {
+					return noPending, nil
+				}
+				return "清单状态已改名，请核对后重新确认。\n" + app.renderGroupCreatePrompt(projectID, actor, cmd, lists, 1, preferredID), nil
+			}
 		}
 	} else if input.Action != "confirm" {
 		label := "状态更改"

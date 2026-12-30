@@ -22,7 +22,7 @@ const http = require('node:http');
     const user = { id: 1, username: 'alice', display_name: '测试用户', company_role: 'admin' };
     const errors = [], submissions = [];
     page.on('pageerror', error => errors.push(error.message));
-    const cases = Array.from({ length: 3 }, (_, i) => ({ id: i + 1, project_id: 1, title: `生成用例 ${i + 1}`, source: 'ai', status: 'draft', ai_job_id: 1, import_feature: '绩效', module_id: 0, priority: 'P1', case_type: 'functional', precondition: '用户已登录' }));
+    const cases = Array.from({ length: 3 }, (_, i) => ({ id: i + 1, project_id: 1, created_by: user.id, title: `生成用例 ${i + 1}`, source: 'ai', status: 'draft', ai_job_id: 1, import_feature: '绩效', module_id: 0, priority: 'P1', case_type: 'functional', precondition: '用户已登录' }));
     // Nine existing modules exercise independent group scrolling and real module names.
     const modules = Array.from({ length: 9 }, (_, i) => ({ id: i + 1, name: `模块 ${i + 1}` }));
     cases.push(...modules.map(module => ({ ...cases[0], id: 100 + module.id, module_id: module.id, import_feature: module.name, status: 'pending_review', title: `${module.name}的用例` })));
@@ -35,7 +35,7 @@ const http = require('node:http');
     }, user);
     await page.route('**/api/**', async route => {
       const pathname = new URL(route.request().url()).pathname;
-      let data = { user, token: 'fixture', projects: [{ id: 1, name: '测试项目', owner_id: 1 }], users: [user], members: [user], tasks: [], bugs: [], modules, versions: [], permissions: [], comments: [], attachments: [], jobs: [{ id: 1, project_id: 1, prompt_input: JSON.stringify({ module_name: '绩效' }) }] };
+      let data = { user, token: 'fixture', projects: [{ id: 1, name: '测试项目', owner_id: 1 }], users: [user], members: [user], tasks: [], bugs: [], modules, versions: [], permissions: [], comments: [], attachments: [], jobs: [{ id: 1, project_id: 1, created_by: user.id, prompt_input: JSON.stringify({ module_name: '绩效' }) }] };
       if (pathname === '/api/v1/projects/1/test-cases/move') {
         assert.equal(route.request().method(), 'POST');
         const { ids, destination } = route.request().postDataJSON();

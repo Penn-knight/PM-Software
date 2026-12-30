@@ -58,7 +58,8 @@ func (s *MemoryStore) ProjectMentionDetails(receiverID, projectID int64, mention
 		}
 	}
 	for _, n := range mentions {
-		if n.Title != MentionTitle || n.ReceiverID != receiverID || !s.commentTargetExistsLocked(n.TargetType, n.TargetID, projectID) {
+		if n.Title != MentionTitle || n.ReceiverID != receiverID || !s.commentTargetExistsLocked(n.TargetType, n.TargetID, projectID) ||
+			!s.testEventVisibleLocked(n.TargetType, n.TargetID, receiverID, projectID) {
 			continue
 		}
 		var title string
@@ -108,12 +109,14 @@ func (s *MemoryStore) ProjectMentionDetails(receiverID, projectID int64, mention
 
 // The target join both resolves a title and excludes deleted or out-of-project
 // items. Document comments in this API are attached to the project itself.
-func mentionTargetSQL(kind string) (string, string) {
+func mentionTargetSQL(kind string, receiverID int64) (string, string) {
 	switch kind {
-	case "task", "bug", "test_case":
+	case "task", "bug":
 		return "JOIN " + kind + "s t ON t.id=n.target_id AND t.project_id=p.id AND t.deleted_at IS NULL", "t.title"
+	case "test_case":
+		return "JOIN test_cases t ON t.id=n.target_id AND t.project_id=p.id AND t.deleted_at IS NULL AND " + testCaseVisibleSQL("t.", receiverID), "t.title"
 	case "test_run_result":
-		return "JOIN test_run_results r ON r.id=n.target_id JOIN test_runs t ON t.id=r.test_run_id AND t.project_id=p.id AND t.deleted_at IS NULL LEFT JOIN test_cases c ON c.id=r.test_case_id AND c.project_id=p.id AND c.deleted_at IS NULL", "COALESCE(c.title,t.name)"
+		return "JOIN test_run_results r ON r.id=n.target_id JOIN test_runs t ON t.id=r.test_run_id AND t.project_id=p.id AND t.deleted_at IS NULL JOIN test_cases c ON c.id=r.test_case_id AND c.project_id=p.id AND c.deleted_at IS NULL AND " + testCaseVisibleSQL("c.", receiverID), "COALESCE(c.title,t.name)"
 	case "document":
 		return "AND p.id=n.target_id", "p.name"
 	}
@@ -138,7 +141,7 @@ func projectMentionDetailsWithQuery(receiverID, projectID int64, mentions []doma
 		counts[mentionKey(n)]++
 	}
 	for kind, ids := range byKind {
-		targetJoin, title := mentionTargetSQL(kind)
+		targetJoin, title := mentionTargetSQL(kind, receiverID)
 		if title == "" {
 			continue
 		}

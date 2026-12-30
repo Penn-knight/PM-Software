@@ -14,8 +14,8 @@ const {chromium} = require('playwright');
     const grants = {'field:update':true};
     const dateCases = [
       {status:'new', start_date:'2026-11-23', due_date:'2026-11-26', expected:'scheduled', before:'昨天 - 周四', after:'周一 - 明天'},
-      {status:'in_progress', due_date:'2026-11-25', expected:'overdue', before:'截止 明天', after:'截止 今天'},
-      {status:'fixed', start_date:'2026-11-17', due_date:'2026-11-18', expected:'overdue', before:'上周二 - 上周三', after:'11/17 - 上周三'},
+      {status:'in_progress', due_date:'2026-11-25', expected:'scheduled', before:'截止 明天', after:'截止 今天'},
+      {status:'fixed', start_date:'2026-11-17', due_date:'2026-11-24', expected:'overdue', before:'上周二 - 今天', after:'11/17 - 昨天'},
       {status:'fixed', start_date:'2026-12-02', due_date:'2026-12-03', expected:'scheduled', before:'12/2 - 12/3', after:'下周三 - 12/3'},
       {status:'closed', start_date:'2026-11-22', due_date:'2026-11-24', expected:'closed', before:'上周日 - 今天', after:'上周日 - 昨天'},
       {status:'new', expected:'empty', before:'未设置时间', after:'未设置时间'},
@@ -270,10 +270,12 @@ const {chromium} = require('playwright');
       const board = page.locator('#' + kind + 'InlineBoardPane');
       const badge = index => board.locator('[data-mac-board-id="' + tasks[index].id + '"] .board-card-dates');
       await badge(1).and(board.locator('.is-scheduled')).waitFor();
+      await badge(2).and(board.locator('.is-scheduled')).waitFor();
       for (const [index, {before}] of dateCases.entries()) assert.equal(await badge(index).innerText(), before);
       // Trigger the scheduled midnight refresh as the simulated clock crosses the boundary.
       await page.clock.fastForward(6 * 60_000);
-      await badge(1).and(board.locator('.is-overdue')).waitFor();
+      await badge(2).and(board.locator('.is-overdue')).waitFor();
+      assert.equal(await badge(1).and(board.locator('.is-overdue')).count(), 0, 'a date-only deadline is still open today');
       for (const [index, {after}] of dateCases.entries()) assert.equal(await badge(index).innerText(), after);
     }
     async function verifyDateBadges(kind) {
@@ -297,6 +299,7 @@ const {chromium} = require('playwright');
           return {classes:[...node.classList], colors:[style.backgroundColor, style.color], text:node.textContent};
         });
         assert.ok(actual.classes.includes('is-' + expected), kind + ' #' + tasks[index].id);
+        assert.doesNotMatch(actual.text, /已逾期/);
         if (expected === 'empty') {
           assert.equal(actual.text, '未设置时间');
           assert.equal(actual.colors[0], 'rgba(0, 0, 0, 0)');
@@ -344,15 +347,23 @@ const {chromium} = require('playwright');
       const handle = source.locator('[data-board-drag-handle]');
       const statusDialog = page.getByRole('dialog', {name:'更改状态'});
       async function expectTaskCardCorners(showGrip) {
-        const owner = source.locator('.board-card-assignee .task-table-member-tag');
-        const [card, member, grip, title, dates] = await Promise.all([
+        const owner = source.locator('.board-card-footer > .board-card-assignee .task-table-member-tag');
+        const tags = source.locator('.board-card-tags');
+        const counts = source.locator('.board-card-footer-meta .board-card-counts');
+        const [card, member, grip, title, dates, tagBox, countBox] = await Promise.all([
           source.boundingBox(), owner.boundingBox(), handle.boundingBox(),
           source.locator('.board-card-title').boundingBox(), source.locator('.board-card-dates').boundingBox(),
+          tags.boundingBox(), counts.boundingBox(),
         ]);
-        assert.ok(card && member && title && dates, 'the assignee must be visible without hovering');
+        assert.ok(card && member && title && dates && tagBox, 'assignee, title, dates and priority tags must be visible without hovering');
         const right = card.x + card.width;
-        assert.ok(member.x >= card.x + card.width / 2 && member.y + member.height <= title.y + 1
-          && right - member.x - member.width <= 32, 'assignee belongs at the upper right, above the title');
+        assert.ok(tagBox.y >= dates.y + dates.height - 1, 'priority/severity tags belong above the divider below dates');
+        assert.ok(member.x < card.x + card.width / 2 && member.y >= tagBox.y + tagBox.height,
+          'assignee belongs at the lower left, below the divider and tags');
+        if (countBox) {
+          assert.ok(countBox.x >= member.x + member.width - 1 && Math.abs(countBox.y - member.y) <= 8,
+            'subtask/comment counts belong at the lower right across from assignee');
+        }
         if (!showGrip) {
           assert.equal(grip, null, 'mouse-only desktops drag the card itself');
           return;

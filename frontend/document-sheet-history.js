@@ -1,5 +1,5 @@
-import {openMacConfirm} from './mac-dialog.js?v=2';
-import {createSpreadsheetEditor} from './document-spreadsheet.js?v=22';
+import {openMacConfirm} from './mac-dialog.js?v=4';
+import {createSpreadsheetEditor} from './document-spreadsheet.js?v=26';
 
 const day = new Intl.DateTimeFormat('zh-CN', {month:'long', day:'numeric', weekday:'short'});
 const time = new Intl.DateTimeFormat('zh-CN', {month:'numeric', day:'numeric', hour:'2-digit', minute:'2-digit', hour12:false});
@@ -93,7 +93,8 @@ export function openSheetHistory({root, trigger, fileName, path, request, readVe
       const data=await request(path+(before?'?before='+before:''),{cache:'no-store',signal:lifecycle.signal});
       if(lifecycle.signal.aborted)return;
       if(!before){revision=data.revision;canRestore=data.can_restore===true;currentChanges=data.changes||[];currentAuthor=data.change_author_id;}
-      records.push(...data.versions);
+      // The original .url is downloadable from file history, not a workbook.
+      records.push(...data.versions.filter(item => !/\.url$/i.test(item.file_name)));
       for(const change of currentChanges)offerSheet(change.sheet,change.sheet_id);
       for(const record of data.versions)for(const change of record.changes||[])offerSheet(change.sheet,change.sheet_id);
       before=data.before;earlier.hidden=!before;earlier.textContent='加载更早记录';

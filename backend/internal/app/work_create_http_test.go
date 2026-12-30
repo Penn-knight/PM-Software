@@ -19,6 +19,9 @@ func TestWorkCreationDefaultsAndExplicitClearsOverHTTP(t *testing.T) {
 		t.Run(kind, func(t *testing.T) {
 			path := "/api/v1/projects/1/" + kind + "s"
 			item := postJSON(t, server, path, map[string]any{"title": "默认字段"}, token)[kind].(map[string]any)
+			if kind == "bug" && item["found_version_id"] != float64(0) {
+				t.Fatalf("an omitted version picked a project version: %v", item["found_version_id"])
+			}
 			created, err := time.Parse(time.RFC3339Nano, item["created_at"].(string))
 			if err != nil {
 				t.Fatal(err)

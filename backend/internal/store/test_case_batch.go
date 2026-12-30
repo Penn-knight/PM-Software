@@ -115,18 +115,129 @@ func (store *MySQLCLIStore) ImportTestCases(projectID int64, inputs []CreateTest
 	if err != nil {
 		return nil, nil, normalizeMySQLError(err)
 	}
+	cases, steps := testCaseBatchFromRows(rows, len(inputs))
+	return cases, steps, nil
+}
+
+func validateTestCaseBatchCreate(projectID int64, inputs []CreateTestCaseInput) error {
+	if projectID <= 0 || len(inputs) == 0 || len(inputs) > 10000 {
+		return errors.New("batch create requires 1 to 10000 test cases")
+	}
+	for _, input := range inputs {
+		if input.ProjectID != projectID || strings.TrimSpace(input.Title) == "" || len(input.Steps) == 0 {
+			return errors.New("title and test steps are required")
+		}
+		for _, step := range input.Steps {
+			if strings.TrimSpace(step.Action) == "" || strings.TrimSpace(step.ExpectedResult) == "" {
+				return errors.New("step action and expected_result are required")
+			}
+		}
+	}
+	return nil
+}
+
+func (store *MemoryStore) CreateTestCaseBatch(projectID int64, inputs []CreateTestCaseInput, actor domain.User) ([]domain.TestCase, error) {
+	if err := validateTestCaseBatchCreate(projectID, inputs); err != nil {
+		return nil, err
+	}
+	store.mu.Lock()
+	defer store.mu.Unlock()
+	if _, exists := store.projects[projectID]; !exists {
+		return nil, ErrNotFound
+	}
+	for _, input := range inputs {
+		if input.AssigneeID != 0 && !store.canAssignProjectUserLocked(projectID, input.AssigneeID) {
+			return nil, ErrUnauthorized
+		}
+	}
 	cases := make([]domain.TestCase, 0, len(inputs))
-	steps := make([][]domain.TestCaseStep, 0, len(inputs))
+	for _, input := range inputs {
+		item, _, err := store.createTestCaseLocked(input, actor)
+		if err != nil {
+			return nil, err
+		}
+		cases = append(cases, item)
+	}
+	return cases, nil
+}
+
+func buildCreateTestCaseBatchSQL(projectID int64, inputs []CreateTestCaseInput, actor domain.User) string {
+	var sql strings.Builder
+	sql.WriteString("CREATE TEMPORARY TABLE case_batch_ids (seq INT PRIMARY KEY, id BIGINT NOT NULL); START TRANSACTION;\n")
+	for index, input := range inputs {
+		title := strings.TrimSpace(input.Title)
+		priority := strings.TrimSpace(input.Priority)
+		if priority == "" {
+			priority = "P2"
+		}
+		caseType := strings.TrimSpace(input.CaseType)
+		if caseType == "" {
+			caseType = "functional"
+		}
+		source := strings.TrimSpace(input.Source)
+		if source == "" {
+			source = domain.TestCaseSourceManual
+		}
+		fmt.Fprintf(&sql,
+			"INSERT INTO test_cases (project_id,module_id,import_feature,import_module,version_id,source_task_id,title,precondition,priority,case_type,remark,status,source,ai_job_id,assignee_id,created_by,updated_by) VALUES (%d,%d,%s,%s,%d,%d,%s,%s,%s,%s,%s,'draft',%s,%d,%d,%d,%d); SET @case_batch_id=LAST_INSERT_ID(); INSERT INTO case_batch_ids VALUES (%d,@case_batch_id);\n",
+			projectID, input.ModuleID, sqlString(input.ImportFeature), sqlString(input.ImportModule), input.VersionID, input.SourceTaskID, sqlString(title), sqlString(input.Precondition), sqlString(priority), sqlString(caseType), sqlStringPointer(input.Remark), sqlString(source), input.AIJobID, input.AssigneeID, actor.ID, actor.ID, index,
+		)
+		sql.WriteString("INSERT INTO test_case_steps (test_case_id,step_order,action,expected_result) VALUES ")
+		for i, step := range input.Steps {
+			if i > 0 {
+				sql.WriteString(",")
+			}
+			order := step.StepOrder
+			if order <= 0 {
+				order = i + 1
+			}
+			fmt.Fprintf(&sql, "(@case_batch_id,%d,%s,%s)", order, sqlString(strings.TrimSpace(step.Action)), sqlString(strings.TrimSpace(step.ExpectedResult)))
+		}
+		fmt.Fprintf(&sql, "; INSERT INTO activity_logs (project_id,actor_id,target_type,target_id,action,old_value,new_value) VALUES (%d,%d,'test_case',@case_batch_id,'created','',%s);\n", projectID, actor.ID, sqlString(title))
+	}
+	sql.WriteString("SELECT " + testCaseProjection("t.") + " FROM case_batch_ids i JOIN test_cases t ON t.id=i.id ORDER BY i.seq; COMMIT;")
+	return sql.String()
+}
+
+func (store *MySQLCLIStore) CreateTestCaseBatch(projectID int64, inputs []CreateTestCaseInput, actor domain.User) ([]domain.TestCase, error) {
+	if err := validateTestCaseBatchCreate(projectID, inputs); err != nil {
+		return nil, err
+	}
+	for _, input := range inputs {
+		if input.AssigneeID != 0 && !store.canAssignProjectUser(projectID, input.AssigneeID) {
+			return nil, ErrUnauthorized
+		}
+	}
+	rows, err := store.queryRows(buildCreateTestCaseBatchSQL(projectID, inputs, actor))
+	if err != nil {
+		return nil, normalizeMySQLError(err)
+	}
+	if len(rows) != len(inputs) {
+		return nil, ErrInvalidState
+	}
+	cases := make([]domain.TestCase, 0, len(rows))
+	for _, row := range rows {
+		cases = append(cases, testCaseFromRow(row))
+	}
+	return cases, nil
+}
+
+func testCaseBatchFromRows(rows []map[string]string, capacity int) ([]domain.TestCase, [][]domain.TestCaseStep) {
+	cases := make([]domain.TestCase, 0, capacity)
+	steps := make([][]domain.TestCaseStep, 0, capacity)
 	for _, row := range rows {
 		id := toInt64(row["id"])
 		if len(cases) == 0 || cases[len(cases)-1].ID != id {
 			cases = append(cases, testCaseFromRow(row))
 			steps = append(steps, []domain.TestCaseStep{})
 		}
+		if toInt64(row["step_id"]) == 0 {
+			continue // A library snapshot can have no steps (LEFT JOIN).
+		}
 		step := domain.TestCaseStep{ID: toInt64(row["step_id"]), TestCaseID: id, StepOrder: int(toInt64(row["step_order"])), Action: row["action"], ExpectedResult: row["expected_result"], CreatedAt: parseTime(row["step_created_at"]), UpdatedAt: parseTime(row["step_updated_at"])}
 		steps[len(steps)-1] = append(steps[len(steps)-1], step)
 	}
-	return cases, steps, nil
+	return cases, steps
 }
 
 func caseMovePath(from, destination string) ([]string, error) {
@@ -174,7 +285,7 @@ func (store *MemoryStore) MoveTestCases(projectID int64, ids []int64, destinatio
 	}
 	for _, id := range ids {
 		item, ok := store.testCases[id]
-		if !ok || item.ProjectID != projectID {
+		if !ok || item.ProjectID != projectID || !item.VisibleTo(actor.ID) {
 			return nil, ErrNotFound
 		}
 		if _, err := caseMovePath(item.Status, destination); err != nil {
@@ -214,7 +325,7 @@ func buildCaseMoveSQL(projectID int64, ids []int64, destination string, actor do
 	sort.Strings(allowed)
 	var sql strings.Builder
 	sql.WriteString("CREATE TEMPORARY TABLE case_move_snapshot (id BIGINT PRIMARY KEY, status VARCHAR(32)); START TRANSACTION;\n")
-	fmt.Fprintf(&sql, "INSERT INTO case_move_snapshot SELECT id,status FROM test_cases WHERE project_id=%d AND id IN (%s) AND deleted_at IS NULL ORDER BY id FOR UPDATE;\n", projectID, strings.Join(values, ","))
+	fmt.Fprintf(&sql, "INSERT INTO case_move_snapshot SELECT id,status FROM test_cases WHERE project_id=%d AND id IN (%s) AND deleted_at IS NULL AND %s ORDER BY id FOR UPDATE;\n", projectID, strings.Join(values, ","), testCaseVisibleSQL("", actor.ID))
 	// MySQL temporary tables may only be referenced once per statement.
 	fmt.Fprintf(&sql, "SELECT (COUNT(*)=%d AND COALESCE(SUM(status NOT IN (%s)),0)=0) INTO @case_move_ok FROM case_move_snapshot;\n", len(ids), strings.Join(allowed, ","))
 	if destination == "pending_review" {
@@ -248,6 +359,9 @@ func (store *MySQLCLIStore) MoveTestCases(projectID int64, ids []int64, destinat
 		return nil, normalizeMySQLError(err)
 	}
 	if len(rows) != len(ids) {
+		if destination == "pending_review" && store.hasCasesMissingSteps(projectID, ids) {
+			return nil, ErrInvalidState
+		}
 		return nil, ErrStateTransition
 	}
 	result := make([]domain.TestCase, 0, len(rows))
@@ -255,4 +369,16 @@ func (store *MySQLCLIStore) MoveTestCases(projectID int64, ids []int64, destinat
 		result = append(result, testCaseFromRow(row))
 	}
 	return result, nil
+}
+
+func (store *MySQLCLIStore) hasCasesMissingSteps(projectID int64, ids []int64) bool {
+	values := make([]string, len(ids))
+	for i, id := range ids {
+		values[i] = fmt.Sprint(id)
+	}
+	rows, err := store.queryRows(fmt.Sprintf(
+		"SELECT 1 AS missing FROM test_cases t WHERE t.project_id=%d AND t.id IN (%s) AND t.deleted_at IS NULL AND NOT EXISTS(SELECT 1 FROM test_case_steps s WHERE s.test_case_id=t.id) LIMIT 1",
+		projectID, strings.Join(values, ","),
+	))
+	return err == nil && len(rows) > 0
 }

@@ -11,55 +11,72 @@ assert.deepEqual(await p.locator('[data-dashboard-widget-tab]').allTextContents(
 assert.equal(await risk.locator('strong').innerText(),'1');
 await instrument.locator('.instrument-columns button').first().click();
 assert.match(await detailDialog.innerText(),/迁移验证任务/);
+assert.equal(await detailDialog.locator('.status-pill').innerText(),'待开始');
+assert.deepEqual(await detailDialog.locator('thead th').allTextContents(),['类型 / ID','标题','状态','截止时间','提醒']);
+assert.equal(await risks.locator('.status-pill').innerText(),'待开始');
+assert.deepEqual(await risks.locator('thead th').allTextContents(),['类型 / ID','标题','状态','截止时间']);
+assert.equal(await risks.locator('tbody td').count(),4);
+assert.equal(await risks.locator('tbody td:last-child.instrument-danger').innerText(),'2020-01-01');
 await closeDetail();
 await tab('work').click();
 await p.locator('#dashboardTodo').waitFor({state:'visible'});
 await tab('instrument').click();
 await risk.waitFor();
 assert.equal(await instrument.locator('.instrument-trend polyline').count(),2);
-await p.emulateMedia({reducedMotion:'reduce',colorScheme:'light'});
 const dayHit = instrument.locator('.instrument-trend-day').first();
 const chartTip = instrument.locator('.instrument-trend-tooltip');
+// appearance.js pins the workspace to light even on a dark system.
 for (const mode of ['light','dark']) {
- if (mode === 'dark') await p.locator('#appearanceToggle').click();
+ await p.emulateMedia({reducedMotion:'reduce', colorScheme:mode});
+ assert.deepEqual(await p.evaluate(() => [
+   matchMedia('(prefers-color-scheme: dark)').matches,
+   document.documentElement.dataset.appearance, document.body.dataset.appearance,
+   getComputedStyle(document.documentElement).colorScheme,
+ ]), [mode === 'dark','light','light','light']);
+ await p.mouse.move(0,0);
  await dayHit.hover();
  assert.equal(await chartTip.getAttribute('aria-hidden'),'false');
  assert.equal(await chartTip.textContent(),await dayHit.getAttribute('aria-label'));
- const expected = mode === 'light'
-   ? ['#ffffff','#dae2e1','#2563eb','#16a34a','#eef7f6','#4b5366','#ecfdf3','#15803d','#fef2f2','#b91c1c','#dc2626','#d5e4ff','#090b10']
-   : ['#11151f','#1e2533','#4f86f7','#34d399','#06080c','#949eb2','#0f2e22','#6ee7b7','#351418','#fca5a5','#f87171','#1e366e','#f8f9fc'];
- const [surface,border,accent,success,sunken,secondary,goodBg,goodText,badBg,badText,badIcon,accentBg,primary] = expected;
  const samples = [
-   ['[data-card-type="risk"] .instrument-metric-card','backgroundColor',surface],
-   ['[data-card-type="risk"] .instrument-metric-card','borderTopColor',border],
-   ['[data-card-type="risk"] .instrument-metric-icon','color',badIcon],
-   ['[data-card-type="pending-cases"] .instrument-metric-icon','backgroundColor',accentBg],
-   ['[data-card-type="pending-cases"] .instrument-metric-icon','color',accent],
-   ['[data-card-type="task-progress"] .instrument-card','backgroundColor',surface],
-   ['.instrument-card-head','backgroundColor',surface],['.instrument-card-head h3','color',primary],
-   ['.instrument-column','backgroundColor',accent],['.instrument-donut strong','backgroundColor',surface],
-   ['.instrument-trend polyline','stroke',accent],['.instrument-trend polyline:last-of-type','stroke',success],
-   ['.instrument-trend path','stroke',border],['.instrument-trend > text','fill',secondary],
-   ['.instrument-trend-tooltip rect','fill',surface],['.instrument-trend-tooltip text','fill',primary],
-   ['.instrument-details th','backgroundColor',sunken],['.instrument-details th','color',secondary],
-   ['.instrument-details .status-new','backgroundColor',goodBg],['.instrument-details .status-new','color',goodText],
-   ['.instrument-details .instrument-alert-pill.is-urgent','backgroundColor',badBg],['.instrument-details .instrument-alert-pill.is-urgent','color',badText]
+   ['[data-card-type="risk"] .instrument-metric-card','backgroundColor','--bg-surface'],
+   ['[data-card-type="risk"] .instrument-metric-card','borderTopColor','--border-subtle'],
+   ['[data-card-type="risk"] .instrument-metric-icon','color','--mac-tag-red-fg'],
+   ['[data-card-type="pending-cases"] .instrument-metric-icon','backgroundColor','--mac-tag-purple-bg'],
+   ['[data-card-type="pending-cases"] .instrument-metric-icon','color','--mac-tag-purple-fg'],
+   ['[data-card-type="task-progress"] .instrument-card','backgroundColor','--bg-surface'],
+   ['.instrument-card-head','backgroundColor','--bg-surface'],['.instrument-card-head h3','color','--text-primary'],
+   ['.instrument-column','backgroundColor','--accent-primary'],['.instrument-donut strong','backgroundColor','--bg-surface'],
+   ['.instrument-trend polyline','stroke','--accent-primary'],['.instrument-trend polyline:last-of-type','stroke','--success-base'],
+   ['.instrument-trend path','stroke','--border-subtle'],['.instrument-trend > text','fill','--text-secondary'],
+   ['.instrument-trend-tooltip rect','fill','--bg-surface'],['.instrument-trend-tooltip text','fill','--text-primary'],
+   ['.instrument-details th','backgroundColor','--feishu-thead-bg'],['.instrument-details th','color','--feishu-ink-head'],
+   ['.instrument-details .status-new','backgroundColor','--mac-tag-lime-bg'],['.instrument-details .status-new','color','--mac-tag-lime-fg'],
+   ['.instrument-details td.instrument-danger','color','--danger-base']
  ];
  const mismatches = await instrument.evaluate((root,samples)=>{
-   return samples.flatMap(([selector,key,hex])=>{
-     const actual=getComputedStyle(root.querySelector(selector))[key];
-     const expected='rgb('+hex.slice(1).match(/../g).map(byte=>parseInt(byte,16)).join(', ')+')';
-     return actual===expected?[]:[{selector,key,expected,actual}];
-   });
+   const palette = getComputedStyle(document.body);
+   const probe = document.createElement('span');
+   probe.hidden = true;
+   document.body.append(probe);
+   try {
+     return samples.flatMap(([selector,key,token])=>{
+       const value = palette.getPropertyValue(token).trim();
+       if (!CSS.supports('color', value)) throw new Error('Missing or invalid workspace color ' + token);
+       probe.style.setProperty('color', value, 'important');
+       const expected = getComputedStyle(probe).color;
+       const actual = getComputedStyle(root.querySelector(selector))[key];
+       return actual===expected?[]:[{selector,key,token,expected,actual}];
+     });
+   } finally { probe.remove(); }
  },samples);
- assert.deepEqual(mismatches,[],mode+' dashboard colors');
+ assert.deepEqual(mismatches,[],mode+' system preference, dashboard colors');
 }
 await dayHit.focus();
 await p.keyboard.press('ArrowRight');
 assert.equal(await chartTip.textContent(),await instrument.locator('.instrument-trend-day').nth(1).getAttribute('aria-label'));
 await p.keyboard.press('Escape');
 assert.equal(await chartTip.getAttribute('aria-hidden'),'true');
-await p.locator('#appearanceToggle').click();
+await p.emulateMedia({reducedMotion:'reduce',colorScheme:'light'});
 assert.equal((await instrument.locator('.instrument-donut strong').innerText()).replace(/\s/g,''),'2缺陷总数');
 await p.locator('#projectInstrument:not([aria-busy]) .instrument-trend').waitFor();
 const filterRequests = [];
@@ -130,8 +147,17 @@ for (const days of [7, 30]) {
 await trendIdentity.dispose();
 p.off('request', recordFilterRequest);
 assert.deepEqual(filterRequests, [], 'Local chart filters must not reload dashboard data or layout');
-await tab('notifications').click();
-await p.locator('[data-message-mode="all"]').waitFor();
+await Promise.all([
+ p.waitForRequest(request => {
+   const url = new URL(request.url());
+   return url.pathname === '/api/v1/dashboard/activity' && url.searchParams.get('project_id') === '1';
+ }),
+ tab('notifications').click(),
+]);
+const event = p.locator('#instrumentActivity [data-history-content] .task-activity-item');
+await event.waitFor();
+assert.match(await event.innerText(), /已解决.*已关闭/s);
+assert.equal(await event.locator('[data-message-target="bug"][data-message-id="2"]').count(), 1);
 await tab('instrument').click();
 await risk.waitFor();
 const caseLabels=['全部','待评审','未通过','待执行','通过','失败','已完成'];
@@ -165,5 +191,5 @@ await Promise.all([
 ]);
 await p.waitForFunction(()=>document.querySelector('#bugDetailDrawerNumber')?.textContent.includes('100002'));
 assert.deepEqual(errors,[]);
-console.log('PASS dashboard navigation, isolated chart filters, real fixture totals, drilldown, responsive layout');
+console.log('PASS dashboard colors under light and dark system preferences, current statuses, activity timeline, navigation, isolated chart filters, totals, drilldown, responsive layout');
 }finally{await b.close()}})().catch(e=>{console.error(e);process.exitCode=1});

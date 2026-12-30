@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"sort"
+	"strings"
 	"time"
 
 	"project-management-system/backend/internal/domain"
@@ -19,7 +20,6 @@ type InstrumentItem struct {
 	Status          string     `json:"status"`
 	Priority        string     `json:"priority"`
 	AssigneeID      int64      `json:"assignee_id"`
-	CreatedBy       int64      `json:"-"` // Used for group queries; omitted from dashboard responses.
 	DueDate         string     `json:"due_date,omitempty"`
 	TaskListID      int64      `json:"task_list_id,omitempty"`
 	TaskGroupID     int64      `json:"task_group_id,omitempty"`
@@ -32,6 +32,12 @@ type InstrumentItem struct {
 	CaseCode        string     `json:"case_code,omitempty"`
 	SourceCaseID    int64      `json:"source_case_id,omitempty"`
 	ExecutionResult string     `json:"execution_result,omitempty"`
+
+	// Group query filters are omitted from dashboard responses.
+	CreatedBy      int64  `json:"-"`
+	WorkType       string `json:"-"`
+	StartDate      string `json:"-"`
+	IsReproducible bool   `json:"-"`
 }
 
 func (s *MemoryStore) InstrumentItems(ctx context.Context, projectID int64, collection string) ([]InstrumentItem, error) {
@@ -43,7 +49,8 @@ func (s *MemoryStore) InstrumentItems(ctx context.Context, projectID int64, coll
 		for _, t := range s.tasks {
 			if _, deleted := s.deletedTaskIDs[t.ID]; !deleted && t.ProjectID == projectID {
 				items = append(items, InstrumentItem{ID: t.ID, ProjectID: projectID, Title: t.Title, Status: t.Status, Priority: t.Priority,
-					AssigneeID: t.AssigneeID, CreatedBy: t.CreatedBy, DueDate: t.DueDate, TaskListID: t.TaskListID, TaskGroupID: t.TaskGroupID})
+					AssigneeID: t.AssigneeID, CreatedBy: t.CreatedBy, WorkType: t.Type, StartDate: t.StartDate, DueDate: t.DueDate,
+					TaskListID: t.TaskListID, TaskGroupID: t.TaskGroupID})
 			}
 		}
 	case "bugs":
@@ -51,13 +58,15 @@ func (s *MemoryStore) InstrumentItems(ctx context.Context, projectID int64, coll
 			if _, deleted := s.deletedBugIDs[b.ID]; !deleted && b.ProjectID == projectID {
 				createdAt := b.CreatedAt
 				items = append(items, InstrumentItem{ID: b.ID, ProjectID: projectID, Title: b.Title, Status: b.Status, Priority: b.Priority,
-					AssigneeID: b.AssigneeID, CreatedBy: b.CreatedBy, DueDate: b.DueDate, BugListID: b.BugListID, BugGroupID: b.BugGroupID, BugCode: b.BugCode,
+					AssigneeID: b.AssigneeID, CreatedBy: b.CreatedBy, WorkType: b.Type, StartDate: b.StartDate, DueDate: b.DueDate,
+					IsReproducible: b.IsReproducible, BugListID: b.BugListID, BugGroupID: b.BugGroupID, BugCode: b.BugCode,
 					Severity: b.Severity, FoundVersionID: b.FoundVersionID, CreatedAt: &createdAt})
 			}
 		}
 	case "test_cases":
+		userID := testCaseViewer(ctx)
 		for _, c := range s.testCases {
-			if c.ProjectID == projectID {
+			if c.ProjectID == projectID && c.VisibleTo(userID) {
 				items = append(items, InstrumentItem{ID: c.ID, ProjectID: projectID, Title: c.Title, Status: c.Status, Priority: c.Priority,
 					AssigneeID: c.AssigneeID, CaseCode: c.CaseCode, SourceCaseID: c.SourceCaseID, ExecutionResult: c.ExecutionResult})
 			}
@@ -74,15 +83,19 @@ func (s *MySQLCLIStore) InstrumentItems(ctx context.Context, projectID int64, co
 	var projection string
 	switch collection {
 	case "tasks":
-		projection = common + ", created_by, due_date, task_list_id, task_group_id FROM tasks"
+		projection = common + ", created_by, type AS work_type, start_date, due_date, task_list_id, task_group_id FROM tasks"
 	case "bugs":
-		projection = common + ", created_by, due_date, bug_list_id, bug_group_id, bug_code, severity, found_version_id, created_at FROM bugs"
+		projection = common + ", created_by, bug_type AS work_type, start_date, due_date, is_reproducible, bug_list_id, bug_group_id, bug_code, severity, found_version_id, created_at FROM bugs"
 	case "test_cases":
 		projection = common + ", case_code, source_case_id, execution_result FROM test_cases"
 	default:
 		return nil, ErrInvalidState
 	}
-	rows, err := readInstrumentRows(ctx, fmt.Sprintf("SELECT %s WHERE project_id=%d AND deleted_at IS NULL ORDER BY id", projection, projectID), s.queryRowsContext)
+	where := fmt.Sprintf("project_id=%d AND deleted_at IS NULL", projectID)
+	if collection == "test_cases" {
+		where += " AND " + testCaseVisibleSQL("", testCaseViewer(ctx))
+	}
+	rows, err := readInstrumentRows(ctx, fmt.Sprintf("SELECT %s WHERE %s ORDER BY id", projection, where), s.queryRowsContext)
 	if err != nil {
 		return nil, err
 	}
@@ -90,7 +103,9 @@ func (s *MySQLCLIStore) InstrumentItems(ctx context.Context, projectID int64, co
 	for _, row := range rows {
 		items = append(items, InstrumentItem{
 			ID: toInt64(row["id"]), ProjectID: toInt64(row["project_id"]), Title: row["title"], Status: row["status"], Priority: row["priority"],
-			AssigneeID: toInt64(row["assignee_id"]), CreatedBy: toInt64(row["created_by"]), DueDate: row["due_date"], TaskListID: toInt64(row["task_list_id"]), TaskGroupID: toInt64(row["task_group_id"]),
+			AssigneeID: toInt64(row["assignee_id"]), CreatedBy: toInt64(row["created_by"]), WorkType: row["work_type"], StartDate: row["start_date"], DueDate: row["due_date"],
+			IsReproducible: row["is_reproducible"] == "1" || strings.EqualFold(row["is_reproducible"], "true"),
+			TaskListID:     toInt64(row["task_list_id"]), TaskGroupID: toInt64(row["task_group_id"]),
 			BugListID: toInt64(row["bug_list_id"]), BugGroupID: toInt64(row["bug_group_id"]), BugCode: row["bug_code"], Severity: row["severity"],
 			FoundVersionID: toInt64(row["found_version_id"]), CreatedAt: parseTimePtr(row["created_at"]), CaseCode: row["case_code"],
 			SourceCaseID: toInt64(row["source_case_id"]), ExecutionResult: row["execution_result"],

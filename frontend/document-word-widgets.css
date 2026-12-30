@@ -1,5 +1,5 @@
 @import url('./document-word-timeline.css?v=2');
-@import url('./document-word-text-drawing.css?v=2');
+@import url('./document-word-text-drawing.css?v=3');
 
 .word-widget-dialog {
   width: min(480px, calc(100vw - 32px));

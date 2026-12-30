@@ -1,3 +1,5 @@
+import { rollElementText } from './d3motion.js?v=2';
+
 const pageSize = 30;
 
 // Keep the dialog beside the canvas so refreshing charts never destroys it.
@@ -36,9 +38,23 @@ export function createInstrumentDrilldown({host, renderTable, openItem, findTrig
       }
     }
     panel.rows = pageRows;
-    if (resetScroll) body.scrollTop = 0;
+    if (resetScroll) {
+      body.scrollTop = 0;
+      body.classList.remove('is-d3m-feed-enter');
+      void body.offsetWidth;
+      body.classList.add('is-d3m-feed-enter');
+      setTimeout(() => body.classList.remove('is-d3m-feed-enter'), 240);
+    }
     dialog.querySelector('[data-drilldown-count]').textContent = `${entry.rows.length} 项`;
-    dialog.querySelector('[data-drilldown-page]').textContent = `${panel.page} / ${pages}`;
+    const pageEl = dialog.querySelector('[data-drilldown-page]');
+    const nextPageText = `${panel.page} / ${pages}`;
+    const prevPageText = pageEl.dataset?.d3mTargetText ?? pageEl.textContent ?? '';
+    if (prevPageText && prevPageText !== nextPageText) {
+      rollElementText(pageEl, prevPageText, nextPageText, { duration: 200 });
+    } else {
+      pageEl.textContent = nextPageText;
+      if (pageEl.dataset) pageEl.dataset.d3mTargetText = nextPageText;
+    }
     dialog.querySelector('[data-drilldown-prev]').disabled = panel.page <= 1;
     dialog.querySelector('[data-drilldown-next]').disabled = panel.page >= pages;
   }

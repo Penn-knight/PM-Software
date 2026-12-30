@@ -76,15 +76,13 @@ func (s *MemoryStore) CreateBugGroup(projectID, listID int64, name string, actor
 	if s.bugGroups == nil {
 		s.bugGroups = map[int64]domain.BugGroup{}
 	}
-	var id int64 = 1
 	for _, g := range s.bugGroups {
-		if g.ID >= id {
-			id = g.ID + 1
-		}
 		if g.ProjectID == projectID && g.BugListID == listID && (listID > 0 || g.CreatedBy == actor.ID) && strings.EqualFold(g.Name, name) {
 			return domain.BugGroup{}, ErrDuplicate
 		}
 	}
+	s.lastBugGroupID++
+	id := s.lastBugGroupID
 	g := domain.BugGroup{ID: id, ProjectID: projectID, BugListID: listID, Name: name, CreatedBy: actor.ID}
 	s.bugGroups[id] = g
 	s.appendActivityLocked(projectID, actor.ID, "bug_group", g.ID, "created", "", g.Name)

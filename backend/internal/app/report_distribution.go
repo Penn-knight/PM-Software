@@ -1,17 +1,69 @@
 package app
 
 import (
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
 	"unicode"
 
 	"project-management-system/backend/internal/domain"
+	"project-management-system/backend/internal/store"
 )
 
 type reportGroup struct {
-	id   int64
-	name string
+	listID int64
+	id     int64
+	name   string
+}
+
+// Use the same group for the chart and completion rate. A label shared by
+// two statuses may combine their bars, but must not change their meanings.
+func reportStatuses(raw map[domain.ReportStatus]int, groups []reportGroup, completed func(string) bool) (map[string]int, map[string]int, int) {
+	meanings := make(map[listGroupKey]string, len(groups))
+	for _, group := range groups {
+		meanings[listGroupKey{group.listID, group.id}] = store.ListGroupStatus(group.id, group.name)
+	}
+	buckets, statuses := make(map[string]int), make(map[string]int)
+	done := 0
+	for row, n := range raw {
+		key, status := row.Status, row.Status
+		if meaning, ok := meanings[listGroupKey{row.ListID, row.GroupID}]; ok {
+			key = "group:" + strconv.FormatInt(row.GroupID, 10)
+			status = meaning
+		} else if strings.HasPrefix(key, "group:") {
+			// An obsolete group code must not resolve to a different list.
+			key = "group:0"
+		}
+		buckets[key] += n
+		statuses[status] += n
+		if completed(status) {
+			done += n
+		}
+	}
+	return buckets, statuses, done
+}
+
+// Current names followed by obsolete defaults, matching workbench-status.js.
+var reportStatusLabels = map[string][]string{
+	"new": {"待开始", "新建", "未开始"}, "todo": {"待开始", "新建", "待处理"},
+	"in_progress": {"进行中", "处理中"}, "fixed": {"已解决", "已修复"},
+	"deferred": {"延期中", "延期", "已延期"}, "verified": {"已验收", "已验证"},
+	"closed": {"已关闭"}, "done": {"已完成"}, "assigned": {"已指派"},
+	"reopened": {"重新激活"}, "rejected": {"已驳回"}, "cancelled": {"已取消"},
+	"ready_for_test": {"待验证"}, "review": {"待验收"}, "blocked": {"阻塞"},
+}
+
+func reportStatusLabel(id, label string) string {
+	if names := reportStatusLabels[id]; len(names) > 0 && (label == "" || label == id || slices.Contains(names, label)) {
+		return names[0]
+	}
+	return label
+}
+
+// Keep the same leading-icon treatment as groupStatusLabel in task-group-status.js.
+func listGroupDisplayName(name string) string {
+	return strings.TrimSpace(strings.TrimLeftFunc(name, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsNumber(r) }))
 }
 
 // A list item is counted under its visible group. Items outside lists use
@@ -22,9 +74,6 @@ func reportDistribution(key, title string, raw map[string]int, options []domain.
 	for status, count := range raw {
 		if !strings.HasPrefix(status, "group:") {
 			systemCount += count
-			if key == "task_status" {
-				status = canonicalTaskCenterStatus(status)
-			}
 		}
 		counts[status] += count
 		total += count
@@ -45,7 +94,7 @@ func reportDistribution(key, title string, raw map[string]int, options []domain.
 		items = append(items, projectReportItem{Key: id, Label: label, Count: n})
 	}
 	for _, group := range groups {
-		label := strings.TrimSpace(strings.TrimLeftFunc(group.name, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsNumber(r) }))
+		label := listGroupDisplayName(group.name)
 		if label == "" {
 			label = "未分组"
 		}
@@ -53,22 +102,17 @@ func reportDistribution(key, title string, raw map[string]int, options []domain.
 	}
 	for _, option := range options {
 		label, active := option.Label, option.Active
+		if key == "task_status" || key == "bug_status" {
+			label = reportStatusLabel(option.ID, label)
+		}
 		if key == "task_status" {
-			if option.ID == "in_progress" && label == "处理中" {
-				label = "进行中"
-			}
 			switch option.ID {
 			case "fixed", "review", "reopened", "rejected":
 				active = false
 			}
 		}
-		if key == "bug_status" {
-			if option.ID == "deferred" && label == "延期" {
-				label = "延期中"
-			}
-			if option.ID == "ready_for_test" {
-				active = false
-			}
+		if key == "bug_status" && option.ID == "ready_for_test" {
+			active = false
 		}
 		add(option.ID, label, active && (len(groups) == 0 || systemCount > 0))
 	}
@@ -80,6 +124,9 @@ func reportDistribution(key, title string, raw map[string]int, options []domain.
 	sort.Strings(remaining)
 	for _, id := range remaining {
 		label := id
+		if key == "task_status" || key == "bug_status" {
+			label = reportStatusLabel(id, id)
+		}
 		if strings.HasPrefix(id, "group:") {
 			label = "未分组"
 		}

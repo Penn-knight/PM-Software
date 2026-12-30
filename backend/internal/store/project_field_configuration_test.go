@@ -40,7 +40,7 @@ func TestProjectFieldConfigurationDefaults(t *testing.T) {
 				{"SDK", "SDK", "gray", ""},
 			}),
 			fieldConfiguration(42, "bug", "severity", "single-select", []optionExpectation{
-				{"blocker", "阻塞", "red", ""}, {"critical", "严重", "red", ""},
+				{"blocker", "致命", "red", ""}, {"critical", "严重", "red", ""},
 				{"major", "一般", "orange", ""}, {"minor", "轻微", "yellow", ""},
 				{"suggestion", "建议", "blue", ""},
 			}),

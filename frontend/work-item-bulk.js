@@ -1,4 +1,5 @@
 // Non-invasive multi-select checkboxes (with Shift+Click range select) & macOS contextual Bulk Action menu
+import { rollElementText } from './d3motion.js?v=2';
 
 export function computeRangeSelection(orderedIDs, lastID, targetID, checked, currentSet) {
   const next = new Set(currentSet);
@@ -29,13 +30,17 @@ const ICONS = {
   priority: '<svg class="mac-bulk-item-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 2.5v11M3.5 3.2h8.2l-1.8 2.6 1.8 2.6H3.5"/></svg>',
   severity: '<svg class="mac-bulk-item-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5 14 13H2L8 2.5Z"/><path d="M8 6.5v3M8 11.2v.2"/></svg>',
   assignee: '<svg class="mac-bulk-item-icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="5.2" r="2.5"/><path d="M3 13.2c.8-2.6 2.7-3.9 5-3.9s4.2 1.3 5 3.9"/></svg>',
+  move: '<svg class="mac-bulk-item-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 13H2.5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h4l1.5 1.7h5.5a1 1 0 0 1 1 1V7"/><path d="M8 10.5h6.5M12 8l2.5 2.5L12 13"/></svg>',
+  export: '<svg class="mac-bulk-item-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5v7.5M5.2 7.2 8 10l2.8-2.8"/><path d="M2.5 11.2v1.3a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1v-1.3"/></svg>',
   trash: '<svg class="mac-bulk-item-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.8 4.4h10.4M6 4.4V3a.8.8 0 0 1 .8-.8h2.4a.8.8 0 0 1 .8.8v1.4M4.3 4.4l.6 8.4a1 1 0 0 0 1 .9h4.2a1 1 0 0 0 1-.9l.6-8.4"/></svg>',
 };
 
 export function createWorkItemBulkController({
   kind,
+  getSelectableIDs = () => null,
   getOptions,
   onApply,
+  onExport,
   onDelete,
   doc = globalThis.document,
 }) {
@@ -52,8 +57,8 @@ export function createWorkItemBulkController({
   let cachedOptions = {};
   let globalsBound = false;
 
-  function resolveOptions() {
-    const opts = typeof getOptions === 'function' ? (getOptions() || {}) : {};
+  function resolveOptions(action) {
+    const opts = typeof getOptions === 'function' ? (getOptions([...selected], action) || {}) : {};
     const canEdit = opts.canEdit !== false;
     const canAssign = opts.canAssign !== undefined ? Boolean(opts.canAssign) : canEdit;
     const canDelete = opts.canDelete !== false;
@@ -62,6 +67,9 @@ export function createWorkItemBulkController({
       priorities: opts.priorities || [],
       severities: opts.severities || [],
       members: opts.members || [],
+      canMove: kind === 'task' && opts.canMove === true,
+      moveLists: opts.moveLists || [],
+      canExport: opts.canExport === true,
       canEdit,
       canAssign,
       canDelete,
@@ -72,6 +80,8 @@ export function createWorkItemBulkController({
     return (
       (opts.canEdit && (opts.statuses.length > 0 || opts.priorities.length > 0 || (kind === 'bug' && opts.severities.length > 0)))
       || (opts.canAssign && opts.members.length > 0)
+      || opts.canMove
+      || opts.canExport
       || opts.canDelete
     );
   }
@@ -112,7 +122,7 @@ export function createWorkItemBulkController({
       positionMenu();
       if (activeSubAction) {
         const activeBtn = menu?.querySelector(`.mac-bulk-menu-item[data-bulk-sub="${activeSubAction}"]`);
-        if (activeBtn) openSubmenu(activeSubAction, activeBtn);
+        if (activeBtn) positionSubmenu(activeBtn);
       }
     });
   }
@@ -177,6 +187,13 @@ export function createWorkItemBulkController({
     allBox.indeterminate = selectedCount > 0 && selectedCount < visibleIDs.length;
   }
 
+  function syncCheckedRows(table) {
+    table?.querySelectorAll(`tbody input.mac-bulk-check[data-bulk-kind="${kind}"]`).forEach(cb => {
+      cb.checked = selected.has(Number(cb.dataset.bulkId));
+      cb.closest('tr')?.classList.toggle('is-bulk-selected', cb.checked);
+    });
+  }
+
   function positionMenu() {
     const trigger = bar?.querySelector('.mac-bulk-trigger');
     if (!trigger || !menu || menu.hidden) return;
@@ -186,12 +203,19 @@ export function createWorkItemBulkController({
     const mw = menu.offsetWidth || 176;
     const mh = menu.offsetHeight || 200;
     const left = Math.max(8, Math.min(rect.left, vw - mw - 8));
-    const top = rect.bottom + mh + 10 <= vh ? rect.bottom + 6 : Math.max(8, rect.top - mh - 6);
+    const openBelow = rect.bottom + mh + 10 <= vh;
+    const top = openBelow ? rect.bottom + 6 : Math.max(8, rect.top - mh - 6);
+    menu.dataset.anchorEdge = openBelow ? 'top' : 'bottom';
     menu.style.left = `${left}px`;
     menu.style.top = `${top}px`;
   }
 
   function renderSubmenuOption(action, item) {
+    if (action === 'move') {
+      const group = item.group ? `<span class="mac-bulk-list-group">${escText(item.group)} / </span>` : '';
+      const current = item.disabled ? '<span class="mac-bulk-list-group">（已在此清单）</span>' : '';
+      return `<button type="button" class="mac-bulk-sub-item" role="menuitem" data-sub-action="move" data-sub-value="${escAttr(item.value)}"${item.disabled ? ' disabled' : ''}><span>${group}${escText(item.label)}${current}</span></button>`;
+    }
     if (action === 'assignee') {
       const avatar = item.avatarUrl
         ? `<span class="mac-bulk-sub-avatar" aria-hidden="true"><img src="${escAttr(item.avatarUrl)}" alt="" /></span>`
@@ -206,18 +230,53 @@ export function createWorkItemBulkController({
     return `<button type="button" class="mac-bulk-sub-item" role="menuitem" data-sub-action="${escAttr(action)}" data-sub-value="${escAttr(item.value)}"><span class="${pillClass}" data-value="${escAttr(item.value)}">${escText(item.label)}</span></button>`;
   }
 
+  function positionSubmenu(anchorItem) {
+    const itemRect = anchorItem.getBoundingClientRect();
+    const menuRect = menu.getBoundingClientRect();
+    const vw = doc.defaultView?.innerWidth || doc.documentElement?.clientWidth || 1280;
+    const vh = doc.defaultView?.innerHeight || doc.documentElement?.clientHeight || 800;
+    const rightSpace = vw - menuRect.right - 12;
+    const leftSpace = menuRect.left - 12;
+    const sideSpace = Math.max(rightSpace, leftSpace);
+    submenu.style.maxWidth = '';
+    submenu.style.maxHeight = '';
+    if (submenu.dataset.subKind === 'move' && sideSpace >= 120) submenu.style.maxWidth = `${sideSpace}px`;
+    const sw = submenu.offsetWidth || 140;
+    let left, top;
+    if (sw <= sideSpace) {
+      const openRight = rightSpace >= sw;
+      left = openRight ? menuRect.right + 4 : menuRect.left - sw - 4;
+      top = Math.min(itemRect.top - 4, vh - submenu.offsetHeight - 8);
+      submenu.dataset.anchorSide = openRight ? 'right' : 'left';
+    } else {
+      // On narrow screens leave the active row reachable for both touch and mouse.
+      const below = vh - itemRect.bottom - 12;
+      const above = itemRect.top - 12;
+      submenu.style.maxHeight = `${Math.min(submenu.offsetHeight, Math.max(above, below))}px`;
+      left = Math.min(menuRect.left, vw - sw - 8);
+      top = below >= above ? itemRect.bottom : itemRect.top - submenu.offsetHeight;
+      submenu.dataset.anchorSide = below >= above ? 'bottom' : 'top';
+    }
+    submenu.style.left = `${Math.max(8, left)}px`;
+    submenu.style.top = `${Math.max(8, top)}px`;
+  }
+
+  function actionItems(action, options) {
+    if (action === 'move') return options.canMove ? options.moveLists : null;
+    if (action === 'assignee') return options.canAssign ? options.members : null;
+    if (!options.canEdit) return null;
+    return { status: options.statuses, priority: options.priorities, severity: options.severities }[action];
+  }
+
   function openSubmenu(action, anchorItem) {
-    if (!submenu || !menu || menu.hidden) return;
-    const items = action === 'status'
-      ? cachedOptions.statuses
-      : action === 'priority'
-        ? cachedOptions.priorities
-        : action === 'severity'
-          ? cachedOptions.severities
-          : action === 'assignee'
-            ? cachedOptions.members
-            : [];
-    if (!items.length) {
+    if (!submenu || !menuOpen || menu.hidden || anchorItem.isConnected === false) return;
+    const items = actionItems(action, resolveOptions(action));
+    if (!items) {
+      closeMenus();
+      syncBar();
+      return;
+    }
+    if (action !== 'move' && !items?.length) {
       activeSubAction = '';
       submenu.hidden = true;
       return;
@@ -228,32 +287,40 @@ export function createWorkItemBulkController({
       el.setAttribute('aria-expanded', String(el.dataset.bulkSub === action));
     });
     submenu.dataset.subKind = action;
-    submenu.innerHTML = items.map(item => renderSubmenuOption(action, item)).join('');
+    submenu.innerHTML = items.length
+      ? items.map(item => renderSubmenuOption(action, item)).join('')
+      : '<button type="button" class="mac-bulk-sub-item" role="menuitem" disabled>暂无可移动到的任务清单</button>';
+    if (action === 'move' && items.length && items.every(item => item.disabled)) {
+      submenu.innerHTML += '<span class="mac-bulk-list-hint">暂无其他清单，请先在左侧「任务清单」中添加目标清单。</span>';
+    }
+    submenu.scrollTop = 0;
     submenu.hidden = false;
-
-    const itemRect = anchorItem.getBoundingClientRect();
-    const menuRect = menu.getBoundingClientRect();
-    const vw = doc.defaultView?.innerWidth || doc.documentElement?.clientWidth || 1280;
-    const vh = doc.defaultView?.innerHeight || doc.documentElement?.clientHeight || 800;
-    const sw = submenu.offsetWidth || 140;
-    const sh = submenu.offsetHeight || 160;
-    const fitsRight = menuRect.right + sw + 10 <= vw;
-    const left = fitsRight ? menuRect.right + 4 : Math.max(8, menuRect.left - sw - 4);
-    const top = Math.max(8, Math.min(itemRect.top - 4, vh - sh - 8));
-    submenu.style.left = `${left}px`;
-    submenu.style.top = `${top}px`;
+    positionSubmenu(anchorItem);
 
     submenu.querySelectorAll('button[data-sub-action]').forEach(btn => {
       btn.onclick = async () => {
+        if (btn.disabled || busy || btn.isConnected === false || !menuOpen || submenu.hidden || activeSubAction !== action) return;
         const targetAction = btn.dataset.subAction;
         const targetValue = btn.dataset.subValue;
+        const latest = actionItems(action, resolveOptions(action));
+        if (!selected.size || targetAction !== action || !latest?.some(item => String(item.value) === targetValue && !item.disabled)) {
+          closeMenus();
+          syncBar();
+          return;
+        }
         closeMenus();
-        if (!targetValue || busy) return;
+        if (!targetValue) return;
+        const submitted = [...selected];
         busy = true;
         syncBar();
         try {
-          const done = await onApply?.(targetAction, targetValue, [...selected]);
-          if (done) clear();
+          const done = await onApply?.(targetAction, targetValue, submitted);
+          if (done && targetAction === 'move') {
+            for (const id of submitted) selected.delete(id);
+            if (submitted.includes(lastClickedID)) lastClickedID = 0;
+            syncCheckedRows(anchorTable);
+            syncHeaderCheckbox(anchorTable);
+          } else if (done) clear();
         } finally {
           busy = false;
           syncBar();
@@ -278,6 +345,12 @@ export function createWorkItemBulkController({
     if (opts.canAssign && opts.members.length) {
       rows.push(`<button type="button" class="mac-bulk-menu-item" role="menuitem" aria-haspopup="menu" aria-expanded="false" data-bulk-sub="assignee">${ICONS.assignee}<span>批量指派</span>${ICONS.chevronRight}</button>`);
     }
+    if (opts.canMove) {
+      rows.push(`<button type="button" class="mac-bulk-menu-item" role="menuitem" aria-haspopup="menu" aria-expanded="false" data-bulk-sub="move">${ICONS.move}<span>批量移动</span>${ICONS.chevronRight}</button>`);
+    }
+    if (opts.canExport) {
+      rows.push(`<button type="button" class="mac-bulk-menu-item" role="menuitem" data-bulk-export>${ICONS.export}<span>批量导出</span></button>`);
+    }
     const deleteRow = opts.canDelete
       ? `${rows.length ? '<div class="mac-bulk-menu-sep" role="separator"></div>' : ''}<button type="button" class="mac-bulk-menu-item is-danger" role="menuitem" data-bulk-delete>${ICONS.trash}<span>批量删除</span></button>`
       : '';
@@ -290,6 +363,15 @@ export function createWorkItemBulkController({
       <div class="mac-bulk-menu-list">${rows.join('')}${deleteRow}</div>
     `;
 
+    const dismissActiveSubmenu = () => {
+      activeSubAction = '';
+      if (submenu) submenu.hidden = true;
+      menu.querySelectorAll('.mac-bulk-menu-item[data-bulk-sub]').forEach(el => {
+        el.classList.remove('is-active');
+        el.setAttribute('aria-expanded', 'false');
+      });
+    };
+
     menu.querySelector('[data-bulk-clear]')?.addEventListener('click', clear);
     menu.querySelectorAll('.mac-bulk-menu-item[data-bulk-sub]').forEach(btn => {
       const action = btn.dataset.bulkSub;
@@ -297,19 +379,35 @@ export function createWorkItemBulkController({
       btn.addEventListener('click', event => {
         event.stopPropagation();
         openSubmenu(action, btn);
+        if (event.detail === 0) submenu.querySelector('button:not(:disabled)')?.focus();
       });
     });
-    menu.querySelector('[data-bulk-delete]')?.addEventListener('mouseenter', () => {
-      activeSubAction = '';
-      if (submenu) submenu.hidden = true;
-      menu.querySelectorAll('.mac-bulk-menu-item[data-bulk-sub]').forEach(el => {
-        el.classList.remove('is-active');
-        el.setAttribute('aria-expanded', 'false');
-      });
-    });
-    menu.querySelector('[data-bulk-delete]')?.addEventListener('click', async () => {
+    menu.querySelector('[data-bulk-export]')?.addEventListener('mouseenter', dismissActiveSubmenu);
+    menu.querySelector('[data-bulk-export]')?.addEventListener('click', async event => {
+      if (!menuOpen || busy || event.currentTarget?.isConnected === false) return;
       closeMenus();
-      if (busy) return;
+      if (!selected.size || !resolveOptions('export').canExport) {
+        syncBar();
+        return;
+      }
+      const submitted = [...selected];
+      busy = true;
+      syncBar();
+      try {
+        await onExport?.(submitted);
+      } finally {
+        busy = false;
+        syncBar();
+      }
+    });
+    menu.querySelector('[data-bulk-delete]')?.addEventListener('mouseenter', dismissActiveSubmenu);
+    menu.querySelector('[data-bulk-delete]')?.addEventListener('click', async event => {
+      if (!menuOpen || busy || event.currentTarget?.isConnected === false) return;
+      closeMenus();
+      if (!selected.size || !resolveOptions().canDelete) {
+        syncBar();
+        return;
+      }
       busy = true;
       syncBar();
       try {
@@ -343,6 +441,7 @@ export function createWorkItemBulkController({
     const ids = [...selected];
     if (ids.length) cachedOptions = resolveOptions();
     const canShow = ids.length > 0 && hasAnyAction(cachedOptions);
+    const wasHidden = el.hidden;
     el.hidden = !canShow;
     if (!canShow) {
       closeMenus();
@@ -350,26 +449,52 @@ export function createWorkItemBulkController({
       return;
     }
 
-    el.innerHTML = `
-      <button type="button" class="mac-bulk-trigger" aria-haspopup="menu" aria-expanded="${menuOpen ? 'true' : 'false'}" ${busy ? 'disabled' : ''}>
-        ${ICONS.bulk}
-        <span>${busy ? '处理中…' : '批量操作'}</span>
-        <span class="mac-bulk-count mac-bulk-badge"><strong>${ids.length}</strong></span>
-        ${ICONS.chevronDown}
-      </button>
-    `;
+    const existingTrigger = el.querySelector(':scope > .mac-bulk-trigger');
+    if (existingTrigger) {
+      existingTrigger.setAttribute('aria-expanded', menuOpen ? 'true' : 'false');
+      existingTrigger.disabled = busy;
+      const labelSpan = existingTrigger.querySelector('[data-bulk-trigger-label]');
+      if (labelSpan) labelSpan.textContent = busy ? '处理中…' : '批量操作';
+      const countStrong = existingTrigger.querySelector('.mac-bulk-count > strong');
+      if (countStrong) {
+        const prev = countStrong.dataset?.d3mTargetText ?? countStrong.textContent ?? '';
+        const next = String(ids.length);
+        if (prev !== next) rollElementText(countStrong, prev, next, { duration: 210 });
+      }
+    } else {
+      el.innerHTML = `
+        <button type="button" class="mac-bulk-trigger" aria-haspopup="menu" aria-expanded="${menuOpen ? 'true' : 'false'}" ${busy ? 'disabled' : ''}>
+          ${ICONS.bulk}
+          <span data-bulk-trigger-label>${busy ? '处理中…' : '批量操作'}</span>
+          <span class="mac-bulk-count mac-bulk-badge"><strong>${ids.length}</strong></span>
+          ${ICONS.chevronDown}
+        </button>
+      `;
+      const trigger = el.querySelector('.mac-bulk-trigger');
+      trigger.onclick = event => {
+        event.stopPropagation();
+        if (menuOpen) closeMenus();
+        else openMenu();
+      };
+    }
 
-    const trigger = el.querySelector('.mac-bulk-trigger');
-    trigger.onclick = event => {
-      event.stopPropagation();
-      if (menuOpen) closeMenus();
-      else openMenu();
-    };
+    if (wasHidden) {
+      el.classList.remove('is-d3m-bulk-enter');
+      void el.offsetWidth;
+      el.classList.add('is-d3m-bulk-enter');
+      setTimeout(() => el.classList.remove('is-d3m-bulk-enter'), 240);
+    }
 
     if (menuOpen) {
       renderMenuContent(ids.length);
       positionMenu();
     }
+  }
+
+  function syncPermissions() {
+    if (!anchorTable) return;
+    closeMenus();
+    syncTable(anchorTable);
   }
 
   function syncTable(
@@ -379,6 +504,7 @@ export function createWorkItemBulkController({
   ) {
     if (!table || !doc) return;
     anchorTable = table;
+    const selectable = getSelectableIDs();
     const idAttr = kind === 'task' ? 'data-task-field-key="task-id"' : 'data-bug-column-key="number"';
     const headCell = table.querySelector(`thead th[${idAttr}]`);
     const rows = [...table.querySelectorAll(rowSelector)];
@@ -387,11 +513,19 @@ export function createWorkItemBulkController({
     for (const tr of rows) {
       const id = Number(idExtractor(tr));
       if (!Number.isSafeInteger(id) || id <= 0) continue;
-      visibleIDs.push(id);
+      const enabled = !selectable || selectable.has(id);
+      if (enabled) visibleIDs.push(id);
+      else selected.delete(id);
       tr.dataset.bulkRowKind = kind;
       tr.classList.toggle('is-bulk-selected', selected.has(id));
       const cell = tr.querySelector(`td[${idAttr}]`);
-      if (!cell || cell.querySelector(`input.mac-bulk-check[data-bulk-kind="${kind}"]`)) continue;
+      if (!cell) continue;
+      const existing = cell.querySelector(`input.mac-bulk-check[data-bulk-kind="${kind}"]`);
+      if (existing) {
+        existing.disabled = !enabled;
+        existing.checked = selected.has(id);
+        continue;
+      }
       cell.classList.add('mac-bulk-id-cell');
       const box = doc.createElement('input');
       box.type = 'checkbox';
@@ -399,18 +533,19 @@ export function createWorkItemBulkController({
       box.dataset.bulkKind = kind;
       box.dataset.bulkId = String(id);
       box.checked = selected.has(id);
+      box.disabled = !enabled;
       box.setAttribute('aria-label', `选择 #${id}`);
       box.addEventListener('click', event => {
         event.stopPropagation();
+        if (box.disabled) {
+          box.checked = false;
+          return;
+        }
         if (event.shiftKey && lastClickedID) {
           const next = computeRangeSelection(visibleIDs, lastClickedID, id, box.checked, selected);
           selected.clear();
           next.forEach(v => selected.add(v));
-          table.querySelectorAll(`tbody input.mac-bulk-check[data-bulk-kind="${kind}"]`).forEach(cb => {
-            const cid = Number(cb.dataset.bulkId);
-            cb.checked = selected.has(cid);
-            cb.closest('tr')?.classList.toggle('is-bulk-selected', cb.checked);
-          });
+          syncCheckedRows(table);
         } else {
           if (box.checked) selected.add(id);
           else selected.delete(id);
@@ -424,6 +559,7 @@ export function createWorkItemBulkController({
     }
 
     const valid = new Set(visibleIDs);
+    if (!valid.has(lastClickedID)) lastClickedID = 0;
     for (const id of [...selected]) {
       if (!valid.has(id)) selected.delete(id);
     }
@@ -439,20 +575,21 @@ export function createWorkItemBulkController({
         allBox.setAttribute('aria-label', kind === 'task' ? '全选本页任务' : '全选本页缺陷');
         allBox.addEventListener('click', event => event.stopPropagation());
         allBox.addEventListener('change', () => {
+          if (allBox.disabled) {
+            allBox.checked = false;
+            return;
+          }
           for (const id of visibleIDs) {
             if (allBox.checked) selected.add(id);
             else selected.delete(id);
           }
-          table.querySelectorAll(`tbody input.mac-bulk-check[data-bulk-kind="${kind}"]`).forEach(cb => {
-            const cid = Number(cb.dataset.bulkId);
-            cb.checked = selected.has(cid);
-            cb.closest('tr')?.classList.toggle('is-bulk-selected', cb.checked);
-          });
+          syncCheckedRows(table);
           syncHeaderCheckbox(table);
           syncBar();
         });
         headCell.prepend(allBox);
       }
+      allBox.disabled = !visibleIDs.length;
       syncHeaderCheckbox(table);
     }
 
@@ -461,6 +598,7 @@ export function createWorkItemBulkController({
 
   return {
     syncTable,
+    syncPermissions,
     clear,
     selectedIDs: () => [...selected],
   };

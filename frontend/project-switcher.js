@@ -1,4 +1,9 @@
-export function mountProjectSwitcher({ trigger, getProjects, getCurrentID, getUserID, getImageSource = project => project?.image_data || '', onSelect, onError }) {
+export function isProjectParticipant(project, userID) {
+  return Number(project.owner_id) === Number(userID)
+    || !!project.members?.some(member => Number(member.user_id) === Number(userID));
+}
+
+export function mountProjectSwitcher({ trigger, getProjects, getCurrentID, getUserID, getImageSource = project => project?.image_data || '', onOpen, onSelect, onError }) {
   const label = trigger.querySelector('.rail-brand-name');
   const avatar = document.createElement('span');
   avatar.className = 'project-switcher-avatar';
@@ -25,8 +30,7 @@ export function mountProjectSwitcher({ trigger, getProjects, getCurrentID, getUs
   trigger.setAttribute('aria-controls', menu.id);
   let busy = false;
   let menuSignature = '';
-  const projects = () => getProjects().filter(project => Number(project.owner_id) === Number(getUserID())
-    || project.members?.some(member => Number(member.user_id) === Number(getUserID())));
+  const projects = () => getProjects().filter(project => isProjectParticipant(project, getUserID()));
   const close = (focus = false) => {
     menu.hidden = true;
     trigger.setAttribute('aria-expanded', 'false');
@@ -44,6 +48,7 @@ export function mountProjectSwitcher({ trigger, getProjects, getCurrentID, getUs
   };
   const open = (focus = false) => {
     if (busy) return;
+    if (menu.hidden) onOpen?.();
     const items = projects();
     const signature = JSON.stringify(items.map(project => [project.id, project.name, getImageSource(project), Number(project.id) === Number(getCurrentID())]));
     const focusedID = menu.contains(document.activeElement) ? document.activeElement.dataset.switchProject : null;
@@ -125,5 +130,5 @@ export function mountProjectSwitcher({ trigger, getProjects, getCurrentID, getUs
   });
   window.addEventListener('resize', () => close());
   render();
-  return { render, close };
+  return { render, close, isOpen: () => !menu.hidden };
 }

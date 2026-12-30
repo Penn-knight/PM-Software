@@ -5,11 +5,12 @@ import vm from 'node:vm';
 import { defaultBugVersionID, setBugCreationOptions } from '../work-item-create-defaults.js';
 const source=readFileSync(new URL('../app.js',import.meta.url),'utf8');
 const fn=name=>{const start=source.indexOf(`function ${name}(`);assert.ok(start>=0,name);return source.slice(start,source.indexOf('\nfunction ',start+10));};
-test('new defects prefer a version matching the chosen list, then the newest active project version',()=>{
+test('new defects only default to an available version matching the chosen list',()=>{
  const option=(id,name,status)=>({value:String(id),textContent:name,dataset:{versionStatus:status}});
  const options=[option(12,'v3','planning'),option(22,'v4','active'),option(9,'v3','active'),option(33,'V3版本','archived'),{...option(99,'v3','active'),disabled:true}];
  assert.equal(defaultBugVersionID(options,'V3版本'),'9');
- assert.equal(defaultBugVersionID(options,'其他清单'),'22');
+ assert.equal(defaultBugVersionID(options,'其他清单'),'0');
+ assert.equal(defaultBugVersionID(options,''),'0');
  assert.equal(defaultBugVersionID([options[3]],'v3'),'0');
 });
 test('disabled defect options fall back to enabled choices and unrelated platforms stay clear',()=>{
@@ -22,12 +23,21 @@ test('disabled defect options fall back to enabled choices and unrelated platfor
 });
 test('empty start and due dates provide shared date controls and retain legacy PATCH conversion',()=>{
  const ctx=vm.createContext({configuredSystemField:()=>null,linkedBugVersionFields:()=>[], projectFieldNameConflict:()=>false, emptyDateIcon:()=>'<span class="empty-date-icon"></span>' });
- for(const name of ['renderBugFixedFieldCell','bugInlineUpdateBody','bugTableInlineFieldValue'])vm.runInContext(fn(name),ctx);
+ for(const name of ['deadlineAttributes','renderBugFixedFieldCell','bugInlineUpdateBody','bugTableInlineFieldValue'])vm.runInContext(fn(name),ctx);
  for(const [key,field] of [['start-at','start_date'],['due-at','due_date']]){
   assert.match(ctx.renderBugFixedFieldCell(key,{[key]:'-'},{id:2}),new RegExp(`data-date-field-key="${field}"`));
   assert.equal(ctx.bugTableInlineFieldValue({[field]:'2026-09-09'},key),'2026-09-09');
   assert.equal(ctx.bugInlineUpdateBody({},key,{value:'2026-09-09'})[field],'2026-09-09');
  }
+});
+test('demo-only projects offer only the empty option without hiding real versions named v0.1',()=>{
+ const demo={project_id:1,id:1,name:'v0.1',description:'本地阶段 1'};
+ const ctx=vm.createContext({configuredSystemField:()=>null,linkedBugVersionFields:()=>[],state:{versions:[demo]},systemFieldOverride:()=>null});
+ vm.runInContext(fn('bugVersionSelectOptions'),ctx);
+ assert.deepEqual(Array.from(ctx.bugVersionSelectOptions({}),v=>v.name),['-空-']);
+ assert.equal(ctx.bugVersionSelectOptions({},[{...demo,description:'正式版本'}])[1].id,1);
+ ctx.linkedBugVersionFields=()=>[{options:['v0.1']}];
+ assert.equal(ctx.bugVersionSelectOptions({})[1].id,1);
 });
 test('version options merge configured labels with real project version IDs',()=>{
  const ctx=vm.createContext({configuredSystemField:()=>null,linkedBugVersionFields:()=>[], projectFieldNameConflict:()=>false, state:{versions:[{id:8,name:'082.24345'}]},systemFieldOverride:()=>({options:['082.24345','082.24356']})});

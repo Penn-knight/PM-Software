@@ -1,5 +1,5 @@
 import {bugRichTextToPlainText, normalizeBugRichText} from './bug-rich-text.js?v=20260908-format-draft-v16';
-import {groupStatusLabel} from './task-group-status.js?v=5';
+import {groupStatusLabel} from './task-group-status.js?v=6';
 
 const fieldNames = {
   updated:'标题', status_changed:'状态', group_status_changed:'状态', assignee_changed:'负责人',

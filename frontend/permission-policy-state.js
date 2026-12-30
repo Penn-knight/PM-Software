@@ -1,3 +1,12 @@
+// Match the server's permission columns for display only. Keep the
+// enterprise identity separate from each project's membership.
+export function projectPermissionRole(user, membership) {
+  if (['super_admin', 'admin'].includes(user.company_role)) return user.company_role;
+  if (membership?.role === 'owner') return 'admin';
+  if (membership?.role === 'observer' || user.company_role === 'guest') return 'guest';
+  return user.company_role === 'project_admin' ? 'project_admin' : 'member';
+}
+
 // Compatibility for permission responses/cached snapshots predating policy_states.
 // These display states mirror fixed backend rules; they never grant access.
 export function permissionPolicyState(code, role, editor) {

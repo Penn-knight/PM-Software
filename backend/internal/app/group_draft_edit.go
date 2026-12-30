@@ -53,7 +53,7 @@ func (app *App) groupEditReferenceID(projectID int64, actor domain.User, key, va
 			}
 		}
 		for _, v := range app.store.ListVersions(projectID) {
-			if v.Status == domain.ProjectStatusArchived || (key == "found_version" && defaultBugVersionID([]domain.ProjectVersion{v}, fields, "") == 0) {
+			if v.Status == domain.ProjectStatusArchived || (key == "found_version" && !selectableBugVersion(v, fields)) {
 				continue
 			}
 			choices = append(choices, groupEditChoice{strconv.FormatInt(v.ID, 10), v.Name})
@@ -73,7 +73,7 @@ func (app *App) groupEditReferenceID(projectID int64, actor domain.User, key, va
 		return item.ID, "", nil
 	case "related_test_case":
 		value = strings.TrimLeft(value, "#＃")
-		for _, testCase := range app.store.ListTestCases(projectID) {
+		for _, testCase := range app.visibleTestCases(projectID, actor.ID) {
 			choices = append(choices, groupEditChoice{strconv.FormatInt(testCase.ID, 10), testCase.CaseCode})
 		}
 	}
@@ -106,69 +106,75 @@ func groupEditMultiValues(field groupEditableField, value string) ([]string, boo
 	return selected, len(selected) > 0
 }
 
-func (app *App) editGroupDraftField(projectID int64, actor domain.User, kind string, draft *groupCreateDraft, text string) (string, error) {
-	key, value, ok := splitGroupFieldEdit(text)
-	if !ok || value == "" {
-		return "请发送「字段名=新值」；如需移除可选字段的值，请填写「清空」。", nil
+func (field groupEditableField) invalidChoice() string {
+	message := "「" + field.label + "」选项无效"
+	if names := groupEditOptionNames(field.options); names != "" {
+		message += "，可选值：" + names
 	}
-	var listID int64
-	switch {
-	case draft != nil && kind == "task" && draft.Task != nil && draft.Task.ProjectID == projectID:
-		listID = draft.Task.TaskListID
-	case draft != nil && kind == "bug" && draft.Bug != nil && draft.Bug.ProjectID == projectID:
-		listID = draft.Bug.BugListID
-	default:
-		return "创建草稿不可用，请重新发送新建指令。", nil
+	return message + "。"
+}
+
+// Resolve the displayed name and the stored ID together, using the same
+// active options for new drafts and edits to existing work items.
+func (app *App) applyGroupFieldEdit(projectID int64, actor domain.User, kind string, draft *groupCreateDraft, field groupEditableField, value string) (groupEditChoice, string, error) {
+	if field.key == "status" {
+		choice, problem := groupStatusChoice(field.options, value)
+		if problem != "" {
+			return groupEditChoice{}, problem, nil
+		}
+		draft.StatusLabel = choice.label
+		var groupID int64
+		if id, ok := strings.CutPrefix(choice.id, "group:"); ok {
+			groupID, _ = strconv.ParseInt(id, 10, 64)
+		}
+		if kind == "task" {
+			draft.Task.TaskGroupID, draft.Task.Status = groupID, choice.id
+		} else {
+			draft.Bug.BugGroupID = groupID
+		}
+		return choice, "", nil
 	}
-	fields, err := app.groupEditableFields(projectID, actor, kind, listID)
-	if err != nil {
-		return "", err
+	if field.key == "priority" || field.key == "severity" {
+		choice, ok := groupLevelChoice(field.key, field.options, value)
+		if !ok {
+			return groupEditChoice{}, field.invalidChoice(), nil
+		}
+		if field.key == "severity" {
+			draft.Bug.Severity = choice.id
+		} else if kind == "task" {
+			draft.Task.Priority = choice.id
+		} else {
+			draft.Bug.Priority = choice.id
+		}
+		return choice, "", nil
 	}
-	field, ok := findGroupDraftField(fields, kind, key)
-	if !ok {
-		return "该字段无法在此草稿中更改。回复 2 查看可更改字段，或发送「选择清单 #编号」更换所属清单。", nil
-	}
+	problem, err := app.editGroupDraftField(projectID, actor, kind, draft, field, value)
+	return groupEditChoice{label: value}, problem, err
+}
+
+func (app *App) editGroupDraftField(projectID int64, actor domain.User, kind string, draft *groupCreateDraft, field groupEditableField, value string) (string, error) {
 	clear := value == "清空"
 	if field.custom != nil {
 		return app.editGroupCustomField(projectID, field, draft.Task, value, clear)
 	}
 	task, bug := draft.Task, draft.Bug
-	invalidChoice := "「" + field.label + "」选项无效"
-	if names := groupEditOptionNames(field.options); names != "" {
-		invalidChoice += "，可选值：" + names
-	}
-	invalidChoice += "。回复 2 可查看全部字段。"
+	var err error
 	switch field.key {
-	case "status", "priority", "type", "severity", "reproducible":
+	case "type", "reproducible":
 		option, valid := groupEditSelected(field.options, value)
 		if clear && field.key == "type" && kind == "bug" {
 			option, valid = "", true
 		}
 		if !valid {
-			return invalidChoice, nil
+			return field.invalidChoice(), nil
 		}
 		switch field.key {
-		case "status":
-			groupID, _ := strconv.ParseInt(strings.TrimPrefix(option, "group:"), 10, 64)
-			if kind == "task" {
-				task.Status, task.TaskGroupID = option, groupID
-			} else {
-				bug.BugGroupID = groupID
-			}
-		case "priority":
-			if kind == "task" {
-				task.Priority = option
-			} else {
-				bug.Priority = option
-			}
 		case "type":
 			if kind == "task" {
 				task.Type = option
 			} else {
 				bug.Type = option
 			}
-		case "severity":
-			bug.Severity = option
 		case "reproducible":
 			bug.IsReproducible = option == "true"
 		}
@@ -178,7 +184,7 @@ func (app *App) editGroupDraftField(projectID int64, actor domain.User, kind str
 		} else if values, valid := groupEditMultiValues(field, value); valid {
 			bug.Platforms = values
 		} else {
-			return invalidChoice, nil
+			return field.invalidChoice(), nil
 		}
 	case "assignee", "module", "version", "found_version", "fixed_version", "parent", "related_task", "related_test_case":
 		var id int64
@@ -210,6 +216,7 @@ func (app *App) editGroupDraftField(projectID int64, actor domain.User, kind str
 			task.VersionID = id
 		case "found_version":
 			bug.FoundVersionID = id
+			draft.BugVersionEdited = true
 		case "fixed_version":
 			bug.FixedVersionID = id
 		case "parent":

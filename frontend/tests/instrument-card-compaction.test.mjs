@@ -36,7 +36,7 @@ test('legacy one-row metrics get room for two rows and preserve the gap before t
   assert.match(gridMarkup(saved, () => ''), /gs-id="c" gs-x="0" gs-y="7"/);
 });
 
-test('a legacy card at the canvas limit can render and be saved at its original position', () => {
+test('a legacy card at the canvas limit renders in its original position', () => {
   const saved = [{id:'a', type:'risk', x:0, y:1023, w:3, h:1}];
   assert.strictEqual(normalizeInstrumentCards(saved), saved);
   assert.match(gridMarkup(saved, () => ''), /gs-y="1023" gs-w="3" gs-h="1" gs-min-h="1"/);
@@ -52,4 +52,18 @@ test('details card keeps compact height for 0-1 rows and expands up to 10 visibl
   assert.equal(desiredDetailsRows(3, 11), 11);
   assert.equal(desiredDetailsRows(3, 30), 11);
   assert.equal(desiredDetailsRows(6, 1), 6);
+});
+
+test('default row-2 KPI order places critical-bugs under risk before bug-close-rate', () => {
+  const byType = new Map(DEFAULT_INSTRUMENT_CARDS.map(card => [card.type, card]));
+  const risk = byType.get('risk');
+  const critical = byType.get('critical-bugs');
+  const closeRate = byType.get('bug-close-rate');
+  const taskRate = byType.get('task-completion');
+  const caseRate = byType.get('case-pass-rate');
+  assert.deepEqual([risk.x, risk.y], [0, 0]);
+  assert.deepEqual([critical.x, critical.y], [0, 2]);
+  assert.deepEqual([closeRate.x, closeRate.y], [3, 2]);
+  assert.deepEqual([taskRate.x, taskRate.y], [6, 2]);
+  assert.deepEqual([caseRate.x, caseRate.y], [9, 2]);
 });

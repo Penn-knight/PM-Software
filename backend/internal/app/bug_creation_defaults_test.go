@@ -69,11 +69,13 @@ func TestDefaultBugVersionRespectsListAndFieldOptions(t *testing.T) {
 		want    int64
 	}{
 		{"1.8.0.0版本", nil, 3},
-		{"未关联清单", nil, 8},
-		{"归档", nil, 8},
+		{"未关联清单", nil, 0},
+		{"", nil, 0},
+		{"归档", nil, 0},
 		{"未来", nil, 14},
-		{"1.8.0.0版本", []string{"更新", "未来"}, 8},
-		{"清单", []string{"未来", "归档"}, 14},
+		{"1.8.0.0版本", []string{"更新", "未来"}, 0},
+		{"清单", []string{"未来", "归档"}, 0},
+		{"1.8.0.0版本", []string{"1.8.0.0"}, 3},
 		{"清单", []string{"归档", "尚未建立"}, 0},
 		{"清单", []string{}, 0},
 	} {

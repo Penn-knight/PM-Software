@@ -9,11 +9,14 @@ import test from "node:test";
 import { filterBugsByNavigation } from '../bug-navigation-filter.js';
 import { fileURLToPath } from "node:url";
 import { renderedImageSource } from '../startup-cache.js';
+import { serializeGlobalDateDraft } from '../global-date-panel.js';
 import { severityPriority } from '../field-option-config.js';
 import { memberAvatarAttributes } from '../member-avatar.js';
 import { filterByGroupCompletion } from '../work-item-navigation-counts.js';
 import { sortWorkItemsByStatus } from '../work-item-status-sort.js';
 import { taskCenterActivityDescription } from '../task-activity-description.js';
+import { completedStatus } from '../workbench-status.js';
+import { matchesWorkItemKeyword } from '../saved-views.js';
 
 const testDirectory = path.dirname(fileURLToPath(import.meta.url));
 const frontendDirectory = path.resolve(testDirectory, "..");
@@ -248,6 +251,13 @@ test("defect detail value helpers resolve identities and semantic tags", () => {
   assert.match(renderTag("status", "new"), />新建<\/span>/);
 });
 
+function deadlineAttributesFixture() {
+  const body = extractFunctionBody(appJs, /function\s+deadlineAttributes\s*\([^)]*\)\s*\{/);
+  return new Function("completedStatus", "escapeAttribute",
+    `return function deadlineAttributes(kind, item, semantic) {${body}}`,
+  )(completedStatus, String);
+}
+
 test("defect detail resolves projected people and renders supplied dates", () => {
   const resolveBody = extractFunctionBody(appJs, /function\s+resolveBugDetailPerson\s*\([^)]*\)\s*\{/);
   const person = { id: 12, display_name: "普通成员", avatar_url: "/avatars/member.png" };
@@ -258,15 +268,21 @@ test("defect detail resolves projected people and renders supplied dates", () =>
 
   const fieldBody = extractFunctionBody(appJs, /function\s+renderBugDetailFieldValue\s*\([^)]*\)\s*\{/);
   const renderField = new Function(
-    "state", "escapeHTML", "escapeAttribute", "resolveBugDetailPerson",
+    "state", "escapeHTML", "escapeAttribute", "resolveBugDetailPerson", "deadlineAttributes",
     "renderBugDetailPerson", "bugDetailPlatformSummary", "renderBugDetailSemanticTag", "configuredFieldBadge",
     `return function renderBugDetailFieldValue(bug, field, { readOnly = false } = {}) {${fieldBody}}`,
   )(
-    { projects: [], users: [], versions: [] }, String, String, () => null,
+    { projects: [], users: [], versions: [] }, String, String, () => null, deadlineAttributesFixture(),
     () => "", () => "未设置", () => "", () => "",
   );
   assert.match(renderField({ start_date: "2026-08-25" }, "start_date"), />2026-08-25<\/button>/);
-  assert.match(renderField({ due_date: "2026-08-31" }, "due_date"), />2026-08-31<\/button>/);
+  for (const readOnly of [false, true]) {
+    const due = renderField({ due_date: "2026-08-31" }, "due_date", { readOnly });
+    assert.match(due, /data-deadline-date="2026-08-31"/);
+    assert.ok(due.endsWith(readOnly ? ">2026-08-31</span>" : ">2026-08-31</button>"));
+    assert.doesNotMatch(renderField({ start_date: "2026-08-25" }, "start_date", { readOnly }), /data-deadline-date/);
+    assert.doesNotMatch(renderField({ status: "verified", due_date: "2026-08-31" }, "due_date", { readOnly }), /data-deadline-date/);
+  }
 });
 
 test("defect detail copies the create rich-text surface and renders attachment markup", () => {
@@ -1003,9 +1019,23 @@ test("defect detail backdrop, internal, close, and Escape routes are exact", asy
   const closeButton = {};
   assert.equal(await drawerHandler({ target: { closest: selector => selector === "[data-bug-detail-close]" ? closeButton : null }, preventDefault() {}, stopPropagation() {} }, { close }), true);
   assert.equal(await drawerHandler({ target: { closest: () => null } }, { close }), false);
-  const drawer = { classList: { contains: value => value === "is-open" } };
+  let menuOpen = true;
+  const drawer = {
+    classList: { contains: value => value === "is-open" },
+    querySelector: selector => menuOpen && selector === '.compact-dropdown__trigger[aria-expanded="true"]' ? {} : null,
+  };
   const escapeFlags = { prevented: 0, stopped: 0 };
-  assert.equal(await keyHandler({ key: "Escape", defaultPrevented: false, preventDefault: () => { escapeFlags.prevented += 1; }, stopPropagation: () => { escapeFlags.stopped += 1; } }, { drawer, close }), true);
+  const escape = {
+    key: "Escape", defaultPrevented: false,
+    preventDefault() { escapeFlags.prevented += 1; },
+    stopPropagation() { escapeFlags.stopped += 1; },
+  };
+  assert.equal(await keyHandler(escape, { drawer, close }), false, "the expanded picker handles the first Escape");
+  assert.deepEqual(escapeFlags, { prevented: 0, stopped: 0 });
+  assert.equal(calls.length, 2);
+  menuOpen = false;
+  assert.equal(await keyHandler({ ...escape, defaultPrevented: true }, { drawer, close }), false);
+  assert.equal(await keyHandler(escape, { drawer, close }), true, "a second Escape closes the drawer");
   assert.deepEqual(escapeFlags, { prevented: 1, stopped: 1 });
   assert.equal(await keyHandler({ key: "Enter", defaultPrevented: false }, { drawer, close }), false);
   assert.equal(calls.length, 3);
@@ -1067,7 +1097,7 @@ test("defect close waits for focusout save and closes once only after success", 
     pendingCommit = record;
     return record.promise;
   };
-  const handleFocusout = new Function(`return function handleBugDetailFocusout(event, dependencies = {}) {${focusoutBody}}`)();
+  const handleFocusout = new Function("canEditFieldValues", `return function handleBugDetailFocusout(event, dependencies = {}) {${focusoutBody}}`)(() => true);
   const requestClose = new Function(`return function requestBugDetailClose(dependencies = {}) {${requestCloseBody}}`)();
   const editor = { dataset: { bugDetailEditorField: "title" }, value: "延迟保存标题" };
   handleFocusout({ target: { closest: () => editor }, relatedTarget: null }, {
@@ -1101,7 +1131,7 @@ test("defect close keeps the drawer and restores the draft after focusout save f
   let pendingCommit = null;
   let pendingClose = null;
   const calls = [];
-  const handleFocusout = new Function(`return function handleBugDetailFocusout(event, dependencies = {}) {${focusoutBody}}`)();
+  const handleFocusout = new Function("canEditFieldValues", `return function handleBugDetailFocusout(event, dependencies = {}) {${focusoutBody}}`)(() => true);
   const requestClose = new Function(`return function requestBugDetailClose(dependencies = {}) {${requestCloseBody}}`)();
   const editor = { dataset: { bugDetailEditorField: "title" }, value: "失败后仍可编辑" };
   handleFocusout({ target: { closest: () => editor }, relatedTarget: null }, {
@@ -1141,7 +1171,7 @@ test("defect title Enter restores its deferred failed draft and editing focus", 
   let resolveSave;
   const deferredSave = new Promise(resolve => { resolveSave = resolve; });
   const calls = [];
-  const commitDraft = new Function(`return function commitBugDetailDraft(field, value, dependencies = {}) {${commitBody}}`)();
+  const commitDraft = new Function("canEditFieldValues", `return function commitBugDetailDraft(field, value, dependencies = {}) {${commitBody}}`)(() => true);
   const handleKeydown = new Function(`return function handleBugDetailEditorKeydown(event, dependencies = {}) {${keyBody}}`)();
   const editor = { dataset: { bugDetailEditorField: "title" }, value: "Enter 后仍保留" };
   const event = {
@@ -1940,15 +1970,18 @@ test("api accepts no-content responses and presents structured error messages", 
   );
 });
 
-test("bottom-right date reminder queue uses one scoped module without restoring bell history UI", () => {
+test("bottom-right date reminder queue stays separate from the message center bell", () => {
   assertAssetVersionAtLeast(html.match(/styles-date-reminder-toasts\.css\?v=([^"\s]+)/)?.[1], '20260828', 'reminder toast styles');
-  assert.match(html, /id="dateReminderToasts"/);
   assertAssetVersionAtLeast(appJs.match(/date-reminder-toasts\.js\?v=([^"\s]+)/)?.[1], '20260828', 'reminder toast module');
   assert.match(appJs, /dateReminderToasts\.start\(\)/);
   assert.match(appJs, /dateReminderToasts\.stop\(\{ clear: true \}\)/);
   assert.match(dateReminderToastCss, /position\s*:\s*fixed/);
   assert.match(dateReminderToastCss, /right\s*:\s*20px/);
-  assert.doesNotMatch(html, /notificationBell|notification-center-bell/);
+  assert.equal(html.match(/id="dateReminderToasts"/g)?.length, 1);
+  assert.equal(html.match(/id="notificationBellButton"/g)?.length, 1);
+  const reminderMount = appJs.match(/const dateReminderToasts = mountDateReminderToasts\(\{[\s\S]*?\n\}\);/)?.[0] ?? "";
+  assert.match(reminderMount, /container:\s*elements\.dateReminderToasts/);
+  assert.doesNotMatch(reminderMount + readFrontendFile("date-reminder-toasts.js"), /notificationBell|notification-center-bell/);
   assert.match(appJs, /data-work-log-id/);
   assert.match(appJs, /\[data-work-log-id="\$\{id\}"\]/);
   assert.match(appJs, /workLogRow\.scrollIntoView/);
@@ -2011,6 +2044,7 @@ test("production reminder navigation switches projects, opens tasks and focuses 
   const body = extractFunctionBody(appJs, /async\s+function\s+navigateDateReminder\s*\(\s*card\s*\)\s*\{/);
   assert.notEqual(body, "");
   const calls = [];
+  const state = { user: { id: 42 } };
   const versionRow = {
     classList: { add: name => calls.push(["version-highlight", name]) },
     scrollIntoView: options => calls.push(["version-scroll", options]),
@@ -2026,6 +2060,7 @@ test("production reminder navigation switches projects, opens tasks and focuses 
     workLogRows: { querySelector: selector => (selector === '[data-work-log-id="33"]' ? workLogRow : null) },
   };
   const navigate = new Function(
+    "state",
     "switchActiveProject",
     "setView",
     "setTab",
@@ -2035,6 +2070,7 @@ test("production reminder navigation switches projects, opens tasks and focuses 
     "elements",
     `return async function navigateDateReminder(card){${body}}`,
   )(
+    state,
     async projectID => {
       calls.push(["project-switch", projectID]);
       return { projectID, isCurrent: () => true };
@@ -2060,6 +2096,10 @@ test("production reminder navigation switches projects, opens tasks and focuses 
   elements.workLogRows.querySelector = () => null;
   await assert.rejects(() => navigate({ entity_type: "worklog", entity_id: 34, project_id: 9 }), /unavailable/);
   await assert.rejects(() => navigate({ entity_type: "task", entity_id: 11 }), /project/);
+  const pending = navigate({ entity_type: "task", entity_id: 12, project_id: 7 });
+  state.user = { id: 43 };
+  await assert.rejects(pending, /project is unavailable/);
+  assert.deepEqual(calls.at(-1), ["project-switch", 7], "switching accounts must stop stale reminder navigation");
 });
 
 test("project switching verifies reminder projects hidden by the current list scope", async () => {
@@ -2082,6 +2122,7 @@ test("project switching verifies reminder projects hidden by the current list sc
     "createProjectRequestContext",
     "refreshProjectWork",
     "hydrateWorkspaceBootstrapCache",
+    "refreshActiveWorkbench",
     "renderUsers", "loadNotificationSettings", "loadAdvancedNotificationSettings", "loadPermissions", "document",
     `return async function switchActiveProject(projectID, options = {}){${body}}`,
   )(
@@ -2093,7 +2134,11 @@ test("project switching verifies reminder projects hidden by the current list sc
     projects => calls.push(["render-projects", projects.map(project => project.id)]),
     projectID => ({ projectID, isCurrent: () => true }),
     async context => calls.push(["refresh", context.projectID]),
-    () => calls.push(["hydrate-snapshot"]),
+    () => {
+      calls.push(["hydrate-snapshot"]);
+      state.projectReportByProjectID.set(7, { project_id: 7 });
+    },
+    fromNavigation => calls.push(["refresh-workbench", fromNavigation]),
     () => calls.push(['render-users']),
     () => calls.push(['notifications']),
     () => calls.push(['advanced-notifications']),
@@ -2107,8 +2152,9 @@ test("project switching verifies reminder projects hidden by the current list sc
     ["verify", "/api/v1/projects/7"],
     ["clear"],
     ['render-users'],
-    ["report", null],
     ["hydrate-snapshot"],
+    ["report", { project_id: 7 }],
+    ["refresh-workbench", true],
     ['notifications'],
     ['advanced-notifications'],
     ["defaults", 7],
@@ -2134,6 +2180,7 @@ test("work-log reminder navigation reloads the project without stale user filter
     workLogRows: { querySelector: selector => (selector === '[data-work-log-id="33"]' ? row : null) },
   };
   const navigate = new Function(
+    "state",
     "switchActiveProject",
     "setView",
     "setTab",
@@ -2143,6 +2190,7 @@ test("work-log reminder navigation reloads the project without stale user filter
     "elements",
     `return async function navigateDateReminder(card){${body}}`,
   )(
+    { user: { id: 42 } },
     async projectID => ({ projectID, isCurrent: () => true }),
     view => calls.push(["view", view]),
     () => {},
@@ -2973,7 +3021,9 @@ test("task table date panel reacquires its connected trigger after an editor com
     "currentChecks",
     "openerBody",
     "resolveDeclaration",
+    "serializeGlobalDateDraft",
     `let taskEditSession = { root: trigger };
+     const configuredProjectPolicy = () => true;
      let taskCustomDateRequestSequence = 0;
      const taskDetailCurrentRequest = 0;
      const elements = {};
@@ -3006,7 +3056,7 @@ test("task table date panel reacquires its connected trigger after an editor com
      return (async function openTaskDatePanel(trigger) {${openerBody}})(trigger);`,
   );
 
-  await open(staleTrigger, freshTrigger, state, panelOpens, currentChecks, openerBody, resolveDeclaration);
+  await open(staleTrigger, freshTrigger, state, panelOpens, currentChecks, openerBody, resolveDeclaration, serializeGlobalDateDraft);
 
   assert.equal(panelOpens.length, 1);
   assert.equal(panelOpens[0].anchor, freshTrigger, "the panel must anchor to the replacement table button");
@@ -3014,7 +3064,7 @@ test("task table date panel reacquires its connected trigger after an editor com
     entity_type: "task",
     entity_id: 7,
     field_key: "due_date",
-    start_at: "",
+    start_at: "2026-08-12T00:00:00+08:00",
     end_at: "2026-08-15T00:00:00+08:00",
     remind_at: "",
     version: 1,
@@ -3139,14 +3189,13 @@ test("subtask global date panel replaces saved and new native due pickers", () =
     /function renderTaskDetailSubtaskComposer\(subtasks\)\s*\{/,
   );
   const render = new Function(
-    "rendererBody",
+    "rendererBody", "deadlineAttributes",
     `const taskDetailEditingField = "subtask";
      const taskDetailSubtaskDraft = { dueDate: "", assigneeID: 0, panel: "" };
      const taskDetailSubtaskEditDraft = { taskID: 0, title: "", dueDate: "", assigneeID: 0, panel: "", mode: "" };
      const taskDetailSelectableUsers = () => [];
      const taskDetailSubtaskDraftAssignee = () => null;
      const taskDetailSubtaskDueLabel = (task) => task.due_date || "";
-     const taskDueDateIsToday = () => false;
      const taskDeadlineBellHTML = () => '<span class="task-detail-deadline-bell"></span>';
      const renderTaskDetailSubtaskAssignee = () => "";
      const renderGlobalTaskAssigneeTrigger = () => "";
@@ -3161,10 +3210,11 @@ test("subtask global date panel replaces saved and new native due pickers", () =
      return (function renderTaskDetailSubtaskComposer(subtasks) {${rendererBody}})([
        { id: 71, title: "saved", due_date: "2026-08-20", status: "new" }
      ]);`,
-  )(rendererBody);
+  )(rendererBody, deadlineAttributesFixture());
 
   assert.match(render, /data-global-date-trigger[^>]*data-date-scope="task-detail-subtask-saved"[^>]*data-date-entity-id="71"[^>]*data-date-field-key="due_date"/,
     "saved subtask due buttons must directly target the shared panel resource");
+  assert.match(render, /data-date-scope="task-detail-subtask-saved"[^>]*data-deadline-date="2026-08-20"/);
   assert.match(render, /data-global-date-trigger[^>]*data-date-scope="task-detail-subtask-new"[^>]*data-date-entity-id="new"[^>]*data-date-field-key="due_date"/,
     "new subtask due buttons must directly open the shared panel over a local draft");
   assert.doesNotMatch(render, /task-detail-subtask-date-picker|type="date"|data-task-detail-subtask-(?:edit-)?due-input/,
@@ -3337,6 +3387,7 @@ test("saved subtask date load reacquires its connected trigger after field reren
        taskDetailSubtaskEditDraft = getDraft();
      };
      const taskDetailSubtaskDueSetting = {};
+     const configuredProjectPolicy = () => true;
      function canEditWorkItemDates(item, currentState = state) {${extractFunctionBody(appJs, /function canEditWorkItemDates\(item, currentState = state\)\s*\{/)} }
      const taskDetailSubtaskDraft = {};
      const taskDateLegacyValue = () => "";
@@ -3369,6 +3420,15 @@ test("saved subtask date load reacquires its connected trigger after field reren
   state.taskDetail.task = { id: 6 };
   loads[1].resolve({ entity_type: "task", entity_id: 71, field_key: "due_date", version: 1 });
   assert.equal(await staleOpening, false, "a foreign task context must still reject after the deferred load");
+  assert.equal(panels.length, 0);
+
+  state.taskDetail.task = {id: 5};
+  state.dateAccessRevision = 0;
+  const revoked = harness.open({isConnected: true, dataset: {...oldTrigger.dataset}});
+  await Promise.resolve();
+  state.dateAccessRevision++;
+  loads[2].resolve({entity_type: "task", entity_id: 71, field_key: "due_date", version: 1});
+  assert.equal(await revoked, false, "a pre-revocation load must not open after access is restored");
   assert.equal(panels.length, 0);
 });
 
@@ -3407,7 +3467,7 @@ test("new subtask title draft survives date and assignee rerenders and owns crea
      const taskDetailSelectableUsers = () => [];
      const taskDetailSubtaskDraftAssignee = () => null;
      const taskDetailSubtaskDueLabel = () => "";
-     const taskDueDateIsToday = () => false;
+     const deadlineAttributes = () => "";
      const taskDeadlineBellHTML = () => '<span class="task-detail-deadline-bell"></span>';
      const renderTaskDetailSubtaskAssignee = () => "";
      const taskDetailValue = String;
@@ -3441,6 +3501,14 @@ test("new subtask title draft survives date and assignee rerenders and owns crea
     "create must read the owned draft instead of a replaceable DOM node");
 });
 
+function deadlinePermissionFixtureSource() {
+  const verifyBody = extractFunctionBody(appJs, /async function verifyDeadlinePermission\([^)]*\)\s*\{/);
+  assert.ok(verifyBody);
+  return `const createProjectRequestContext = () => ({ projectID: state.activeProjectId, isCurrent: () => true });
+    const requestProjectPermissions = async () => ({ effective_permissions: { "policy:deadline": true } });
+    async function verifyDeadlinePermission(isCurrent) {${verifyBody}}`;
+}
+
 test("new subtask production chain preserves title through date and assignee before exact create", async () => {
   const inputBody = extractFunctionBody(appJs, /on\(taskDetailDrawer,\s*"input",\s*\(event\)\s*=>\s*\{/);
   const clickBody = extractFunctionBody(appJs, /on\(taskDetailDrawer,\s*"click",\s*\(event\)\s*=>\s*\{/);
@@ -3463,7 +3531,9 @@ test("new subtask production chain preserves title through date and assignee bef
      let taskDetailEditingField = "subtask";
      let taskDetailSubtaskSaving = false;
      let taskEditSession = null;
-     const state = { taskDetail: { task: { id: 7, project_id: 3, task_list_id: 4 } } };
+     const state = { activeProjectId: 3, taskDetail: { task: { id: 7, project_id: 3, task_list_id: 4 } } };
+     const canProjectAction = code => ['task:create', 'task:assign', 'policy:deadline'].includes(code);
+     ${deadlinePermissionFixtureSource()}
      const invalidateTaskDetailEditorTransition = () => {};
      const taskDetailDrawer = { querySelector: () => ({ focus() {} }) };
      const renderTaskDetailDrawer = () => renderTitles.push(taskDetailSubtaskDraft.title);
@@ -3474,7 +3544,7 @@ test("new subtask production chain preserves title through date and assignee bef
      const click = (event) => {${clickBody}};
      const openTaskDetailSubtaskDatePanel = async function openTaskDetailSubtaskDatePanel(trigger) {${openerBody}};
      const taskDetailSubtaskDateSettingsPayload = function taskDetailSubtaskDateSettingsPayload() {${payloadBody}};
-     const resetTaskDetailSubtaskDraft = () => { onReset(); taskDetailSubtaskDraft.title = ""; taskDetailSubtaskDraft.dueDate = ""; taskDetailSubtaskDraft.assigneeID = 0; };
+     const resetTaskDetailSubtaskDraft = () => { onReset(); taskDetailSubtaskDraft.title = ""; taskDetailSubtaskDraft.dueDate = ""; taskDetailSubtaskDraft.assigneeID = 0; taskDetailSubtaskDraft.dateEdited = false; };
      const refreshTaskDetailDrawer = async () => {};
      const writeLog = () => {};
      const api = async (_path, options) => { posted.push(options.body); if (getRejectCreate()) throw new Error("rejected"); };
@@ -3503,11 +3573,12 @@ test("new subtask production chain preserves title through date and assignee bef
   assert.equal(resets, 1);
 
   draft.title = "retry title";
-  draft.dueDate = "2026-08-29";
+  await harness.openTaskDetailSubtaskDatePanel({ dataset: { dateFieldKey: "due_date", dateScope: "task-detail-subtask-new" } });
+  await harness.opened().onSave({ ...dueSetting, end_at: "2026-08-29T00:00:00+08:00" });
   draft.assigneeID = 10;
   rejectCreate = true;
   await harness.createTaskDetailSubtask(form);
-  assert.deepEqual(draft, { title: "retry title", dueDate: "2026-08-29", assigneeID: 10, panel: "" },
+  assert.deepEqual(draft, { title: "retry title", dueDate: "2026-08-29", originalDueDate: "", assigneeID: 10, panel: "", dateEdited: true },
     "a rejected create must retain the complete local draft");
   assert.equal(resets, 1);
 });
@@ -3562,6 +3633,8 @@ test("date settings API adapter loads fallbacks, saves exact payloads, and rejec
     `return function create(apiImpl) {
       const state = { activeProjectId: 9, projectContextRevision: 4 };
       const document = { querySelectorAll: () => [] };
+      const canProjectAction = () => true;
+      ${deadlinePermissionFixtureSource()}
       let dateSettingRequestSequence = 0;
       const api = apiImpl;
       const dateSettingResourcePath = function(entityType, entityID, fieldKey) {${pathBody}};
@@ -3696,10 +3769,11 @@ test("date settings API adapter loads fallbacks, saves exact payloads, and rejec
   ];
   for (const [label, makeStale] of staleCases) {
     const gate = deferred();
+    const started = deferred();
     const subject = {
       current: true,
       merges: [],
-      harness: createHarness(() => gate.promise),
+      harness: createHarness(() => { started.resolve(); return gate.promise; }),
       context: null,
     };
     subject.context = {
@@ -3709,6 +3783,7 @@ test("date settings API adapter loads fallbacks, saves exact payloads, and rejec
       merge: (value) => subject.merges.push(value),
     };
     const pending = subject.harness.saveDateSetting(draft, subject.context);
+    await started.promise;
     assert.deepEqual(subject.merges, [], `${label}: pending requests must not merge`);
     makeStale(subject);
     gate.resolve({ date_setting: { ...draft, version: 3 } });
@@ -3717,15 +3792,19 @@ test("date settings API adapter loads fallbacks, saves exact payloads, and rejec
   }
 
   const sequenceGate = deferred();
-  const sequenceHarness = createHarness((path, options = {}) => options.method === "PUT"
-    ? sequenceGate.promise
-    : Promise.resolve({ date_setting: { ...draft, version: 9 } }));
+  const sequenceStarted = deferred();
+  const sequenceHarness = createHarness((path, options = {}) => {
+    if (options.method !== "PUT") return Promise.resolve({ date_setting: { ...draft, version: 9 } });
+    sequenceStarted.resolve();
+    return sequenceGate.promise;
+  });
   const sequenceMerges = [];
   const superseded = sequenceHarness.saveDateSetting(draft, {
     projectID: 9, projectRevision: 4, entityType: "task", entityID: 7,
     requestToken: 1, currentRequestToken: 1, isCurrent: () => true,
     merge: (value) => sequenceMerges.push(value),
   });
+  await sequenceStarted.promise;
   await sequenceHarness.loadDateSetting("task", 7, "due_date", null);
   sequenceGate.resolve({ date_setting: { ...draft, version: 3 } });
   assert.equal(await superseded, null, "a newer date request supersedes an older save response");
@@ -3913,7 +3992,7 @@ function skipJavaScriptTrivia(source, startIndex) {
   return index;
 }
 
-function staticJavaScriptImportSpecifiers(source) {
+function staticJavaScriptImportSpecifiers(source, dynamicImports = null) {
   const specifiers = [];
   const isIdentifierCharacter = (character) => character !== undefined && /[\w$]/.test(character);
   let braceDepth = 0;
@@ -3957,11 +4036,19 @@ function staticJavaScriptImportSpecifiers(source) {
         || previousNonTriviaCharacter === "}"
         || crossedLineBreak);
     const isImportKeyword = source.startsWith("import", index)
-      && isTopLevelDeclarationBoundary
       && !isIdentifierCharacter(source[index - 1])
       && source[index - 1] !== "."
       && !isIdentifierCharacter(source[index + 6]);
-    if (!isImportKeyword) {
+    if (isImportKeyword && dynamicImports) {
+      const open = skipJavaScriptTrivia(source, index + 6);
+      if (source[open] === "(") {
+        const arg = readJavaScriptQuotedString(source, skipJavaScriptTrivia(source, open + 1));
+        if (arg && [")", ","].includes(source[skipJavaScriptTrivia(source, arg.endIndex)])) {
+          dynamicImports.push(arg.value);
+        }
+      }
+    }
+    if (!isImportKeyword || !isTopLevelDeclarationBoundary) {
       if (source[index] === "{") braceDepth += 1;
       if (source[index] === "}") braceDepth = Math.max(0, braceDepth - 1);
       previousNonTriviaCharacter = source[index];
@@ -4518,6 +4605,12 @@ function contrastRatio(firstColor, secondColor) {
   }
   return (Math.max(first, second) + 0.05) /
     (Math.min(first, second) + 0.05);
+}
+
+// These share-link fixtures call the real delete handler with permission already granted.
+function bugDeleteWithGrantedAccess() {
+  const body = extractFunctionBody(appJs, /async\s+function\s+handleBugContextMenuAction\s*\(\s*action\s*\)\s*\{/);
+  return `const withBulkAccess = (kind, action, run) => run({current: () => true, allowed: () => true, verifyDelete: async () => true}); ` + body;
 }
 
 function extractFunctionBody(source, functionPattern) {
@@ -7003,10 +7096,16 @@ test("global table-column resizing uses the shared table contract", () => {
     /\b(?:TaskColumnResize|taskColumnResize|taskColumnWidths|taskFieldColumnWidths|taskTitleColumnWidth|taskDefaultColumnWidth|task-title-column)\b/,
     "the generic controller must remove every task-only resize state, helper, and title-width hook",
   );
-  assert.ok(
-    [...appJs.matchAll(/globalColumnWidthsByTable\.clear\(\)/g)].length >= 4,
-    "login, refresh-auth, logout, and failed refresh must clear cached widths before their next table render",
-  );
+  const resetWorkspace = extractFunctionBody(appJs, /function clearAccountWorkspace\(\)\s*\{/);
+  const onLogin = extractFunctionBody(appJs, /on\(elements\.loginForm,\s*"submit",\s*async\s*\(event\)\s*=>\s*\{/);
+  const onLogout = extractFunctionBody(appJs, /on\(elements\.logoutButton,\s*"click",\s*\(\)\s*=>\s*\{/);
+  const onRefresh = extractFunctionBody(appJs, /async function init\(\)\s*\{/);
+  for (const source of [onLogin, onRefresh, resetWorkspace]) {
+    assert.match(source, /globalColumnWidthsByTable\.clear\(\)/);
+  }
+  for (const source of [onLogout, onRefresh]) {
+    assert.match(source, /state\.user = null;[\s\S]*?clearAccountWorkspace\(\)/);
+  }
   assert.match(
     uncommentedSystemCss,
     /\.global-column-resize-handle\s*\{[^}]*\bcursor:\s*col-resize\b[^}]*\bopacity:\s*0\b[^}]*\}/,
@@ -7331,6 +7430,7 @@ test("defect row dividers extend across spare table width", () => {
   };
   const table = {
     id: "bugTable",
+    dataset: { globalColumnResizeTable: "bugs" },
     offsetWidth: 640,
     matches: selector => selector === 'table[data-global-column-resize-table]',
     getBoundingClientRect: () => ({ width: 640, left: 10, right: 650, top: 60, height: 128 }),
@@ -7365,6 +7465,8 @@ test("defect row dividers extend across spare table width", () => {
   synchronizeRowLines(table);
 
   assert.equal(wrap.layer.style.left, "640px", "the extension must start at the rendered table edge");
+  assert.equal(wrap.layer.style.width, "160px", "the extension must cover all remaining wrapper space");
+  assert.equal(wrap.style.overflowY, "hidden", "a short defect table must not show a vertical scrollbar");
   assert.equal(wrap.layer.children.length, 2, "each rendered defect row must receive one continuation line");
   assert.deepEqual(
     wrap.layer.children.map((line) => line.style.top),
@@ -7497,6 +7599,7 @@ test("task field configuration persists per account across refresh and login", (
     appJs,
     /on\(elements\.logoutButton,\s*"click",\s*\(\)\s*=>\s*\{/,
   );
+  const clearAccount = extractFunctionBody(appJs, /function\s+clearAccountWorkspace\s*\(\s*\)\s*\{/);
   const initFunction = extractFunctionBody(
     appJs,
     /\basync\s+function\s+init\s*\(\s*\)\s*\{/,
@@ -7965,16 +8068,17 @@ test("task field configuration persists per account across refresh and login", (
   );
   assert.match(
     initFunction,
-    /state\.user\s*=\s*refreshed\.user\s*;[\s\S]*?persistCurrentUser\(state\.user\)[\s\S]*?loadTaskFieldConfiguration\(\)[\s\S]*?await\s+refreshAll\(\)/,
+    /state\.user\s*=\s*refreshed\.user\s*;[\s\S]*?persistCurrentUser\(state\.user\)[\s\S]*?loadTaskFieldConfiguration\(\)[\s\S]*?await\s+refreshAll\(\{directory\}\)/,
     "token refresh must hydrate the combined field configuration before rendering tasks",
   );
   assert.match(
     logoutHandler,
-    /state\.user\s*=\s*null\s*;[\s\S]*?loadTaskFieldConfiguration\(\)/,
+    /state\.user\s*=\s*null\s*;[\s\S]*?clearAccountWorkspace\(\)/,
     "logout must reset only in-memory configuration without deleting stored account settings",
   );
+  assert.match(clearAccount, /loadTaskFieldConfiguration\(\)/);
   assert.doesNotMatch(
-    logoutHandler,
+    logoutHandler + clearAccount,
     /localStorage\.clear\s*\(\s*\)|localStorage\.removeItem\s*\(\s*(?:taskFieldConfigurationStorageKey|taskFieldVisibilityStorageKey|["']task-center-field-(?:configuration|visibility)[^"']*["'])/,
     "logout must not remove either the combined or legacy account-scoped field configuration record",
   );
@@ -7982,7 +8086,7 @@ test("task field configuration persists per account across refresh and login", (
   assertAssetVersionAtLeast(uncommentedHtml.match(/src="\/app\.js\?v=([^"]+)"/)?.[1], "20260907", "field configuration application");
 });
 
-test("legacy detailed task form remains available while task-center creation uses the inline row", () => {
+test("legacy detailed task form remains available while task-center creation uses the inline row", async () => {
   const taskCreateModalStart = uncommentedHtml.indexOf('<div id="taskCreateModal"');
   const taskCreateModal = extractBalancedHtmlElement(
     uncommentedHtml,
@@ -8115,15 +8219,37 @@ test("legacy detailed task form remains available while task-center creation use
     /state\.members = result\.members \|\| \[\];\s*state\.membersProjectID = projectID;[\s\S]*?renderMembers\(state\.members\);\s*renderUsers\(state\.users\);/,
     "member refreshes must also update the task-user choices",
   );
-  assert.match(
-    appJs,
-    /on\(elements\.taskForm,\s*"submit",\s*async \(event\) => \{[\s\S]*?await refreshProjectWork\(\);[\s\S]*?elements\.taskCreateModal\.hidden = true;[\s\S]*?setTab\("task-list"\);[\s\S]*?\}\);/,
-    "task submission must refresh work, close the modal, and return to the list",
-  );
   const taskSubmitStart = appJs.indexOf('on(elements.taskForm, "submit"');
   const taskSubmitEnd = appJs.indexOf('on(elements.taskStatusForm, "submit"');
   assert.ok(taskSubmitStart >= 0 && taskSubmitEnd > taskSubmitStart, "the task-submit handler must be bounded");
   const taskSubmitSource = appJs.slice(taskSubmitStart, taskSubmitEnd);
+  const submittedTask = { id: 34, project_id: 7 };
+  for (const activeProjectId of [7, 9]) {
+    const calls = [];
+    const elements = { taskForm: { checkValidity: () => true, reset() {} }, taskCreateModal: { hidden: false } };
+    let submit;
+    const dependencies = {
+      elements, state: { activeProjectId },
+      on: (target, event, handler) => {
+        if (target === elements.taskForm && event === "submit") submit = handler;
+      },
+      FormData: class { get(key) { return key === "project_id" ? "7" : ""; } },
+      canProjectAction: (code, projectID) => code === "task:create" && projectID === 7,
+      createProjectRequestContext: (projectID = activeProjectId) => ({ projectID, isCurrent: () => true }),
+      api: async () => ({ task: submittedTask }),
+      taskQuickCreateDateSettingsPayload: () => ({}),
+      closeGlobalAssigneePickerForForm() {}, setTaskCreateDefaults() {},
+      writeLog: message => assert.fail(message),
+      setTab: tab => calls.push(tab),
+      publishCreatedTask: task => calls.push(["publish", task]),
+      refreshProjectWork: async context => calls.push(["refresh", context.projectID]),
+    };
+    new Function(...Object.keys(dependencies), `let taskCreateDateSettings = {}; ${taskSubmitSource}`)(...Object.values(dependencies));
+    await submit({ preventDefault() {}, currentTarget: elements.taskForm });
+    assert.equal(elements.taskCreateModal.hidden, true);
+    assert.equal(dependencies.state.activeProjectId, 7);
+    assert.deepEqual(calls, ["task-list", activeProjectId === 7 ? ["publish", submittedTask] : ["refresh", 7]]);
+  }
   assert.match(
     taskSubmitSource,
     /const formElement = event\.currentTarget;[\s\S]*?formElement\.checkValidity\(\)[\s\S]*?formElement\.reportValidity\(\);/,
@@ -8212,11 +8338,28 @@ test("task center opens an inline quick-create row instead of the task modal", (
     /openTaskCreator/,
     "the task-center create button must not reopen the legacy task modal",
   );
-  assert.match(
-    appJs,
-    /function\s+openTaskQuickCreateRow\s*\(\s*\)[\s\S]*?taskQuickCreateOpen\s*=\s*true[\s\S]*?renderTaskTable\(/,
-    "opening a quick-create row must render the inline draft into the task table",
-  );
+  const opener = /function\s+openTaskQuickCreateRow\s*\([^)]*\)\s*\{/;
+  const openBody = extractFunctionBody(appJs, opener);
+  assert.ok(openBody, "the task quick-create opener must be available");
+  const open = new Function("group", "renderTaskQuickCreateRow", `
+    const state = { activeProjectId: 7 }, elements = {};
+    const selectedTaskCreationList = () => ({ id: 9 }), canProjectAction = () => true;
+    const createTaskQuickCreateDraft = () => ({ title: "" }), isTaskGroupExpanded = () => true;
+    const taskFieldVisibility = new Set(["title"]), getTaskFieldOrder = () => ["title", "priority"];
+    const requestAnimationFrame = () => {};
+    let taskQuickCreateOpen = false, taskQuickCreateSubmitting = false, taskQuickCreateDraft = null;
+    ${appJs.match(opener)[0]}${openBody}}
+    if (group) openTaskQuickCreateRow(null, group);
+    else openTaskQuickCreateRow();
+    return { taskQuickCreateOpen, taskQuickCreateDraft };
+  `);
+  for (const group of [null, { id: 3, task_list_id: 9 }]) {
+    const rendered = [];
+    const result = open(group, fields => rendered.push(fields));
+    assert.equal(result.taskQuickCreateOpen, true);
+    assert.equal(result.taskQuickCreateDraft.inlineGroupID, group?.id);
+    assert.deepEqual(rendered, [["title"]], "opening a draft should update just the inline row");
+  }
 });
 
 test("task inline quick-create validates, submits, and can be cancelled", () => {
@@ -8243,6 +8386,7 @@ test("task inline quick-create validates, submits, and can be cancelled", () => 
     `let taskQuickCreateOpen = initialOpen;
      let taskQuickCreateDraft = initialDraft;
      let taskQuickCreateSubmitting = false;
+     const canProjectAction = code => code === 'task:create';
      function taskTableColumnOrder(fields) { return ["task-id", "title", ...fields]; }
      function syncTaskQuickCreateTitle() {}
      function createTaskQuickCreateDraft() { return { title: "" }; }
@@ -8274,8 +8418,13 @@ test("task inline quick-create validates, submits, and can be cancelled", () => 
   );
   assert.match(
     quickCreateSubmitter,
-    /api\(\s*`\/api\/v1\/projects\/\$\{projectID\}\/tasks`[\s\S]*?title,[\s\S]*?assignee_id:[\s\S]*?start_date:[\s\S]*?due_date:[\s\S]*?await\s+refreshProjectWork\(context\)/,
-    "the inline row must submit through the existing project-task endpoint and refresh the list",
+    /api\(\s*`\/api\/v1\/projects\/\$\{projectID\}\/tasks`[\s\S]*?method:\s*"POST"[\s\S]*?title,[\s\S]*?assignee_id:[\s\S]*?start_date:[\s\S]*?due_date:[\s\S]*?task_list_id:/,
+    "the inline row must post the task fields to the selected project",
+  );
+  assert.match(
+    quickCreateSubmitter,
+    /createdTask\s*=\s*result\.task;[\s\S]*?if\s*\(context\.isCurrent\(\)\)[\s\S]*?publishCreatedTask\(createdTask,/,
+    "the confirmed server task must be published to the current project without waiting for a full reload",
   );
   assert.match(
     appJs,
@@ -8641,6 +8790,11 @@ test("defect modal keyboard behavior never submits on Enter and traps Tab", () =
   );
 });
 
+const inlineProjectResetFixture = `
+  let taskTitleInlineEdit = null, taskTableInlineEdit = null, bugTableInlineEdit = null;
+  const bugTableInlineIntent = {version: 0};
+`;
+
 test("project-scoped data cleanup preserves an open defect-create modal", () => {
   const body = extractFunctionBody(
     appJs,
@@ -8650,8 +8804,9 @@ test("project-scoped data cleanup preserves an open defect-create modal", () => 
   const harness = new Function(
     "body",
     `return function create() {
-      const calls = { dismiss: 0 };
+      const calls = { dismiss: 0, hideTaskListInput: 0 };
       const elements = { bugCreateModal: { hidden: false } };
+      const hideTaskListCreateInput = () => { calls.hideTaskListInput += 1; };
       const state = {};
       const commitBugListWrite = nextBugs => { state.bugs = nextBugs; };
       let taskTitleDetailTransition = { taskID: 7 };
@@ -8690,12 +8845,14 @@ test("project-scoped data cleanup preserves an open defect-create modal", () => 
       const renderMyWork = noop;
       const renderNotifications = noop;
       const syncAIGenerationContextFields = noop;
+      ${inlineProjectResetFixture}
       function clearProjectScopedData() {${body}}
       return { clearProjectScopedData, elements, calls };
     };`,
   )(body)();
 
   harness.clearProjectScopedData();
+  assert.equal(harness.calls.hideTaskListInput, 1, "the old project's new-list input must be cleared");
   assert.equal(harness.calls.dismiss, 0, "project context cleanup must not close or reset the create modal");
   assert.equal(harness.elements.bugCreateModal.hidden, false, "the modal stays visible while its project context reloads");
 });
@@ -9088,9 +9245,10 @@ test("task-list groups expose a closeable more menu with inline rename support",
     appJs,
     /function renderTaskLists\(taskLists\)\s*\{/,
   );
-  const taskListItemTemplate = renderTaskListsSource.match(
-    /\.map\(\s*\([^)]*\)\s*=>\s*`([\s\S]*?)`\s*,?\s*\)/,
-  )?.[1] || "";
+  const taskListItemTemplate = extractFunctionBody(
+    renderTaskListsSource,
+    /function renderListRow\(item\)\s*\{/,
+  );
 
   assert.notEqual(renderTaskListsSource, "", "renderTaskLists must remain a named render function");
   assert.match(
@@ -9269,7 +9427,7 @@ test("task-list groups expose a closeable more menu with inline rename support",
   );
   const focusedMenuDetectionIndex = closeTaskListMoreMenusSource.indexOf("document.activeElement");
   const hideMenusIndex = closeTaskListMoreMenusSource.indexOf(".hidden = true");
-  const restoreTriggerFocusIndex = closeTaskListMoreMenusSource.lastIndexOf(".focus()");
+  const restoreTriggerFocusIndex = closeTaskListMoreMenusSource.lastIndexOf("focusedMenuTrigger.focus({ preventScroll: true })");
   assert.ok(
     focusedMenuDetectionIndex >= 0
       && focusedMenuDetectionIndex < hideMenusIndex
@@ -9593,7 +9751,12 @@ test("task-list items select, title-sync, and filter the task center", () => {
   );
   assert.match(
     taskListClickHandler,
-    /button\[data-task-list-id\][\s\S]*?const\s+taskListID\s*=\s*Number\(taskListButton\?\.dataset\.taskListId\)[\s\S]*?state\.taskCenterTaskListID\s*=\s*taskListID[\s\S]*?renderTaskCenterNavigation\(\)[\s\S]*?setView\("tasks"\)[\s\S]*?await\s+loadTasks\(\)/,
+    /button\[data-task-list-id\][\s\S]*?const\s+taskListID\s*=\s*Number\(taskListButton\?\.dataset\.taskListId\)[\s\S]*?await openTaskCenterList\(taskListID\)/,
+    "clicking a task-list item must open the selected list by ID",
+  );
+  assert.match(
+    extractFunctionBody(appJs, /async function openTaskCenterList\(taskListID\)\s*\{/),
+    /state\.taskCenterTaskListID\s*=\s*taskListID[\s\S]*?renderTaskCenterNavigation\(\)[\s\S]*?setView\("tasks"\)[\s\S]*?renderTasks\(state\.tasks\)[\s\S]*?await\s+loadTasks\(\)/,
     "clicking a task-list item must select it and reload the task-center list",
   );
   assert.match(
@@ -9743,29 +9906,29 @@ test("bug list exposes the requested new-defect split control", () => {
   const bugListPanelStart = bugView.indexOf('<div class="tab-panel active" data-tab-panel="bug-list">');
   const bugListPanelEnd = bugView.indexOf('<div class="tab-panel" data-tab-panel="bug-board">');
   const bugListPanel = bugView.slice(bugListPanelStart, bugListPanelEnd);
-  const defectListActionsStart = bugListPanel.indexOf('<div class="defect-list-actions">');
-  const defectListActions = extractBalancedHtmlElement(bugListPanel, defectListActionsStart, "div");
-  const bugListToolbarStart = defectListActions.indexOf('<div class="bug-list-toolbar"');
-  const bugListToolbar = extractBalancedHtmlElement(defectListActions, bugListToolbarStart, "div");
-  const defectListActionsAfterToolbar = defectListActions.slice(bugListToolbarStart + bugListToolbar.length);
+  const titleStart = bugListPanel.indexOf('<div class="mac-panel-title-group">');
+  const titleGroup = extractBalancedHtmlElement(bugListPanel, titleStart, "div");
+  const createActions = extractBalancedHtmlElement(titleGroup, titleGroup.indexOf('<div class="defect-create-actions" hidden>'), "div");
+  assert.ok(createActions && titleGroup.indexOf(createActions) < titleGroup.indexOf('data-work-display-switch="bug"'),
+    "the split control must precede the view switch and start hidden until a writable list is selected");
   assert.match(
-    defectListActionsAfterToolbar,
-    /^\s*<div class="defect-create-actions" hidden>/,
-    "the new-defect split action must be a sibling after the bug-list toolbar",
+    bugListPanel.slice(titleStart + titleGroup.length),
+    /^\s*<div class="defect-list-actions">\s*<div class="bug-list-toolbar"/,
+    "the toolbar must remain beside the new-defect and view controls",
   );
 
   assert.match(
-    bugListPanel,
+    createActions,
     /id="bugCreateButton"[^>]*>\+\s*新建缺陷<\/button>/,
     "the main split action must create a new defect",
   );
   assert.match(
-    bugListPanel,
+    createActions,
     /id="bugCreateMenuButton"[^>]*aria-expanded="false"/,
     "the adjacent split-menu toggle must start collapsed",
   );
   assert.match(
-    bugListPanel,
+    createActions,
     /id="bugCreateMenu"[^>]*hidden[\s\S]*?导入缺陷[\s\S]*?导出缺陷/,
     "the split menu must expose the requested import and export entries",
   );
@@ -9802,54 +9965,32 @@ test("bug list exposes the requested new-defect split control", () => {
     uncommentedSystemCss,
     "body.ui-a-theme .defect-create-menu-toggle",
   );
-  const compactSplitActionDeclarations = declarationsForExactSelector(
-    uncommentedSystemCss,
-    "body.ui-a-theme .defect-list-actions > .defect-create-actions",
-  );
-  const compactSplitPrimaryDeclarations = declarationsForExactSelector(
-    uncommentedSystemCss,
-    "body.ui-a-theme .defect-list-actions > .defect-create-actions > .defect-create-primary",
-  );
-  const compactSplitToggleDeclarations = declarationsForExactSelector(
-    uncommentedSystemCss,
-    "body.ui-a-theme .defect-list-actions > .defect-create-actions > .defect-create-menu-toggle",
-  );
-  const splitMenuDeclarations = declarationsForExactSelector(
-    uncommentedSystemCss,
-    "body.ui-a-theme .defect-create-menu",
-  );
-  assert.ok(
-    compactSplitActionDeclarations.some((declarations) =>
-      declarationValue(declarations, "width") === "132px" &&
-      declarationValue(declarations, "height") === "28px"),
-    "the new-defect split action must use the compact dimensions",
-  );
-  assert.ok(
-    compactSplitPrimaryDeclarations.some((declarations) =>
-      declarationValue(declarations, "flex") === "1 1 auto" &&
-      declarationValue(declarations, "min-width") === "0" &&
-      declarationValue(declarations, "height") === "28px !important" &&
-      declarationValue(declarations, "min-height") === "28px !important" &&
-      declarationValue(declarations, "padding") === "0 var(--ui-button-padding-inline) !important" &&
-      declarationValue(declarations, "border-radius") === "var(--ui-button-radius) 0 0 var(--ui-button-radius) !important" &&
-      declarationValue(declarations, "white-space") === "nowrap"),
-    "the primary half of the split action must stay on one line inside the compact width",
-  );
-  assert.ok(
-    compactSplitToggleDeclarations.some((declarations) =>
-      declarationValue(declarations, "flex") === "0 0 30px" &&
-      declarationValue(declarations, "width") === "30px" &&
-      declarationValue(declarations, "height") === "28px !important" &&
-      declarationValue(declarations, "min-height") === "28px !important" &&
-      declarationValue(declarations, "padding") === "0 !important" &&
-      declarationValue(declarations, "border-radius") === "0 var(--ui-button-radius) var(--ui-button-radius) 0 !important"),
-    "the split-menu toggle must use the compact dimensions",
-  );
-  assert.ok(
-    splitMenuDeclarations.some((declarations) =>
-      declarationValue(declarations, "width") === "100%"),
-    "the import/export menu must match the full width of the new-defect split action",
-  );
+  const macCss = stripCssComments(readFrontendFile("mac-interface.css"));
+  const split = " .mac-panel-title-group > :is(.task-create-actions, .defect-create-actions)";
+  const splitStyles = (part, visiblePart = part) => [
+    ...declarationsForExactSelector(macCss, "body.ui-a-theme" + split + part),
+    ...declarationsForExactSelector(macCss, "body.ui-a-theme:not(.is-login)" + split + visiblePart),
+  ].join(";");
+  const action = splitStyles("");
+  const primary = splitStyles(" > .defect-create-primary", " > .defect-create-primary:not(:has(+ [hidden]))");
+  const toggle = splitStyles(" > .defect-create-menu-toggle");
+  const menu = splitStyles(" > .defect-create-menu");
+  for (const control of [action, primary, toggle]) {
+    assert.equal(declarationValue(control, "height"), "var(--mac-btn-h-std) !important");
+    assert.equal(declarationValue(control, "min-height"), "var(--mac-btn-h-std) !important");
+  }
+  assert.equal(declarationValue(action, "width"), "132px");
+  assert.equal(declarationValue(primary, "flex"), "1 1 auto");
+  assert.equal(declarationValue(primary, "min-width"), "0");
+  assert.equal(declarationValue(primary, "white-space"), "nowrap");
+  assert.equal(declarationValue(primary, "padding"), "0 12px !important");
+  assert.equal(declarationValue(primary, "border-radius"), "var(--mac-r-control) 0 0 var(--mac-r-control) !important");
+  assert.equal(declarationValue(toggle, "flex"), "0 0 28px !important");
+  assert.equal(declarationValue(toggle, "width"), "28px !important");
+  assert.equal(declarationValue(toggle, "padding"), "0 !important");
+  assert.equal(declarationValue(toggle, "border-radius"), "0 var(--mac-r-control) var(--mac-r-control) 0 !important");
+  assert.equal(declarationValue(menu, "min-width"), declarationValue(action, "width"),
+    "the import/export menu must cover the full width of the new-defect split action");
   assert.ok(
     splitPrimaryDeclarations.some((declarations) =>
       declarationValue(declarations, "border-right-color") === "rgba(255, 255, 255, .4)" &&
@@ -10187,13 +10328,16 @@ test("task quick-create retains its structure and visual contract without defect
   assertAssetVersionAtLeast(/app\.js\?v=([^"']+)/.exec(uncommentedHtml)?.[1], "20260908", "app.js");
 });
 
-test("bug list exposes the task-center field panel before new-defect actions", () => {
+test("bug list exposes the task-center field panel in the toolbar after the creation controls", () => {
   const bugView = extractBalancedHtmlElement(uncommentedHtml, uncommentedHtml.indexOf('<section id="bugsView"'), "section");
-  const menuStart = bugView.indexOf('<div id="bugColumnMenu"');
-  const menu = extractBalancedHtmlElement(bugView, menuStart, "div");
-  assert.ok(menuStart >= 0 && menuStart < bugView.indexOf('<div class="defect-create-actions"'));
-  assert.match(bugView, /id="bugColumnMenuButton"[^>]*aria-label="设置"[^>]*aria-haspopup="dialog"[^>]*aria-expanded="false"[^>]*aria-controls="bugColumnMenu"/);
-  assert.match(bugView, /id="bugColumnMenuButton"[\s\S]*?<svg[^>]*stroke-width="1\.6"[\s\S]*?<circle[^>]*r="3\.5"/);
+  const createStart = bugView.indexOf('<div class="defect-create-actions"');
+  const toolbarStart = bugView.indexOf('<div class="bug-list-toolbar"');
+  assert.ok(createStart >= 0 && toolbarStart > createStart);
+  const toolbar = extractBalancedHtmlElement(bugView, toolbarStart, "div");
+  const menu = extractBalancedHtmlElement(toolbar, toolbar.indexOf('<div id="bugColumnMenu"'), "div");
+  assert.ok(menu && toolbar.indexOf(menu) > toolbar.indexOf('id="bugColumnMenuButton"'));
+  assert.match(toolbar, /id="bugColumnMenuButton"[^>]*aria-label="设置"[^>]*aria-haspopup="dialog"[^>]*aria-expanded="false"[^>]*aria-controls="bugColumnMenu"/);
+  assert.match(toolbar, /id="bugColumnMenuButton"[\s\S]*?<svg[^>]*stroke-width="1\.6"[\s\S]*?<circle[^>]*r="3\.5"/);
   assert.match(menu, /role="dialog"[^>]*aria-labelledby="bugColumnMenuTitle"[^>]*hidden/);
   assert.match(menu, /id="bugFieldConfigAddButton"[^>]*aria-controls="fieldLayoutPicker"[^>]*aria-haspopup="dialog"[\s\S]*?设置列表字段/);
   assert.deepEqual([...menu.matchAll(/data-work-item-page-size="(\d+)"/g)].map(match => Number(match[1])), [30, 50, 100, 150]);
@@ -10456,9 +10600,9 @@ test("defect list real rendering keeps exact configured cells and visible spans"
     `return function createBugFixedFieldRow(bug, versions = []) {${createRowBody}}`,
   )();
   const renderBugFixedFieldCell = new Function(
-    "renderGlobalBugAssigneeTrigger", "emptyDateIcon",
+    "renderGlobalBugAssigneeTrigger", "emptyDateIcon", "deadlineAttributes",
     `return function renderBugFixedFieldCell(key, row, bug, dependencies = {}) {${renderCellBody}}`,
-  )(bug => `<button data-global-assignee-trigger data-assignee-scope="bug-list">${bug.assignee_id || "未分配"}</button>`, () => '<svg data-empty-date></svg>');
+  )(bug => `<button data-global-assignee-trigger data-assignee-scope="bug-list">${bug.assignee_id || "未分配"}</button>`, () => '<svg data-empty-date></svg>', deadlineAttributesFixture());
   const customKey = "custom:risk";
   const columnOrder = [...fixedKeys, customKey];
   const columnDefinitions = { [customKey]: { customField: { id: "risk", type: "text" } } };
@@ -10485,9 +10629,13 @@ test("defect list real rendering keeps exact configured cells and visible spans"
   const bug = {
     id: 41, bug_code: "BUG-0041", type: "接口", title: '<img src=x onerror="alert(1)">',
     severity: "critical", is_reproducible: true, priority: "P1", platforms: ["iOS", "PC"],
-    status: "new", found_version_id: 5, attachments: [], custom_fields: { risk: "高风险" },
+    status: "new", due_date: "2026-08-31", found_version_id: 5, attachments: [], custom_fields: { risk: "高风险" },
   };
   const rowHTML = renderBugRow(bug);
+  assert.match(rowHTML, /data-deadline-date="2026-08-31"/);
+  assert.doesNotMatch(renderBugRow({ ...bug, status: "verified" }), /data-deadline-date/);
+  const preview = renderBugFixedFieldCell("due-at", createBugFixedFieldRow(bug), { ...bug, id: 0 });
+  assert.match(preview, /<td[^>]*data-deadline-date="2026-08-31"[^>]*>2026-08-31<\/td>/);
   const assertExactRowContract = (markup) => {
     const cells = [...markup.matchAll(/<td\b[^>]*>/g)];
     assert.equal(cells.length, columnOrder.length, "one rendered cell must exist for every configured field");
@@ -10517,8 +10665,8 @@ test("defect list real rendering keeps exact configured cells and visible spans"
     "groupBugsByCenterMode", "taskUserDisplayName", "label", "escapeHTML", "renderBugRow",
     "emptyRow", "applyBugColumnOrder", "getBugColumnOrder", "applyBugColumnVisibility",
     "initializeGlobalColumnResizers", "bugTableInlineEdit", "positionBugTablePlatformMenu",
-    "paginateWorkItems", "workItemPageKey", "bugListWorkspace", "syncFieldValuePermissions", "renderCenterNavigationCounts",
-    "sortWorkItemsByStatus",
+    "paginateWorkItems", "workItemPageContext", "bugListWorkspace", "syncFieldValuePermissions", "renderCenterNavigationCounts",
+    "sortWorkItemsByStatus", "renderSavedViewsBar", "matchesWorkItemKeyword", "bugDetailDisplayNumber", "bugSeverityLabel",
       `return function renderBugs(bugs) {${body}}`,
   )(
     state, elements, columnOrder, visibleKeys, () => false,
@@ -10527,8 +10675,8 @@ test("defect list real rendering keeps exact configured cells and visible spans"
     () => "用户", value => value, escapeHTML, renderBugRow,
     emptyRow, () => true, () => columnOrder, () => {}, () => {},
     null, () => {},
-    bugs => bugs, () => "bug-test", {rows:() => null}, () => {}, kind => assert.equal(kind, "bug"),
-    sortWorkItemsByStatus,
+    bugs => bugs, () => ({key:"bug-test"}), {rows:() => null}, () => {}, kind => assert.equal(kind, "bug"),
+    sortWorkItemsByStatus, () => {}, matchesWorkItemKeyword, bug => bug.bug_code, String,
   );
   const assertExactSpanContract = (markup) => {
     const spans = [...markup.matchAll(/colspan="(\d+)"/g)].map(match => Number(match[1]));
@@ -10830,6 +10978,14 @@ test("all native action buttons stay on one line unless explicitly exempted", ()
       .flatMap((match) => [...htmlTagClassTokens(match[0])]),
   );
   nativeButtonClasses.add("task-detail-text-button");
+  nativeButtonClasses.add("todo-title");
+  // These buttons display user-supplied content. Long titles must stay inside their column.
+  const multilineButtons = new Map([
+    ["body.ui-a-theme .task-detail-text-button", "pre-wrap"],
+    ["body.ui-a-theme .todo-table .todo-title", "normal"],
+    ["body.ui-a-theme .instrument-table-wrap button[data-open]", "normal"],
+  ]);
+  const checkedMultiline = new Set();
   const frontendOrigin = new URL("https://frontend.invalid/");
 
   assert.equal(
@@ -10881,9 +11037,11 @@ test("all native action buttons stay on one line unless explicitly exempted", ()
           /(^|[\s>+~,(])button(?=$|[\s.#:[>+~,)])/i.test(selector) ||
           selectorClasses.some((className) => nativeButtonClasses.has(className));
         if (!targetsNativeButton) continue;
-        const expected = selector === "body.ui-a-theme .task-detail-text-button"
-          ? "pre-wrap"
-          : "nowrap";
+        const expected = multilineButtons.get(selector) ?? "nowrap";
+        if (multilineButtons.has(selector)) checkedMultiline.add(selector);
+        if (expected === "normal") {
+          assert.equal(declarationValue(declarations, "overflow-wrap"), "anywhere", "unbroken work titles must fit their column");
+        }
         assert.equal(
           whiteSpace,
           expected,
@@ -10892,6 +11050,7 @@ test("all native action buttons stay on one line unless explicitly exempted", ()
       }
     }
   }
+  assert.deepEqual(checkedMultiline, new Set(multilineButtons.keys()));
 });
 
 test("standard text buttons share global height, typography, and semantic colors", () => {
@@ -11043,11 +11202,19 @@ test("standard text buttons share global height, typography, and semantic colors
   }
 });
 
+function aiGenerateButton(markup) {
+  return markup.match(/<button\b[^>]*\bid="aiGenerateSubmit"[^>]*>[\s\S]*?<\/button>/i)?.[0] ?? "";
+}
+
 test("current primary and secondary action examples join the compact text-button family", () => {
   const markup = stripHtmlComments(html);
+  const submit = aiGenerateButton(markup);
+  assert.ok(htmlTagClassTokens(submit).has("primary-button"));
+  assert.equal(attributeValue(submit, "type"), "submit");
+  assert.match(submit, /<span class="ai-generate-submit-label">\s*生成用例\s*</);
+  assert.match(submit, /<span class="ai-generate-submit-loading"[^>]*>\s*生成用例中/);
   for (const [label, pattern] of [
-    ["生成用例", /<div class="ai-work-actions">\s*<button\b[^>]*class=["'][^"']*\bprimary-button\b[^"']*["'][^>]*type="submit"[^>]*>\s*生成用例\s*<\/button>/i],
-    ["+ 新建任务", /<button\b[^>]*class=["'][^"']*\bprimary-button\b[^"']*["'][^>]*data-open-task-create[^>]*>\s*\+ 新建任务\s*<\/button>/i],
+    ["+ 新建任务", /<button\b[^>]*class=["'][^"']*\bdefect-create-primary\b[^"']*["'][^>]*data-open-task-create[^>]*>\s*\+ 新建任务\s*<\/button>/i],
     ["+ 新建项目", /<button\b[^>]*class=["'][^"']*\bprimary-button\b[^"']*["'][^>]*data-open-project-create[^>]*>\s*\+ 新建项目\s*<\/button>/i],
     ["移动用例", /<button\b[^>]*class=["'][^"']*\bghost-button\b[^"']*["'][^>]*id="moveAICases"[^>]*>\s*移动用例\s*<\/button>/i],
   ]) {
@@ -11177,7 +11344,7 @@ test("all tab content uses the same flat rectangular panel treatment", () => {
   );
 });
 
-test("the active dashboard tab uses a natural-height flat content surface", () => {
+test("the active dashboard tab fills the available height and scrolls inside its flat content surface", () => {
   const containerSelector =
     "body.ui-a-theme.is-dashboard #dashboardGridContainer[data-active-dashboard-widget]";
   const widgetSelector =
@@ -11199,14 +11366,15 @@ test("the active dashboard tab uses a natural-height flat content surface", () =
 
   assert.ok(
     containerDeclarations.some((block) =>
-      declarationValue(block, "height") === "auto !important" &&
+      declarationValue(block, "height") === "100% !important" &&
       declarationValue(block, "min-height") === "0 !important"),
-    "the dashboard grid must not reserve a fixed blank area for one active tab",
+    "the dashboard grid must follow the viewport without imposing a fixed minimum",
   );
   assert.ok(
     widgetDeclarations.some((block) =>
       declarationValue(block, "position") === "relative !important" &&
-      declarationValue(block, "height") === "auto !important"),
+      declarationValue(block, "height") === "100% !important" &&
+      declarationValue(block, "min-height") === "0 !important"),
     "the active dashboard widget must participate in normal document flow",
   );
   assert.ok(
@@ -11215,6 +11383,10 @@ test("the active dashboard tab uses a natural-height flat content surface", () =
       declarationValue(block, "border-radius") === "0 !important"),
     "the GridStack content wrapper must not render a rounded card frame",
   );
+  const bodies = declarationsForExactSelector(uncommentedSystemCss,
+    "body.ui-a-theme.is-dashboard #dashboardGridContainer .dashboard-widget > :not(.panel-head)");
+  assert.ok(bodies.some(block => declarationValue(block, "overflow") === "auto"),
+    "long workbench lists scroll independently of the panel heading");
 });
 
 test("dashboard tabs do not expose resize handles on hover", () => {
@@ -11705,16 +11877,28 @@ test("advanced settings is a sibling notification section with the requested con
   assert.doesNotMatch(appJs, /advancedNotificationKeyword|advanced-keyword|keywords:/i, "advanced settings must not keep keyword-reminder behavior");
   assert.doesNotMatch(html, /data-advanced-settings-action/i, "advanced settings must not render cancel or confirm actions");
   assert.doesNotMatch(appJs, /advancedNotificationActions/i, "advanced settings must not bind removed cancel or confirm actions");
-  assert.match(
-    appJs,
-    /function bindAdvancedNotificationSettings\(\)[\s\S]*?saveAdvancedNotificationSettings\(\);\s*renderAdvancedNotificationSettings\(\);/i,
-    "advanced setting changes must save immediately after the actions are removed",
+  const events = [];
+  const control = {
+    type: "checkbox", checked: false, dataset: { advancedNotificationSetting: "doNotDisturb" },
+    addEventListener(type, listener) { this[type] = listener; },
+  };
+  const state = { user: { id: 5 }, activeProjectId: 7, advancedNotificationSettingsDraft: {} };
+  const handlers = [
+    "advancedNotificationSettingsStorageKey", "defaultAdvancedNotificationSettings",
+    "cloneAdvancedNotificationSettings", "saveAdvancedNotificationSettings", "bindAdvancedNotificationSettings",
+  ].map(lateBugCurrentFunctionSource).join("\n");
+  new Function("state", "elements", "document", "localStorage", "taskDesktopReminders", "renderAdvancedNotificationSettings",
+    handlers + "\nbindAdvancedNotificationSettings();")(
+    state, { advancedNotificationControls: [control] },
+    { getElementById: () => ({ addEventListener() {} }) },
+    { setItem: (key, value) => events.push([key, JSON.parse(value).doNotDisturb]) },
+    { settingsChanged: () => events.push("notify") },
+    () => events.push("render"),
   );
-  assert.match(
-    appJs,
-    /advanced-notification-settings:/i,
-    "advanced notification preferences must be account scoped",
-  );
+  control.checked = true;
+  control.change();
+  assert.deepEqual(events, [["advanced-notification-settings:5:project:7", true], "notify", "render"],
+    "changes must save immediately for this account and project, update reminders, and repaint");
   const soundRules = [...uncommentedSystemCss.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
     .filter((match) => match[1].includes(".advanced-sound-settings"));
   assert.ok(
@@ -11885,16 +12069,45 @@ test("dashboard context tree replaces project scopes with all dashboard widget t
     dashboardTabBlocks.some((block) => declarationValue(block, "display") === "flex"),
     "dashboard must show the replacement widget tabs",
   );
-  assert.equal(
-    /\$\$\(\s*["']\[data-dashboard-widget-tab\]["']\s*\)\.forEach/.test(appJs),
-    true,
-    "dashboard widget tabs must have click handlers",
-  );
-  assert.equal(
-    /widget\.closest\(["']\.content-area["']\)\?\.scrollTo\(\{\s*top:\s*0,\s*behavior:\s*["']instant["']\s*\}\)/.test(appJs),
-    true,
-    "dashboard widget tabs must reset their content frame without scrolling away its top padding",
-  );
+  const bindTab = extractFunctionBody(appJs, /\$\$\("\[data-dashboard-widget-tab\]"\)\.forEach\(\(button\) => \{/);
+  assert.ok(bindTab, "dashboard widget tabs must have click handlers");
+  const tabs = expectedTabs.map(([id]) => ({
+    dataset: { dashboardWidgetTab: id },
+    addEventListener(type, listener) { this[type] = listener; },
+    classList: { toggle() {} },
+    setAttribute(name, value) { this[name] = value; },
+    removeAttribute(name) { delete this[name]; },
+  }));
+  const widgets = expectedTabs.map(([id]) => ({
+    id, body: { scrollTop: 42 },
+    classList: { toggle(name, active) { this[name] = active; } },
+    querySelectorAll(selector) {
+      assert.equal(selector, ".dashboard-widget > :not(.panel-head, [hidden])");
+      return [this.body];
+    },
+  }));
+  const grid = {
+    dataset: {},
+    querySelector: selector => widgets.find(widget => selector === `.grid-stack-item[gs-id="${widget.id}"]`),
+  };
+  const refreshes = [];
+  const bind = new Function("button", "$$", "document", "refreshActiveWorkbench", "disposeProjectInstrument", bindTab);
+  for (const tab of tabs) {
+    bind(tab, selector => selector === "[data-dashboard-widget-tab]" ? tabs : widgets,
+      { querySelector: selector => selector === "#dashboardGridContainer" ? grid : null },
+      fromNavigation => refreshes.push([grid.dataset.activeDashboardWidget, fromNavigation]), null);
+  }
+  for (const tab of tabs) {
+    const id = tab.dataset.dashboardWidgetTab;
+    tab.click();
+    assert.deepEqual(tabs.filter(item => item["aria-current"] === "page"), [tab]);
+    assert.deepEqual(widgets.filter(w => w.classList["dashboard-widget-tab-active"]).map(w => w.id), [id]);
+    for (const widget of widgets) {
+      assert.equal(widget.body.scrollTop, widget.id === id ? 0 : 42, "only the selected panel resets its scroll");
+      widget.body.scrollTop = 42;
+    }
+  }
+  assert.deepEqual(refreshes, expectedTabs.map(([id]) => [id, true]));
   const inactiveWidgetBlocks = declarationsForExactSelector(
     uncommentedSystemCss,
     'body.ui-a-theme.is-dashboard #dashboardGridContainer[data-active-dashboard-widget] > .grid-stack-item',
@@ -12662,7 +12875,7 @@ test("project report rendering is immediate when switching projects", () => {
   );
   const refreshAllSource = extractFunctionBody(
     appJs,
-    /\basync\s+function\s+refreshAll\s*\(\s*\)\s*\{/,
+    /\basync\s+function\s+refreshAll\s*\([^)]*\)\s*\{/,
   );
 
   assert.match(
@@ -12723,7 +12936,7 @@ test("project report rendering is immediate when switching projects", () => {
 test("initial task-center renders primary rows before secondary reference data", () => {
   const refreshAllSource = extractFunctionBody(
     appJs,
-    /\basync\s+function\s+refreshAll\s*\(\s*\)\s*\{/,
+    /\basync\s+function\s+refreshAll\s*\([^)]*\)\s*\{/,
   );
   const refreshProjectWorkSource = extractFunctionBody(
     appJs,
@@ -12732,13 +12945,14 @@ test("initial task-center renders primary rows before secondary reference data",
 
   assert.match(
     refreshAllSource,
-    /const\s+usersRequest\s*=\s*loadUsers\(\{\s*quiet:\s*true\s*\}\)\s*;[\s\S]*?const\s+immediateTasksRequest\s*=[\s\S]*?loadTasks\(immediateContext\)[\s\S]*?await\s+projectsRequest/,
-    "the initial task request must start without waiting for the large user and project directories",
+    /const\s+usersRequest\s*=\s*loadUsers\(\{\s*quiet:\s*true\s*\}\)\s*;[\s\S]*?await\s+projectsRequest[\s\S]*?refreshProjectWork\(currentContext/,
+    "verify current membership before starting task requests, without waiting for the user directory",
   );
+  assert.doesNotMatch(refreshAllSource.split("await projectsRequest")[0], /load(?:Tasks|Bugs|Permissions)\(/);
   assert.doesNotMatch(refreshAllSource, /await\s+usersRequest\s*;/);
   assert.match(
     refreshProjectWorkSource,
-    /\['tasks',\s*\(\)\s*=>\s*options\.tasksRequest\s*\|\|\s*loadTasks\(context\)\][\s\S]*?\['tasks',\s*\(\)\s*=>\s*loadTaskLists\(context\)\]/,
+    /\['tasks',\s*\(\)\s*=>\s*loadTasks\(context\)\][\s\S]*?\['tasks',\s*\(\)\s*=>\s*loadTaskLists\(context\)\]/,
     "task rows must start loading before secondary labels and field definitions",
   );
   assert.match(
@@ -12748,7 +12962,7 @@ test("initial task-center renders primary rows before secondary reference data",
   );
 });
 
-test("task center restores its saved field configuration and cached rows before authentication refresh", () => {
+test("task center restores layout before authentication and waits for membership before restoring rows", () => {
   const initSource = extractFunctionBody(
     appJs,
     /\basync\s+function\s+init\s*\(\s*\)\s*\{/,
@@ -12760,8 +12974,8 @@ test("task center restores its saved field configuration and cached rows before 
 
   assert.match(
     initSource,
-    /setView\(savedView\)[\s\S]*?hydrateTaskCenterBootstrapCache\(savedView\)[\s\S]*?await\s+api\(\s*["']\/api\/v1\/auth\/refresh["']/,
-    "a browser refresh must restore Task Center before waiting for authentication renewal",
+    /loadTaskFieldConfiguration\(\)[\s\S]*?setView\(savedView\)[\s\S]*?renderTasks\(state.tasks\)[\s\S]*?await\s+api\(\s*["']\/api\/v1\/auth\/refresh["']/,
+    "a browser refresh must restore the saved layout before waiting for authentication renewal",
   );
   assert.notEqual(taskCacheHydrator, "", "Task Center needs a dedicated immediate cache hydrator");
   assert.match(
@@ -12781,13 +12995,13 @@ test("task center restores its saved field configuration and cached rows before 
   );
 });
 
-test("every workspace view renders from a local snapshot before the network refresh lands", () => {
+test("verified workspace views render snapshots before project data refresh", () => {
   const initSource = extractFunctionBody(appJs, /\basync\s+function\s+init\s*\(\s*\)\s*\{/);
   const loginSource = extractFunctionBody(
     appJs,
     /on\(elements\.loginForm,\s*"submit",\s*async\s*\(event\)\s*=>\s*\{/,
   );
-  const refreshAllSource = extractFunctionBody(appJs, /\basync\s+function\s+refreshAll\s*\(\s*\)\s*\{/);
+  const refreshAllSource = extractFunctionBody(appJs, /\basync\s+function\s+refreshAll\s*\([^)]*\)\s*\{/);
   const refreshProjectWorkSource = extractFunctionBody(
     appJs,
     /\basync\s+function\s+refreshProjectWork\s*\(\s*context\s*=\s*createProjectRequestContext\s*\(\s*\)\s*,\s*options\s*=\s*\{\s*\}\s*\)\s*\{/,
@@ -12804,7 +13018,7 @@ test("every workspace view renders from a local snapshot before the network refr
   );
   assert.match(
     appJs,
-    /function\s+saveWorkspaceBootstrapCache\s*\(\s*\)\s*\{[\s\S]*?const\s+snapshot\s*=\s*\{[\s\S]*?projects[\s\S]*?tasks[\s\S]*?bugs[\s\S]*?testCases[\s\S]*?projectStats/,
+    /function\s+saveWorkspaceBootstrapCache\s*\(\s*\)\s*\{[\s\S]*?const\s+snapshot\s*=\s*\{[\s\S]*?projectID: state.activeProjectId[\s\S]*?tasks[\s\S]*?bugs[\s\S]*?testCases[\s\S]*?projectStats/,
     "the workspace snapshot must retain every primary view data set",
   );
   assert.match(
@@ -12823,15 +13037,14 @@ test("every workspace view renders from a local snapshot before the network refr
     "the hydrator must restore and render every primary view in one pass",
   );
 
+  assert.doesNotMatch(initSource + loginSource, /hydrate(?:Workspace|TaskCenter)BootstrapCache\(/);
+  assert.doesNotMatch(hydrator, /state\.(projects|projectApprovals|projectGroups)\s*=/);
+  assert.match(initSource, /acceptSessionRefresh\([\s\S]*?await refreshAll\(\{directory\}\)/);
+  assert.match(loginSource, /resetSessionProjects\(\)[\s\S]*?await refreshAll\(\)/);
   assert.match(
-    initSource,
-    /hydrateWorkspaceBootstrapCache\(\)[\s\S]*?!workspaceSnapshotRestored && hydrateTaskCenterBootstrapCache\(savedView\)[\s\S]*?await\s+api\(\s*["']\/api\/v1\/auth\/refresh["']/,
-    "a browser refresh must render every view from the snapshot before authentication renewal",
-  );
-  assert.match(
-    loginSource,
-    /!hydrateWorkspaceBootstrapCache\(\)\) hydrateTaskCenterBootstrapCache\("tasks"\)[\s\S]*?await\s+refreshAll\(\)/,
-    "re-login must render every view from the snapshot before the refresh round-trip",
+    extractFunctionBody(appJs, /async function loadProjects\(directory\)\s*\{/),
+    /state\.projects = projects;[\s\S]*?if \(state\.activeProjectId\)[\s\S]*?!hydrateWorkspaceBootstrapCache\(\)\) hydrateTaskCenterBootstrapCache\(state.activeView\)/,
+    "only the confirmed project's snapshot may be rendered",
   );
   assert.match(
     projectSwitcher,
@@ -12840,7 +13053,7 @@ test("every workspace view renders from a local snapshot before the network refr
   );
   assert.match(
     refreshAllSource,
-    /await\s+Promise\.all\(\s*refreshRequests\s*\)\s*;\s*saveWorkspaceBootstrapCache\(\)\s*;/,
+    /await\s+Promise\.all\(\s*refreshRequests\s*\)\s*;\s*if \(!currentContext.isCurrent\(\)\) return;\s*saveWorkspaceBootstrapCache\(\)\s*;/,
     "a finished global refresh must persist the next instant-render snapshot",
   );
   assert.match(
@@ -13130,16 +13343,22 @@ test("primary rail keeps the approved navigation order", () => {
   });
 
   assert.deepEqual(items, [
-    { view: "dashboard", label: "\u5de5\u4f5c\u53f0" },
-    { view: "projects", label: "\u9879\u76ee\u7ba1\u7406" },
-    { view: "tasks", label: "\u4efb\u52a1\u4e2d\u5fc3" },
-    { view: "ai", label: "\u7528\u4f8b\u751f\u6210" },
-    { view: "testcases", label: "\u7528\u4f8b\u8bc4\u5ba1" },
-    { view: "testcases", label: "\u6d4b\u8bd5\u7528\u4f8b" },
-    { view: "bugs", label: "\u7f3a\u9677\u7ba1\u7406" },
+    { view: "dashboard", label: "首页" },
+    { view: "projects", label: "项目管理" },
+    { view: "calendar", label: "日程安排" },
+    { view: "tasks", label: "任务管理" },
+    { view: "bugs", label: "缺陷管理" },
+    { view: "ai", label: "用例生成" },
+    { view: "testcases", label: "用例评审" },
+    { view: "testcases", label: "用例库" },
     { view: "documents", label: "文档管理" },
-    { view: "settings", label: "\u7cfb\u7edf\u7ba1\u7406" },
+    { view: "settings", label: "系统管理" },
   ]);
+
+  const groupTitles = [...railNav.matchAll(
+    /<div\b[^>]*\bclass=["'][^"']*\brail-nav-group-title\b[^"']*["'][^>]*>\s*([^<]+?)\s*<\/div>/gi,
+  )].map((match) => match[1].trim());
+  assert.deepEqual(groupTitles, ["测试管理", "空间管理"]);
 });
 
 test("setView publishes body context and the six navigation hooks remain available", () => {
@@ -13220,13 +13439,13 @@ test("AI generation sidebar submits feature-aware work while the main area uses 
     ["the generator form", /<form\b[^>]*\bid=["']aiGenerateForm["']/i],
     ["the feature input", /<input\b[^>]*\bname=["']feature_name["']/i],
     ["the project dropdown", /<select\b[^>]*\bname=["']project_id["'][^>]*data-project-picker/i],
-    ["the generate button", /<button\b[^>]*\btype=["']submit["'][^>]*>\s*生成用例\s*<\/button>/i],
   ]) {
     if (!pattern.test(aiWorkSection)) {
       issues.push(`AI work section must provide ${description}`);
     }
   }
 
+  assert.equal(attributeValue(aiGenerateButton(aiWorkSection), "type"), "submit");
   for (const selector of ["aiJobStatus", "aiDraftList"]) {
     if (new RegExp(`\\bid=["']${selector}["']`, "i").test(uncommentedHtml)) {
       issues.push(`AI generation page must remove #${selector}`);
@@ -13364,7 +13583,7 @@ test("AI work generator controls follow the project child hierarchy", () => {
   );
   assert.match(
     aiWorkSection,
-    /<div class="ai-work-actions">\s*<button\b[^>]*type="submit"[^>]*>\s*生成用例\s*<\/button>/i,
+    /<div class="ai-work-actions">\s*<button\b[^>]*id="aiGenerateSubmit"[^>]*type="submit"/i,
     "the generate action must be a work-child control",
   );
 
@@ -13537,7 +13756,7 @@ test("AI generation context fields follow the active project", () => {
 test("AI context loaders ignore late results from a previously active project", async () => {
   const buildLoader = (functionName, dependencies) => {
     // Output boundaries only; production loaders own request ordering and writes.
-    dependencies.renderAIJobs ??= () => {};
+    dependencies.renderActiveCaseWorkspace ??= () => {};
     dependencies.renderBugs ??= () => {};
     dependencies.saveWorkspaceBootstrapCache ??= () => {};
     const body = extractFunctionBody(
@@ -13801,7 +14020,11 @@ test("AI generation ignores stale success and job-error responses", async () => 
       (...args) => toasts.push(args),
     );
     const toasts = [];
-    const submitButton = { disabled: false, textContent: "生成用例" };
+    const submitButton = {
+      disabled: false, textContent: "生成用例",
+      querySelector: () => null, classList: { add() {}, remove() {} },
+      setAttribute() {}, removeAttribute() {},
+    };
     const event = {
       preventDefault() {},
       currentTarget: {
@@ -13839,7 +14062,7 @@ test("AI generation ignores stale success and job-error responses", async () => 
     await pending;
     assert.equal(submitButton.disabled, false, "even a stale completion must release its original form");
     assert.equal(submitButton.textContent, "生成用例");
-    assert.deepEqual(toasts, [["正在生成用例，请稍候…"]], `${outcome}: stale A-project results must not show a toast in project B`);
+    assert.deepEqual(toasts, [["正在生成用例，请稍候…", "progress"]], `${outcome}: stale A-project results must not show a toast in project B`);
     return { state, calls };
   };
 
@@ -13872,26 +14095,28 @@ test("empty project state does not invent project or generation context defaults
   };
 
   {
-    const state = { activeProjectId: 7, projects: [{ id: 7 }] };
+    const state = { activeProjectId: 7, projects: [{ id: 7 }], projectContextRevision: 1, myWork: {}, projectReport: {} };
     const defaults = [];
     const rendered = [];
+    const cleared = [];
     const loadProjects = buildFunction(
       "loadProjects",
-      /\basync\s+function\s+loadProjects\s*\(\s*\)\s*\{/,
-      "async ()",
+      /\basync\s+function\s+loadProjects\s*\(directory\)\s*\{/,
+      "async (directory)",
       {
         state,
         api: async () => ({ projects: [] }),
-        syncProjectCreationPermission: () => {},
-        cacheProjectImages: async () => false,
-        writeStartupSnapshot: () => {},
-        localStorage: {},
+        ...projectDirectoryTestDependencies(state, cleared),
+        updateWorkbenchNotifications: items => cleared.push(["messages", items]),
         renderProjects: (projects) => rendered.push(projects),
         renderProjectScopeNavigation: () => {},
         setProjectIDDefaults: (projectID) => defaults.push(projectID),
       },
     );
     await loadProjects();
+    assert.deepEqual(cleared, [["work", null], ["report", null], ["messages", []]]);
+    assert.equal(state.myWork, null);
+    assert.equal(state.projectReport, null);
     if (state.activeProjectId !== 0) {
       issues.push(`loadProjects kept invented active project ${state.activeProjectId}`);
     }
@@ -15110,7 +15335,8 @@ test("task title and blank-space clicks take mutually exclusive edit, save, and 
   const handle = new Function(
     "elements", "toggleTaskCenterParent", "beginTaskTitleInlineEdit",
     "taskTitleInlineEdit", "saveTaskTitleInlineEdit", "saveTaskTitleInlineEditBeforeDetail", "claimTaskDetailNavigationIntent", "handleTaskDetailTrigger", "writeLog",
-    `return function handleTaskRowsClick(event) {${clickBody}};`,
+    `const canEditFieldValues = () => true;
+     return function handleTaskRowsClick(event) {${clickBody}};`,
   )(
     elements,
     async () => true,
@@ -15429,6 +15655,7 @@ test("task title detail transitions are invalidated by project clearing and a ne
       const renderMyWork = noop;
       const renderNotifications = noop;
       const syncAIGenerationContextFields = noop;
+      ${inlineProjectResetFixture}
       function clearProjectScopedData() {${clearProjectScopedDataBody}}
       clearProjectScopedData();
       return taskTitleDetailTransition;
@@ -15948,7 +16175,7 @@ test("task title context menu implements accessible actions and share-link resto
   );
   assert.match(
     appJs,
-    /async\s+function\s+refreshAll\s*\(\s*\)\s*\{[\s\S]{0,1800}restoreTaskDetailFromShareLink\(\)/,
+    /async\s+function\s+refreshAll\s*\([^)]*\)\s*\{[\s\S]{0,1800}restoreTaskDetailFromShareLink\(\)/,
     "the initial refresh flow must restore a linked task once data is ready",
   );
   assert.match(
@@ -17091,6 +17318,7 @@ test("task detail title save can retry after a current refresh resolves false", 
      let apiCalls = 0;
      let refreshCalls = 0;
      const state = { tasks: [{ id: 7, title: "Old title" }], taskDetail: { task: { id: 7, title: "Old title" } } };
+     ${taskDetailWritePermissionFixtureSource()}
      const document = { createElement: () => input, activeElement: input };
      const requestAnimationFrame = () => {};
      const api = async () => { apiCalls += 1; return { task: { id: 7, title: "New title" } }; };
@@ -17386,7 +17614,7 @@ test("task detail uses a semantic subtask navigation button", () => {
      const taskDetailSelectableUsers = () => [];
      const taskDetailSubtaskDraftAssignee = () => null;
      const taskDetailSubtaskDueLabel = () => "";
-     const taskDueDateIsToday = () => false;
+     const deadlineAttributes = () => "";
      const taskDeadlineBellHTML = () => '<span class="task-detail-deadline-bell"></span>';
      const renderTaskDetailSubtaskAssignee = () => "";
      const taskDetailValue = (value) => String(value || "");
@@ -17859,6 +18087,7 @@ test("task detail navigation lifecycle resets only top-level boundaries", () => 
         ${resetBody}
       }
       function renderTaskDetailDrawer(detail) { calls.renders.push(detail.task.id); }
+      ${inlineProjectResetFixture}
       function clearProjectScopedData() {${clearBody}}
       function seedTaskDetailParentNavigation(task) {${extractFunctionBody(appJs, /function\s+seedTaskDetailParentNavigation\s*\([^)]*\)\s*\{/)} }
       function openTaskDetailDrawer(task, trigger) {${openBody}}
@@ -18737,6 +18966,7 @@ test("task detail subtask title uses the shared blank-save session", async () =>
       function endTaskDetailSubtaskEditSession(taskID) {${endSubtaskSessionBody}}
       function commitTaskEditSession(reason = "outside") { calls.reasons.push(reason); ${commitSessionBody} }
       function cancelTaskEditSession() {${cancelSessionBody}}
+      ${taskDetailWritePermissionFixtureSource()}
       async function saveTaskDetailSubtaskTitle() {${titleSaver}}
       const cancel = () => { endTaskDetailSubtaskEditSession(71); resetTaskDetailSubtaskEditDraft(); renderTaskDetailDrawer(state.taskDetail); };
       beginTaskEditSession(root, { commit: saveTaskDetailSubtaskTitle, cancel });
@@ -18944,6 +19174,7 @@ test("task detail subtask field panel rerender keeps one title blur save", async
         calls.refresh += 1;
         return new Promise((resolve) => { resolveSave = resolve; });
       };
+      ${taskDetailWritePermissionFixtureSource()}
       async function saveTaskDetailSubtaskTitle() {${titleSaveBody}}
       const saves = [];
       const trackedTitleSave = () => {
@@ -19130,6 +19361,9 @@ test("task detail subtask saves stay scoped and serialize latest pending values"
       const beginTaskEditSession = (root, handlers) => { taskEditSession = { root, ...handlers, commitPromise: null }; };
       const endTaskEditSession = () => { taskEditSession = null; calls.endedSessions += 1; };
       const saveTaskDetailSubtaskTitle = () => true;
+      ${taskDetailWritePermissionFixtureSource()}
+      state.effectivePermissions.grants['task:assign'] = true;
+      state.effectivePermissions.grants['policy:deadline'] = true;
       function taskDetailSubtaskEditSessionIsCurrent(taskID) {${sessionCurrentBody}}
       function endTaskDetailSubtaskEditSession(taskID) {${endSubtaskSessionBody}}
       function registerTaskDetailSubtaskEditSession() {${registerSessionBody}}
@@ -19150,6 +19384,7 @@ test("task detail subtask saves stay scoped and serialize latest pending values"
       return {
         calls,
         queue: queueTaskDetailSubtaskEditSave,
+        revokeDates: () => { state.effectivePermissions.grants['policy:deadline'] = false; },
         draft: () => ({ ...taskDetailSubtaskEditDraft }),
         release: (index, error = null, result = undefined) => error ? releases[index]?.reject(error) : releases[index]?.resolve(result),
         waitForPatches,
@@ -19177,6 +19412,9 @@ test("task detail subtask saves stay scoped and serialize latest pending values"
   )(contextBody, queueBody, drainBody, registerSessionBody, sessionCurrentBody, endSubtaskSessionBody, synchronizeResultBody);
 
   const invalidHarness = createQueueHarness();
+  invalidHarness.revokeDates();
+  assert.equal(await invalidHarness.queue("due_date", "2026-08-23"), false);
+  assert.equal(invalidHarness.calls.patches.length, 0);
   assert.equal(await invalidHarness.queue("bogus", "value"), false,
     "an unsupported field must resolve false without starting the drain");
   invalidHarness.closeDrawer();
@@ -19230,6 +19468,15 @@ test("task detail subtask saves stay scoped and serialize latest pending values"
     "an accepted pending save that expires before PATCH must make the shared drain false");
   assert.equal(pendingStaleHarness.calls.patches.length, 1,
     "the expired pending save must not issue a PATCH");
+
+  const revokedHarness = createQueueHarness();
+  const assigneeSave = revokedHarness.queue("assignee_id", 9);
+  await revokedHarness.waitForPatches(1);
+  const queuedDate = revokedHarness.queue("due_date", "2026-08-23");
+  revokedHarness.revokeDates();
+  revokedHarness.release(0);
+  assert.deepEqual(await Promise.all([assigneeSave, queuedDate]), [false, false]);
+  assert.deepEqual(revokedHarness.calls.patches.map(call => call.options.body), [{assignee_id: 9}]);
 
   const latestHarness = createQueueHarness();
   const firstAssignee = latestHarness.queue("assignee_id", 4);
@@ -20434,34 +20681,24 @@ test("task detail comment composer expands inline without losing its draft", () 
   );
 });
 
-test("task subtask due-today marker follows the local calendar day", () => {
-  const predicateBody = extractFunctionBody(
-    appJs,
-    /function\s+taskDueDateIsToday\(\s*dueDate\s*,\s*now\s*=\s*new Date\(\)\s*\)\s*\{/,
-  );
-  assert.notEqual(predicateBody, "", "deadline coloring needs one local-calendar-day predicate");
-  if (!predicateBody) return;
-  const taskDueDateIsToday = new Function(
-    "dueDate",
-    "now",
-    `return (function taskDueDateIsToday(dueDate, now = new Date()) {${predicateBody}})(dueDate, now);`,
-  );
-  const localNoon = new Date(2026, 7, 15, 12, 0, 0);
-  assert.equal(taskDueDateIsToday("2026-08-15", localNoon), true);
-  assert.equal(taskDueDateIsToday("2026-08-15T23:59:59+08:00", localNoon), true);
-  assert.equal(taskDueDateIsToday("2026-08-14", localNoon), false);
-  assert.equal(taskDueDateIsToday("2026-08-16", localNoon), false);
-  assert.equal(taskDueDateIsToday("", localNoon), false);
-
+test("subtasks use the shared overdue color only after the deadline", () => {
+  const attributes = deadlineAttributesFixture();
+  const task = { due_date: "2026-08-15", status: "fixed" };
+  assert.equal(attributes("task", task), 'data-deadline-date="2026-08-15"');
+  assert.equal(attributes("task", {dueDate: task.due_date}), attributes("task", task));
+  assert.equal(attributes("task", {}), "");
+  for (const stage of ["done", "closed", "cancelled"]) assert.equal(attributes("task", task, stage), "");
   const subtask = extractFunctionBody(appJs, /function renderTaskDetailSubtaskComposer\([^)]*\)\s*\{/);
-  assert.match(subtask, /taskDueDateIsToday\(dueDate\)[\s\S]*?is-due-today/);
+  assert.match(subtask, /deadlineAttributes\(["']task["'],\s*subtask\b/);
+  assert.doesNotMatch(subtask, /taskDueDateIsToday|is-due-today|已逾期/);
   const baseRule = uncommentedSystemCss.match(/\.task-detail-subtask-due\s*\{([^}]*)\}/)?.[1] || "";
   assert.notEqual(baseRule, "", "the task-detail deadline needs a base style rule");
-  assert.doesNotMatch(baseRule, /color\s*:\s*#E5544D/i, "the base deadline color must not be red");
+  assert.doesNotMatch(baseRule, /color\s*:\s*(?:#E5544D|var\(--ui-danger\))/i, "the base deadline color must not be red");
+  assert.doesNotMatch(uncommentedSystemCss, /\.task-detail-subtask-due\.is-due-today\b/);
   assert.match(
-    uncommentedSystemCss,
-    /\.task-detail-subtask-due\.is-due-today\s*\{[^}]*color\s*:\s*#E5544D/i,
-    "the red deadline color must be scoped to today's modifier",
+    stripCssComments(readFrontendFile("styles-mac-colors.css")),
+    /\[data-deadline-date\]\.is-overdue[^{]*\{[^}]*color\s*:\s*var\(--ui-danger\)/,
+    "the shared overdue marker must use the danger text color",
   );
 });
 
@@ -20473,7 +20710,7 @@ test("task subtask deadline bell follows the date color", () => {
   assert.match(renderBell(7), /global-date-panel-reminder-icon/);
   const subtask = extractFunctionBody(appJs, /function\s+renderTaskDetailSubtaskComposer\([^)]*\)\s*\{/);
   assert.match(subtask, /taskDeadlineBellHTML\(subtask\.id\)/);
-  assert.match(subtask, /taskDueDateIsToday\(dueDate\)/);
+  assert.match(subtask, /deadlineAttributes\(["']task["'],\s*subtask\b/);
   const bellStyles = declarationsForExactSelector(uncommentedSystemCss, '.task-detail-deadline-bell');
   assert.ok(bellStyles.some(rule => declarationValue(rule,'display') === 'inline-grid'));
   assert.match(uncommentedSystemCss, /\.task-detail-deadline-bell\s+svg\s*\{[^}]*stroke\s*:\s*currentColor/i);
@@ -20526,9 +20763,9 @@ test("task center cached activity renders synchronously and network tasks start 
   assert.equal(calls.length,names.length,'one failed secondary request must not prevent the remaining work');
   assert.deepEqual(errors,['member denied']);
   const count=calls.length;await run({projectID:7,isCurrent:()=>false});assert.equal(calls.length,count);
-  const refresh=extractFunctionBody(appJs,/async\s+function\s+refreshAll\(\)\s*\{/);
-  assert.ok(refresh.indexOf('loadTasks(immediateContext)')<refresh.indexOf('await projectsRequest'));
-  assert.ok(refresh.indexOf('loadBugs(immediateContext)')<refresh.indexOf('await projectsRequest'));
+  const refresh=extractFunctionBody(appJs,/async\s+function\s+refreshAll\([^)]*\)\s*\{/);
+  assert.match(refresh,/await projectsRequest[\s\S]*?if \(!current\) return;[\s\S]*?refreshProjectWork\(currentContext/);
+  assert.doesNotMatch(refresh,/load(?:Tasks|Bugs)\(/);
   assert.doesNotMatch(refresh,/await\s+usersRequest\s*;/);
 });
 
@@ -21996,7 +22233,8 @@ test("task table save functions report real validation, no-change, API success, 
       "renderTaskDetailDrawer",
       "saveTaskCenterBootstrapCache",
       "writeLog",
-      `return async function saveTaskTitleInlineEdit(input) {${titleSaveBody}};`,
+      `${taskDetailWritePermissionFixtureSource()}
+       return async function saveTaskTitleInlineEdit(input) {${titleSaveBody}};`,
     )(
       draft,
       {},
@@ -22017,6 +22255,7 @@ test("task table save functions report real validation, no-change, API success, 
   const titleInput = (value) => ({
     value,
     dataset: { taskId: "5" },
+    isConnected: true,
     disabled: false,
     setAttribute() {},
     focus() {},
@@ -22119,6 +22358,7 @@ test("stale task table saves never clear or refocus a newer edit session", async
         let taskTitleInlineEdit = { taskID: 1, value: "A", saving: false };
         let taskEditSession = { name: "A" };
         const state = { tasks: [{ id: 1, title: "A" }], taskBoard: [], taskDetail: null };
+        ${taskDetailWritePermissionFixtureSource()}
         let renders = 0;
         let focuses = 0;
         function mergeTaskCenterTask(task, updatedTask) { return Number(task?.id) === Number(updatedTask?.id) ? { ...task, ...updatedTask } : task; }
@@ -22168,6 +22408,7 @@ test("stale task table saves never clear or refocus a newer edit session", async
         let renders = 0;
         let tableRenders = 0;
         const state = { tasks: [{ id: 1, title: "A" }], taskBoard: [], taskDetail: null };
+        ${taskDetailWritePermissionFixtureSource()}
         function mergeTaskCenterTask(task, updatedTask) { return Number(task?.id) === Number(updatedTask?.id) ? { ...task, ...updatedTask } : task; }
         function endTaskEditSession() { taskEditSession = null; }
         function renderTasks() { tableRenders += 1; }
@@ -22456,6 +22697,7 @@ test("clearing project-scoped data also clears pending parent toggle operations"
       const commitTaskEditSession = async () => true;
       const elements = { taskRows: { querySelector: () => ({ isConnected: true }) }, bugCreateModal: { hidden: true } };
       function resetTaskDetailNavigation() {${resetNavigationBody}}
+      ${inlineProjectResetFixture}
       function clearProjectScopedData() {${clearBody}}
       async function toggleTaskCenterParent(parentTaskID) {${toggleBody}}
       return {
@@ -23155,18 +23397,36 @@ test("frontend entry and transitive module assets resolve with explicit per-file
     if (/\.m?js$/.test(asset || '')) pending.push(asset);
   }
   assert.equal(entries.filter(specifier => new URL(specifier, 'https://frontend.invalid').pathname === '/app.js').length, 1);
+  const sharedOffice = stripHtmlComments(readFrontendFile("shared-office.html"));
+  for (const specifier of scriptSrcs(sharedOffice)) {
+    const asset = assertFrontendAssetReference(specifier, '/shared-office.html', versions);
+    if (/\.m?js$/.test(asset || '')) pending.push(asset);
+  }
   const visited = new Set();
   while (pending.length) {
     const sourcePath = pending.pop();
     if (visited.has(sourcePath) || sourcePath.startsWith('/vendor/')) continue;
     visited.add(sourcePath);
-    for (const specifier of staticJavaScriptImportSpecifiers(readFrontendFile(sourcePath.slice(1)))) {
+    const dynamicImports = [];
+    const imports = staticJavaScriptImportSpecifiers(readFrontendFile(sourcePath.slice(1)), dynamicImports);
+    // The lazy spreadsheet and DOCX vendor bundles are standalone third-party scripts.
+    for (const specifier of dynamicImports) {
+      if (specifier.startsWith("./vendor/")) {
+        assert.doesNotThrow(() => readFrontendFile(specifier.slice(2).split("?")[0]));
+      } else {
+        imports.push(specifier);
+      }
+    }
+    for (const specifier of imports) {
       if (!/^(?:\.{1,2}\/|\/|https?:)/.test(specifier)) continue;
       const asset = assertFrontendAssetReference(specifier, sourcePath, versions);
       if (/\.m?js$/.test(asset || '')) pending.push(asset);
     }
   }
-  for (const required of ['/global-date-panel.js', '/compact-dropdown.js', '/global-assignee-picker.js', '/field-layout-picker.js', '/bug-list-workspace.js']) {
+  for (const required of [
+    '/global-date-panel.js', '/compact-dropdown.js', '/global-assignee-picker.js', '/field-layout-picker.js',
+    '/bug-list-workspace.js', '/shared-office.js', '/document-office.js', '/document-word.js', '/document-spreadsheet.js',
+  ]) {
     assert.ok(visited.has(required), `${required} remains reachable from the application entry`);
   }
 });
@@ -23295,7 +23555,7 @@ test("bug context menu mirrors task menu interactions and restores shared bugs",
   assert.match(appJs, /function\s+bugContextMenuItems\s*\(/);
   assert.match(
     appJs,
-    /function\s+openBugContextMenu\([\s\S]{0,1800}closeTaskContextMenu\(\s*\{\s*restoreFocus:\s*false\s*\}\s*\)[\s\S]{0,1800}window\.innerWidth[\s\S]{0,600}window\.innerHeight[\s\S]{0,400}bugContextMenuItems\(\)\[0\]\?\.focus\(\)/,
+    /function\s+openBugContextMenu\([\s\S]{0,1800}closeTaskContextMenu\(\s*\{\s*restoreFocus:\s*false\s*\}\s*\)[\s\S]{0,300}firstAction = bugContextMenuItems\(\)\[0\][\s\S]{0,1800}window\.innerWidth[\s\S]{0,600}window\.innerHeight[\s\S]{0,400}firstAction\?\.focus\(\)/,
   );
   assert.match(appJs, /function\s+closeBugContextMenu\(\{\s*restoreFocus\s*=\s*true/);
   assert.match(
@@ -23490,7 +23750,7 @@ test("bug restoration rejects stale, invalid-project, and cleared responses; sha
   await share({location:{href:'https://example.test/'}}, workItemShareURL, async () => false, message => shareLogs.push(message))(7);
   assert.equal(shareLogs.length, 1, "cancellation never reports a copy");
 
-  const deleteBody = extractFunctionBody(appJs, /async\s+function\s+handleBugContextMenuAction\s*\(\s*action\s*\)\s*\{/);
+  const deleteBody = bugDeleteWithGrantedAccess();
   const deleteCalls = { close: 0, api: 0, refresh: 0, tabs: [], logs: [] };
   const deleteAction = new Function(
     "window", "api", "closeBugContextMenu", "invalidateBugShareRestore", "clearBugShareLink", "refreshProjectWork", "setTab", "writeLog",
@@ -23934,6 +24194,7 @@ test("task restoration requires its own project-switch context when a newer bug 
         };
       };
       const refreshProjectWork = async () => { invalidateTaskDetailRequest(); };
+      const refreshActiveWorkbench = () => {};
       async function switchActiveProjectProduction(projectID, options = {}) {${switchBody}}
       const switchActiveProject = async (projectID, options = {}) => {
         const context = await switchActiveProjectProduction(projectID, options);
@@ -24263,7 +24524,7 @@ test("bug viewport dismissal restores trigger focus and delete success preserves
   assert.equal(trigger.focusCalls, 1, "viewport dismissal must restore trigger focus");
   assert.deepEqual(trigger.focusOptions, [{ preventScroll: true }], "focus restoration must avoid scroll jumps");
 
-  const deleteBody = extractFunctionBody(appJs, /async\s+function\s+handleBugContextMenuAction\s*\(\s*action\s*\)\s*\{/);
+  const deleteBody = bugDeleteWithGrantedAccess();
   const invalidateBody = extractFunctionBody(appJs, /function\s+invalidateBugShareRestore\s*\(\s*bugID\s*\)\s*\{/);
   const clearBody = extractFunctionBody(appJs, /function\s+clearBugShareLink\s*\(\s*bugID\s*\)\s*\{/);
   const order = [];
@@ -24326,7 +24587,7 @@ test("bug delete invalidates pending restore immediately and commits local succe
   const restoreBody = extractFunctionBody(appJs, /async\s+function\s+restoreBugDetailFromShareLink\s*\(\{\s*force\s*=\s*false\s*\}\s*=\s*\{\s*\}\s*\)\s*\{/);
   const invalidateBody = extractFunctionBody(appJs, /function\s+invalidateBugShareRestore\s*\(\s*bugID\s*\)\s*\{/);
   const clearBody = extractFunctionBody(appJs, /function\s+clearBugShareLink\s*\(\s*bugID\s*\)\s*\{/);
-  const deleteBody = extractFunctionBody(appJs, /async\s+function\s+handleBugContextMenuAction\s*\(\s*action\s*\)\s*\{/);
+  const deleteBody = bugDeleteWithGrantedAccess();
   assert.notEqual(invalidateBody, "", "delete must expose a reusable immediate restore invalidator");
   const deferred = () => {
     let resolve;
@@ -24752,7 +25013,7 @@ test("defect table quick-create production path is removed while task quick-crea
   assert.doesNotMatch(renderBugsBody, /QuickCreate/);
   assert.doesNotMatch(applyOrderBody, /QuickCreate/);
 
-  const taskOpenBody = extractFunctionBody(appJs, /function\s+openTaskQuickCreateRow\s*\(\s*\)\s*\{/);
+  const taskOpenBody = extractFunctionBody(appJs, /function\s+openTaskQuickCreateRow\s*\([^)]*\)\s*\{/);
   const taskRenderBody = extractFunctionBody(appJs, /function\s+renderTaskQuickCreateRow\s*\(\s*visibleFieldKeys\s*\)\s*\{/);
   assert.notEqual(taskOpenBody, "", "task quick-create opener remains executable");
   assert.notEqual(taskRenderBody, "", "task quick-create renderer remains executable");
@@ -27705,7 +27966,7 @@ test("defect create owner renderer uses the shared portal without rebuilding its
     return `function ${name}(${parameters}) {${body}}`;
   };
   const escapeMarkup = value => String(value).replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
-  const actions = new Function("state", "normalizeGlobalAssigneeCandidates", "memberAvatarAttributes", "escapeHTML", "escapeAttribute", "Event", `
+  const actions = new Function("state", "normalizeGlobalAssigneeCandidates", "memberAvatarAttributes", "renderedImageSource", "escapeHTML", "escapeAttribute", "Event", `
     ${realFunction("projectIdentityUsers", "projectID = state.activeProjectId")}
     ${realFunction("globalAssigneeCandidatesForProject", "projectID")}
     ${realFunction("globalAssigneeIdentityMarkup", 'user, emptyLabel = "-空-"')}
@@ -27713,7 +27974,7 @@ test("defect create owner renderer uses the shared portal without rebuilding its
     ${realFunction("syncGlobalAssigneeFormTrigger", "form, projectID = undefined")}
     ${realFunction("globalAssigneeTriggerContext", "trigger")}
     return { sync: syncGlobalAssigneeFormTrigger, context: globalAssigneeTriggerContext };
-  `)(state, normalizeGlobalAssigneeCandidates, memberAvatarAttributes, escapeMarkup, escapeMarkup, Event);
+  `)(state, normalizeGlobalAssigneeCandidates, memberAvatarAttributes, renderedImageSource, escapeMarkup, escapeMarkup, Event);
   assert.equal(actions.sync(form), "8");
   assert.match(visibleValue.innerHTML, /&lt;鲍&amp;&quot;勃&gt;/);
   assert.doesNotMatch(visibleValue.innerHTML, /<鲍/);
@@ -29260,7 +29521,7 @@ test("defect create project change failure settlement removes foreign picker val
   ]);
   assert.deepEqual(
     { value: version.value, html: version.innerHTML, disabled: version.disabled, owner: version.dataset.bugVersionProject },
-    { value: "0", html: '<option value="0">未指定</option>', disabled: true, owner: "9" },
+    { value: "0", html: '<option value="0">-空-</option>', disabled: true, owner: "9" },
   );
   assert.deepEqual(errors, [["create", "项目上下文加载失败，请重试"]]);
   assert.deepEqual(ownerSyncCalls, [[form, 9]]);
@@ -29273,7 +29534,7 @@ test("defect create project change failure settlement removes foreign picker val
   settle("versions", 9, form);
   assert.deepEqual(assignees.map(select => select.value), ["8", "8"], "version failure keeps the already-rendered current-project members");
   assert.equal(version.value, "0");
-  assert.equal(version.innerHTML, '<option value="0">未指定</option>');
+  assert.equal(version.innerHTML, '<option value="0">-空-</option>');
   assert.equal(version.disabled, true);
   assert.deepEqual(errors, [["create", "版本加载失败，请重试"]]);
   assert.deepEqual(ownerSyncCalls, [[form, 9]], "a version-only failure must not disturb the current owner picker");
@@ -29305,6 +29566,15 @@ test("asset reference validation rejects missing files and ambiguous versions wh
     'const obj = {import: "./property.js?v=1"};',
     'function inner() { return import("./dynamic.js?v=1"); }',
   ].join('\n')), []);
+  const lazyImports = [];
+  assert.deepEqual(staticJavaScriptImportSpecifiers([
+    'const load = () => import("./editor.js?v=2");',
+    'function nested() { return import( /* lazy */ "./sheet.js?v=4"); }',
+    'const text = \'import("./example.js")\';',
+    'obj.import("./method.js"); // import("./comment.js")',
+    'import("./" + name);',
+  ].join('\n'), lazyImports), []);
+  assert.deepEqual(lazyImports, ["./editor.js?v=2", "./sheet.js?v=4"]);
   assert.equal((stripHtmlComments(html).match(/<script\b[^>]*src=["']\/app\.js\?/g) || []).length, 1);
   assertFrontendAssetReference('/app.js?v=' + html.match(/src="\/app\.js\?v=([^"]+)"/)[1]);
 });
@@ -29651,7 +29921,7 @@ test("defect inline save exposes its pending promise on the active edit", async 
   const harness = new Function(
     "bugInlineUpdateBody", "state", "api", "commitBugListWrite", "renderBugs", "bugFieldWriteVersions", "enqueueBugMutation",
     `${lateBugInlineFixtureSource()}
-     let bugTableInlineEdit = null;
+     let bugTableInlineEdit = {bugID: 1, fieldKey: 'name', saving: false};
      let bugFieldWriteSequence = 0;
      let bugMutationContextEpoch = 0;
      async function saveBugTableInlineEdit(input) {${saveBody}}
@@ -29687,7 +29957,7 @@ test("failed defect inline save restores its draft editor and focus", async () =
   const harness = new Function(
     "bugInlineUpdateBody", "state", "api", "commitBugListWrite", "renderBugs", "bugFieldWriteVersions", "enqueueBugMutation",
     `${lateBugInlineFixtureSource()}
-     let bugTableInlineEdit = null;
+     let bugTableInlineEdit = {bugID: 1, fieldKey: 'name', saving: false};
      let bugFieldWriteSequence = 0;
      let bugMutationContextEpoch = 0;
      async function saveBugTableInlineEdit(input) {${saveBody}}
@@ -30162,6 +30432,10 @@ test("attachment media cache keeps a replacement request when the cleared reques
   assert.deepEqual(revokedURLs, ["blob:replacement"]);
 });
 
+function attachmentPeopleSource() {
+  return ["projectIdentityUsers", "detailPeople", "detailPerson"].map(lateBugCurrentFunctionSource).join("\n");
+}
+
 test("defect detail media attachments render thumbnails and open image or video previews", () => {
   const kindBody = extractFunctionBody(appJs, /function\s+attachmentMediaKind\s*\(\s*attachment\s*\)\s*\{/);
   assert.notEqual(kindBody, "", "media attachments need one MIME and extension classifier");
@@ -30175,11 +30449,13 @@ test("defect detail media attachments render thumbnails and open image or video 
   const attachmentBody = extractFunctionBody(appJs, /function\s+renderBugDetailAttachment\s*\(\s*attachment\s*\)\s*\{/);
   const render = new Function(
     "state", "attachmentMediaKind", "canDeleteBugAttachment", "escapeHTML", "escapeAttribute", "formatFileSize",
-    `${lateBugCurrentFunctionSource('detailPeople')}${lateBugCurrentFunctionSource('detailPerson')}
+    `${attachmentPeopleSource()}
      return function renderBugDetailAttachment(attachment) {${attachmentBody}}`,
-  )({ users: [] }, mediaKind, () => true, String, String, () => "1 KB");
-  const imageMarkup = render({ id: 31, file_name: "proof.png", content_type: "image/png" });
+  )({ activeProjectId: 4, projects: [{ id: 4, members: [{ user_id: 9, display_name: "上传者" }] }] },
+    mediaKind, () => true, String, String, () => "1 KB");
+  const imageMarkup = render({ id: 31, uploaded_by: 9, file_name: "proof.png", content_type: "image/png" });
   const videoMarkup = render({ id: 32, file_name: "flow.mp4", content_type: "video/mp4" });
+  assert.match(imageMarkup, /bug-detail-attachment-uploader">上传者</);
   assert.match(imageMarkup, /data-bug-detail-attachment-preview[^>]*data-media-kind="image"/);
   assert.match(videoMarkup, /data-bug-detail-attachment-preview[^>]*data-media-kind="video"/);
   assert.match(videoMarkup, /bug-detail-attachment-play/);
@@ -30221,8 +30497,7 @@ test("task detail media attachments render thumbnails and route preview lifecycl
   assert.match(renderBody, /attachmentMediaKind\s*\(/, "task attachments must use the shared classifier");
   const renderWithPermission = allowed => new Function(
     "attachmentMediaKind", "canDeleteTaskAttachment", "escapeHTML", "escapeAttribute", "state", "formatDateTime",
-    `const projectIdentityUsers = () => state.users;
-     ${lateBugCurrentFunctionSource('detailPeople')}${lateBugCurrentFunctionSource('detailPerson')}
+    `${attachmentPeopleSource()}
      return function renderTaskDetailAttachment(attachment, task) {${renderBody}}`,
   )(mediaKind, () => allowed, String, String, {users:[]}, String);
   const fixtures = {
@@ -30550,7 +30825,7 @@ test("defect attachment delete controls project backend permissions in render an
   const mediaKind = new Function(`return function attachmentMediaKind(attachment) {${kindBody}}`)();
   const render = allowed => new Function(
     "state", "attachmentMediaKind", "canDeleteBugAttachment", "escapeHTML", "escapeAttribute", "formatFileSize",
-    `${lateBugCurrentFunctionSource('detailPeople')}${lateBugCurrentFunctionSource('detailPerson')}
+    `${attachmentPeopleSource()}
      return function renderBugDetailAttachment(attachment) {${renderBody}}`,
   )({ users: [] }, mediaKind, () => allowed, String, String, () => "1 KB")({ id: 31, uploaded_by: 9, file_name: "proof.txt", file_size: 1000 });
   assert.doesNotMatch(render(false), /data-bug-detail-attachment-delete/, "unauthorized users must not see a delete control");
@@ -31211,6 +31486,8 @@ function lateBugInlineFixtureSource() {
 
 function assigneeRenderEffectsFixtureSource() {
   return `state.assigneeRenderEffects = [];
+    const canEditFieldValues = () => true;
+    const canProjectAction = code => ['task:assign', 'bug:assign'].includes(code);
     function renderTasks(tasks) {state.assigneeRenderEffects.push(['tasks', structuredClone(tasks)]);}
     function renderBugs(bugs) {state.assigneeRenderEffects.push(['bugs', structuredClone(bugs)]);}
     function saveWorkspaceBootstrapCache() {state.assigneeRenderEffects.push(['cache']);}
@@ -31309,20 +31586,55 @@ test("member loading records project ownership only for current success and clea
   assert.match(clearBody, /state\.members\s*=\s*\[\];\s*state\.membersProjectID\s*=\s*0;/);
 });
 
+function projectDirectoryTestDependencies(state, cleared = []) {
+  const noop = () => {};
+  return {
+    clearProjectScopedData() {
+      Object.assign(state, {
+        myWork: null, projectReport: null, members: [], membersProjectID: 0,
+        projectMemberUsers: [], projectMemberUsersActorID: 0,
+      });
+      cleared.push(["work", null], ["report", null]);
+    },
+    renderUsers: noop,
+    hydrateWorkspaceBootstrapCache: () => false,
+    hydrateTaskCenterBootstrapCache: noop,
+    readStoredValue: () => null,
+    currentDocumentTreePreferences: () => ({key:'test-documents'}),
+    preferredProjectID: () => 0,
+    loadNotificationSettings: noop,
+    loadAdvancedNotificationSettings: noop,
+    refreshNotificationBell: noop,
+    syncProjectCreationPermission: noop,
+    cacheProjectImages: async () => false,
+    writeStartupSnapshot: noop,
+    localStorage: {},
+    renderMyWork: noop,
+    renderProjectReport: noop,
+    updateWorkbenchNotifications: noop,
+    refreshActiveWorkbench: noop,
+    document: { body: { classList: { remove: noop } } },
+    bugListWorkspace: { syncAddButton: noop },
+  };
+}
+
 test("logout and project-directory retargeting clear loaded member ownership provenance", async () => {
   const logoutBody = extractFunctionBody(
     appJs,
     /on\(elements\.logoutButton,\s*"click",\s*\(\)\s*=>\s*\{/,
   );
+  const clearAccount = extractFunctionBody(appJs, /function\s+clearAccountWorkspace\s*\(\s*\)\s*\{/);
+  assert.match(logoutBody, /clearAccountWorkspace\(\)/);
+  assert.match(clearAccount, /clearProjectScopedData\(\)/);
   assert.match(
-    logoutBody,
+    extractFunctionBody(appJs, /function\s+clearProjectScopedData\s*\(\s*\)\s*\{/),
     /state\.members\s*=\s*\[\];\s*state\.membersProjectID\s*=\s*0;/,
     "logout must not leave unscoped rows attributable to the prior account project",
   );
 
   const loadProjectsBody = extractFunctionBody(
     appJs,
-    /async\s+function\s+loadProjects\s*\(\s*\)\s*\{/,
+    /async\s+function\s+loadProjects\s*\(directory\)\s*\{/,
   );
   assert.notEqual(loadProjectsBody, "");
   const state = {
@@ -31332,36 +31644,42 @@ test("logout and project-directory retargeting clear loaded member ownership pro
     projects: [{ id: 7 }],
     members: [{ user_id: 3 }],
     membersProjectID: 7,
+    projectMemberUsers: [{ id: 3 }],
+    projectMemberUsersActorID: 5,
   };
   let projects = [];
-  const loadProjects = new Function(
-    "state", "api", "renderProjects", "renderProjectScopeNavigation", "setProjectIDDefaults",
-    `const syncProjectCreationPermission = () => {};
-     const cacheProjectImages = async () => false;
-     const writeStartupSnapshot = () => {};
-     const localStorage = {};
-     return async function loadProjects() {${loadProjectsBody}}`,
-  )(
+  const dependencies = {
+    ...projectDirectoryTestDependencies(state),
     state,
-    async () => ({ projects }),
-    () => {},
-    () => {},
-    () => {},
-  );
+    api: async () => ({ projects }),
+    renderProjects: () => {},
+    renderProjectScopeNavigation: () => {},
+    setProjectIDDefaults: () => {},
+  };
+  const loadProjects = new Function(
+    ...Object.keys(dependencies),
+    `return async function loadProjects(directory) {${loadProjectsBody}}`,
+  )(...Object.values(dependencies));
 
   await loadProjects();
   assert.equal(state.activeProjectId, 0);
   assert.deepEqual(state.members, []);
   assert.equal(state.membersProjectID, 0);
+  assert.deepEqual(state.projectMemberUsers, []);
+  assert.equal(state.projectMemberUsersActorID, 0);
 
   state.activeProjectId = 7;
   state.members = [{ user_id: 4 }];
   state.membersProjectID = 7;
+  state.projectMemberUsers = [{ id: 4 }];
+  state.projectMemberUsersActorID = 5;
   projects = [{ id: 8 }];
   await loadProjects();
   assert.equal(state.activeProjectId, 8);
   assert.deepEqual(state.members, [], "switching to the first available project clears rows loaded for the old project");
   assert.equal(state.membersProjectID, 0);
+  assert.deepEqual(state.projectMemberUsers, []);
+  assert.equal(state.projectMemberUsersActorID, 0);
 });
 
 test("global assignee form synchronization updates only identity data and preserves aria state", () => {
@@ -31382,9 +31700,9 @@ test("global assignee form synchronization updates only identity data and preser
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;");
   const identity = new Function(
-    "escapeHTML", "escapeAttribute", "memberAvatarAttributes",
+    "escapeHTML", "escapeAttribute", "memberAvatarAttributes", "renderedImageSource",
     `return function globalAssigneeIdentityMarkup(user, emptyLabel = "-空-") {${identityBody}}`,
-  )(escapeMarkup, escapeMarkup, () => "");
+  )(escapeMarkup, escapeMarkup, memberAvatarAttributes, renderedImageSource);
   assert.match(identity(null), /global-assignee-trigger__avatar[\s\S]*?global-assignee-trigger__name[^>]*>-空-/);
   assert.match(identity({ id: 2, name: "<鲍勃>", avatarURL: 'x" onerror="bad' }), /&lt;鲍勃&gt;/);
   assert.doesNotMatch(identity({ id: 2, name: "<鲍勃>", avatarURL: 'x" onerror="bad' }), /src="x" onerror=/);
@@ -32053,10 +32371,15 @@ test("defect list and detail assignees render stable global picker triggers whil
   assert.doesNotMatch(createdBy, /data-global-assignee-trigger/);
 
   const editorBody = extractFunctionBody(appJs, /function\s+renderBugDetailEditor\s*\([^)]*\)\s*\{/);
+  assert.ok(editorBody);
   assert.doesNotMatch(editorBody, /field\s*===\s*["']assignee_id["']/);
-  const startBody = extractFunctionBody(appJs, /function\s+startBugDetailEditor\s*\(\s*field\s*\)\s*\{/);
-  assert.match(startBody, /field\s*===\s*["']assignee_id["']/);
+  const startEditor = new Function(
+    "state", "bugDetailFieldIsReadOnly", "bugDetailSavingFields",
+    `${lateBugCurrentFunctionSource("startBugDetailEditor")} return startBugDetailEditor;`,
+  )({ bugDetail: { bug: { id: 41, project_id: 7 } } }, () => false, new Set());
+  assert.equal(startEditor("assignee_id", {}), false, "only the global assignee picker may edit the assignee");
   const outsideBody = extractFunctionBody(appJs, /function\s+handleBugDetailPickerOutsidePointerdown\s*\([^)]*\)\s*\{/);
+  assert.ok(outsideBody);
   assert.doesNotMatch(outsideBody, /["']assignee_id["']/);
 });
 
@@ -32131,7 +32454,7 @@ test("global defect assignee synchronization mutates matching trigger identity i
 });
 
 test("saving a global defect assignee updates list board detail and refreshes membership without replacing the detail drawer", async () => {
-  const saveBody = extractFunctionBody(appJs, /async\s+function\s+saveGlobalBugAssignee\s*\(\s*bugID\s*,\s*nextID\s*\)\s*\{/);
+  const saveBody = extractFunctionBody(appJs, /async\s+function\s+saveGlobalBugAssignee\s*\(\s*bugID\s*,\s*nextID\s*,\s*signal\s*\)\s*\{/);
   assert.notEqual(saveBody, "");
   assert.doesNotMatch(saveBody, /renderBugDetailDrawer/);
   assert.match(saveBody, /renderBugs\(state\.bugs\)/);
@@ -32148,7 +32471,7 @@ test("saving a global defect assignee updates list board detail and refreshes me
     `let bugFieldWriteSequence = 0;
      let bugMutationContextEpoch = 0;
      ${assigneeRenderEffectsFixtureSource()}
-     return async function saveGlobalBugAssignee(bugID, nextID) {${saveBody}}`,
+     return async function saveGlobalBugAssignee(bugID, nextID, signal) {${saveBody}}`,
   )(
     state,
     async (...args) => { apiCalls.push(args); return { bug: { id: 41, project_id: 7, assignee_id: 9, serverOnly: true } }; },
@@ -32173,7 +32496,7 @@ test("saving a global defect assignee updates list board detail and refreshes me
 });
 
 test("global defect assignee failures and both response orders preserve the latest requested value", async () => {
-  const saveBody = extractFunctionBody(appJs, /async\s+function\s+saveGlobalBugAssignee\s*\(\s*bugID\s*,\s*nextID\s*\)\s*\{/);
+  const saveBody = extractFunctionBody(appJs, /async\s+function\s+saveGlobalBugAssignee\s*\(\s*bugID\s*,\s*nextID\s*,\s*signal\s*\)\s*\{/);
   assert.notEqual(saveBody, "");
   const deferred = () => {
     let resolve;
@@ -32194,7 +32517,7 @@ test("global defect assignee failures and both response orders preserve the late
     `let bugFieldWriteSequence = 0;
      let bugMutationContextEpoch = 0;
      ${assigneeRenderEffectsFixtureSource()}
-     return async function saveGlobalBugAssignee(bugID, nextID) {${saveBody}}`,
+     return async function saveGlobalBugAssignee(bugID, nextID, signal) {${saveBody}}`,
   )(
     state,
     () => { const gate = deferred(); requests.push(gate); return gate.promise; },
@@ -32249,7 +32572,7 @@ test("global defect assignee failures and both response orders preserve the late
 });
 
 test("a stale cross-project defect assignee response cannot mutate the new project or invalidate its list load", async () => {
-  const saveBody = extractFunctionBody(appJs, /async\s+function\s+saveGlobalBugAssignee\s*\(\s*bugID\s*,\s*nextID\s*\)\s*\{/);
+  const saveBody = extractFunctionBody(appJs, /async\s+function\s+saveGlobalBugAssignee\s*\(\s*bugID\s*,\s*nextID\s*,\s*signal\s*\)\s*\{/);
   const deferred = () => {
     let resolve;
     const promise = new Promise(onResolve => { resolve = onResolve; });
@@ -32270,7 +32593,7 @@ test("a stale cross-project defect assignee response cannot mutate the new proje
     `let bugFieldWriteSequence = 0;
      let bugMutationContextEpoch = 0;
      ${assigneeRenderEffectsFixtureSource()}
-     return async function saveGlobalBugAssignee(bugID, nextID) {${saveBody}}`,
+     return async function saveGlobalBugAssignee(bugID, nextID, signal) {${saveBody}}`,
   )(
     state,
     () => { const gate = deferred(); requests.push(gate); return gate.promise; },
@@ -32328,7 +32651,7 @@ test("a defect detail field response cannot overwrite a newer global assignee", 
 });
 
 test("a global assignee response commits only assignee and preserves a newer detail field", async () => {
-  const saveBody = extractFunctionBody(appJs, /async\s+function\s+saveGlobalBugAssignee\s*\(\s*bugID\s*,\s*nextID\s*\)\s*\{/);
+  const saveBody = extractFunctionBody(appJs, /async\s+function\s+saveGlobalBugAssignee\s*\(\s*bugID\s*,\s*nextID\s*,\s*signal\s*\)\s*\{/);
   let resolveRequest;
   const request = new Promise(resolve => { resolveRequest = resolve; });
   const state = {
@@ -32342,7 +32665,7 @@ test("a global assignee response commits only assignee and preserves a newer det
     `let bugFieldWriteSequence = 0;
      let bugMutationContextEpoch = 0;
      ${assigneeRenderEffectsFixtureSource()}
-     return async function saveGlobalBugAssignee(bugID, nextID) {${saveBody}}`,
+     return async function saveGlobalBugAssignee(bugID, nextID, signal) {${saveBody}}`,
   )(
     state, () => request,
     id => state.bugs.find(bug => Number(bug.id) === Number(id)) || null,
@@ -32373,7 +32696,7 @@ test("a list field response and payload cannot overwrite a newer global assignee
     "bugInlineUpdateBody", "state", "api", "commitBugListWrite", "renderBugs", "bugFieldWriteVersions", "enqueueBugMutation",
     `${assigneePermissionFixtureSource([1])}
      const bugListWorkspace = {reveal(bug) {state.revealedBug = bug;}};
-     let bugTableInlineEdit = null;
+     let bugTableInlineEdit = {bugID: 41, fieldKey: 'priority', saving: false};
      let bugFieldWriteSequence = 0;
      let bugMutationContextEpoch = 0;
      async function saveBugTableInlineEdit(input) {${saveBody}}
@@ -32559,14 +32882,16 @@ test("every defect mutation entry uses the shared queue and lifecycle boundaries
   assert.match(resetOwnership, /bugMutationContextEpoch\s*\+=\s*1/);
   assert.match(resetOwnership, /bugFieldWriteVersions\.clear\s*\(\s*\)/);
   const logoutHandler = appJs.match(/on\(elements\.logoutButton,[\s\S]*?\n\}\);/)?.[0] || "";
-  assert.match(logoutHandler, /resetBugMutationOwnership\s*\(\s*\)/);
+  assert.match(logoutHandler, /clearAccountWorkspace\(\)/);
+  const clearAccount = extractFunctionBody(appJs, /function\s+clearAccountWorkspace\s*\(\s*\)\s*\{/);
+  assert.match(clearAccount, /clearProjectScopedData\(\)/);
 });
 test("defect detail copies the complete task comment composer into the main panel", () => {
   const renderBody = extractFunctionBody(appJs, /function\s+renderBugDetailDrawer\s*\([^)]*\)\s*\{/);
   assert.match(renderBody, /const\s+comments\s*=\s*Array\.isArray\(detail\?\.comments\)/);
-  assert.match(renderBody, /bug-detail-main[\s\S]*?bug-detail-comments[\s\S]*?data-bug-detail-comment-form/);
-  assert.match(renderBody, /data-bug-detail-comment-file-input[\s\S]*?data-bug-detail-comment-image-input[\s\S]*?placeholder="输入评论"/);
-  assert.match(renderBody, /renderBugDetailCommentTools\(\)[\s\S]*?task-detail-comment-submit/);
+  assert.match(renderBody, /bug-detail-main[\s\S]*?data-detail-followers[\s\S]*?bug-detail-comments[\s\S]*?data-bug-detail-comment-form/);
+  assert.match(renderBody, /data-bug-detail-comment-file-input[\s\S]*?data-bug-detail-comment-image-input[\s\S]*?placeholder="\$\{escapeHTML\(commentPlaceholder\)\}"/);
+  assert.match(renderBody, /renderBugDetailCommentTools\(\)[\s\S]*?commentSubmitMarkup/);
   assert.match(appJs, /\/api\/v1\/bugs\/\$\{snapshot\.bugID\}\/comments/);
   assert.match(appJs, /function\s+renderBugDetailComment\s*\(\s*comment\s*\)/);
   assert.match(appJs, /function\s+renderBugDetailCommentAttachments\s*\(\s*comment\s*\)/);

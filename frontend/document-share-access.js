@@ -1,4 +1,4 @@
-import {copyShareLink} from './work-item-share.js?v=2';
+import {copyShareLink} from './work-item-share.js?v=3';
 
 const scopes = {off:'仅受邀成员可访问', public:'互联网获得链接的人'};
 const roles = {reader:'可阅读', editor:'可编辑'};
@@ -26,11 +26,11 @@ export function documentLinkURL(shareURL, settings) {
 
 export function mountShareAccess({dialog, link, linkPath, shareURL, request, canManage, signal, paragraph}) {
   const get = key => dialog.querySelector('[data-' + key + ']');
-  const scope = get('scope'), role = get('role'), password = get('password'), secureLink = get('secure-link');
+  const scope = get('scope'), role = get('role'), password = get('password');
   const menu = get('access-menu'), form = get('password-form'), input = form.elements.password;
   const message = get('access-error');
   let state = {role:'off', has_password:false};
-  let pending = false, ready = false, opener, passwordOpener;
+  let pending = false, ready = false, opener;
 
   function closeMenu(restoreFocus = false) {
     if (!opener) return;
@@ -47,7 +47,6 @@ export function mountShareAccess({dialog, link, linkPath, shareURL, request, can
     input.setCustomValidity('');
     get('password-status').textContent = '';
     password.setAttribute('aria-expanded','false');
-    secureLink.setAttribute('aria-expanded','false');
   }
   function render() {
     const isPublic = state.role in roles;
@@ -63,9 +62,7 @@ export function mountShareAccess({dialog, link, linkPath, shareURL, request, can
     get('scope-note').textContent = isPublic ? scopes.public + roles[state.role]
       : paragraph ? '链接定位到此段落，协作者权限适用于整份文档。' : '仅受邀成员可通过链接访问';
     link.value = documentLinkURL(shareURL, state);
-    for (const button of dialog.querySelectorAll('.share-link-buttons button')) button.disabled = pending || (!!linkPath && !ready);
-    secureLink.hidden = password.hidden;
-    secureLink.disabled = password.disabled;
+    get('copy').disabled = pending || (!!linkPath && !ready);
     for (const control of form.elements) control.disabled = pending;
   }
   async function sync(change) {
@@ -136,7 +133,7 @@ export function mountShareAccess({dialog, link, linkPath, shareURL, request, can
   function presentPassword(editing) {
     form.querySelector('textarea')?.remove();
     form.hidden = false;
-    for (const button of [password, secureLink]) button.setAttribute('aria-expanded', 'true');
+    password.setAttribute('aria-expanded', 'true');
     get('edit-password').hidden = editing;
     get('copy-password').hidden = editing || !state.password;
     get('generate-password').hidden = get('save-password').hidden = !editing;
@@ -174,20 +171,19 @@ export function mountShareAccess({dialog, link, linkPath, shareURL, request, can
   async function savePassword(value) {
     if (!await sync({password:value}) || signal.aborted) return;
     if (!state.password) state.password = value;
-    if (dialog.querySelector('[data-link]').hidden) return;
+    if (get('link-settings').hidden) return;
     presentPassword(false);
     await copyPassword();
   }
-  async function openPassword(event) {
+  async function openPassword() {
     closeMenu();
-    passwordOpener = event.currentTarget;
     if (!form.hidden) {closeForm();return;}
     if (state.has_password) {
       presentPassword(!state.password);
       if (!state.password) get('password-status').textContent = '原密码无法显示。可设置新密码后复制链接与密码。';
     } else await savePassword(generatePassword());
   }
-  password.onclick = secureLink.onclick = openPassword;
+  password.onclick = openPassword;
   input.oninput = validatePassword;
   get('edit-password').onclick = () => presentPassword(true);
   get('generate-password').onclick = () => {input.value = generatePassword();validatePassword();input.focus();input.select();};
@@ -198,7 +194,7 @@ export function mountShareAccess({dialog, link, linkPath, shareURL, request, can
     validatePassword();
     if (form.reportValidity()) void savePassword(input.value);
   };
-  get('cancel-password').onclick = () => {closeForm();passwordOpener?.focus();};
+  get('cancel-password').onclick = () => {closeForm();password.focus();};
   get('disable-password').onclick = () => void sync({password:''});
   get('reload-link').onclick = () => void sync();
   render();
@@ -206,7 +202,7 @@ export function mountShareAccess({dialog, link, linkPath, shareURL, request, can
     load: () => sync(),
     dismiss() {
       if (opener) {closeMenu(true);return true;}
-      if (!form.hidden) {closeForm();passwordOpener?.focus();return true;}
+      if (!form.hidden) {closeForm();password.focus();return true;}
       return false;
     },
     reset() {closeMenu();closeForm();}

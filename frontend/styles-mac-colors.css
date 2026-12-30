@@ -63,7 +63,8 @@ body.ui-a-theme .side-panel { background:var(--ui-context-surface); border-color
 body.ui-a-theme .side-brand, body.ui-a-theme .workspace-header { background:var(--bg-surface); border-color:var(--border-subtle); }
 body.ui-a-theme :is(.menu-item,.project-item,.document-folder-nav-row,.document-child-row):hover { background-color:var(--bg-surface-hover); }
 body.ui-a-theme :is(.menu-item,.project-item,.document-folder-nav-row,.document-child-row).active { color:var(--accent-text); background-color:var(--accent-subtle); }
-body.ui-a-theme .project-scope-section > .menu-item + .menu-item { margin-top:2px; }
+body.ui-a-theme .dashboard-widget-tabs > .menu-item + .menu-item,
+body.ui-a-theme .project-scope-section > .menu-item + .menu-item { margin-top:var(--ui-sidebar-row-gap); }
 body.ui-a-theme .table-wrap th,
 body.ui-a-theme #documentsView .document-content-table th { background:var(--ui-table-heading); color:var(--ui-table-heading-text); border-color:var(--ui-shell-border); }
 body.ui-a-theme .table-wrap td { background:var(--ui-surface); color:var(--ui-table-text); border-color:var(--ui-table-border); }
@@ -297,13 +298,8 @@ body.ui-a-theme :is(.compact-dropdown__option, .compact-dropdown__trigger)[data-
   color:var(--ui-priority-lowest-text) !important;
 }
 
-body.ui-a-theme #bugsView .bug-table-inline-editable[data-deadline-date].is-overdue {
-  color:var(--ui-danger);
-}
-
-body.ui-a-theme #tasksView [data-deadline-date].is-overdue,
-body.ui-a-theme #taskDetailDrawer [data-deadline-date].is-overdue {
-  color:var(--ui-danger);
+body.ui-a-theme [data-deadline-date].is-overdue {
+  color:var(--ui-danger) !important;
 }
 
 
@@ -354,6 +350,7 @@ body.ui-a-theme [data-bug-create-tone="p4"] {
 }
 /* Unified personal inbox. */
 body.ui-a-theme .dashboard-todo { padding: 16px 0; min-width: 0; }
+body.ui-a-theme .dashboard-todo > [data-todo-content] { container-type:inline-size; }
 body.ui-a-theme .todo-stats { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:16px; }
 .todo-detail-heading { margin:0 0 12px; font-size:15px; }
 body.ui-a-theme .todo-table-wrap { overflow:auto; }
@@ -396,16 +393,34 @@ body.ui-a-theme :is(#instrumentActivity, #taskActivityTimeline, #bugActivityTime
 body.ui-a-theme :is(#instrumentActivity, #taskActivityTimeline, #bugActivityTimeline) .task-activity-day { grid-template-columns:100px minmax(0,1fr); }
 body.ui-a-theme :is(#instrumentActivity, #taskActivityTimeline, #bugActivityTimeline) .task-activity-date strong { font-size:20px; }
 body.ui-a-theme :is(#instrumentActivity, #taskActivityTimeline, #bugActivityTimeline) .task-activity-date span { white-space:nowrap; }
-body.ui-a-theme .todo-table { width:100%; border-collapse:collapse; min-width:1080px; table-layout:fixed; }
-body.ui-a-theme .todo-table :is(th,td) { text-align:left; vertical-align:middle; padding:2px 12px; border-bottom:1px solid var(--ui-border); white-space:nowrap; }
-body.ui-a-theme .todo-table th { border-top:1px solid var(--ui-border); background:var(--ui-table-heading); color:var(--ui-table-heading-text); font-weight:700; }
-body.ui-a-theme .todo-table th:nth-child(1) { width:140px; }
-body.ui-a-theme .todo-table th:nth-child(2) { width:170px; }
-body.ui-a-theme .todo-table th:nth-child(4),
-body.ui-a-theme .todo-table th:nth-child(5) { width:180px; }
-body.ui-a-theme .todo-table th:nth-child(6) { width:210px; }
-body.ui-a-theme .todo-table td:nth-child(3) { white-space:normal; overflow-wrap:anywhere; }
-body.ui-a-theme .todo-title { display:block; border:0; background:transparent; color:var(--ui-brand); text-align:left; padding:0; cursor:pointer; line-height:1.6; overflow-wrap:anywhere; }
+/* Reserve space for short fields and give the title the remaining table width. */
+body.ui-a-theme .todo-table { width:100%; min-width:704px; border-collapse:collapse; table-layout:fixed; }
+body.ui-a-theme .todo-table :is(th,td) { text-align:left; vertical-align:middle; padding:2px 12px; border-bottom:1px solid var(--ui-border); }
+body.ui-a-theme .todo-table th { white-space:nowrap; border-top:1px solid var(--ui-border); background:var(--ui-table-heading); color:var(--ui-table-heading-text); font-weight:700; }
+body.ui-a-theme .todo-table th:nth-child(1) { width:clamp(96px,10cqi,140px); }
+body.ui-a-theme .todo-table th:nth-child(2) { width:clamp(92px,11cqi,170px); }
+body.ui-a-theme .todo-table th:nth-child(4) { width:clamp(120px,13cqi,180px); }
+body.ui-a-theme .todo-table th:nth-child(5) { width:clamp(88px,10cqi,108px); }
+body.ui-a-theme .todo-table th:nth-child(6) { width:156px; }
+body.ui-a-theme .todo-table td,
+body.ui-a-theme .todo-table .todo-title {
+  white-space:normal;
+  overflow-wrap:anywhere;
+}
+body.ui-a-theme .todo-table td:last-child { text-wrap:balance; }
+/* Only todo badges may outgrow the shared single-line tag height. */
+body.ui-a-theme .todo-table td > :is(.todo-status, .configured-field-badge, .task-priority-badge) {
+  max-width:100%;
+  height:auto;
+  white-space:normal !important;
+  overflow-wrap:anywhere;
+  line-height:1.45 !important;
+  text-wrap:balance;
+}
+body.ui-a-theme .todo-title {
+  display:block; min-width:0; max-width:100%; border:0; background:transparent;
+  color:var(--ui-brand); text-align:left; padding:0; cursor:pointer; line-height:1.6;
+}
 body.ui-a-theme .todo-title:hover { text-decoration:underline; }
 body.ui-a-theme .todo-table small { display:block; color:var(--ui-text-muted); margin-top:4px; }
 body.ui-a-theme .todo-overdue, body.ui-a-theme .todo-overdue strong { color:var(--ui-danger)!important; }
@@ -413,7 +428,22 @@ body.ui-a-theme .todo-empty { text-align:center; padding:56px 16px; color:var(--
 body.ui-a-theme .todo-empty strong { color:var(--ui-text); font-weight:500; }
 body.ui-a-theme .todo-empty button { background:white; border:1px solid var(--ui-border-strong); color:var(--ui-brand); padding:8px 16px; border-radius:6px; cursor:pointer; }
 body.ui-a-theme .dashboard-todo button:focus-visible { outline:2px solid var(--ui-brand); outline-offset:2px; }
-@media(max-width:760px) { body.ui-a-theme .todo-stats { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@container (max-width:800px) {
+  body.ui-a-theme .todo-table :is(th,td) { padding-inline:8px; }
+  body.ui-a-theme .todo-table th:nth-child(1) { width:88px; }
+  body.ui-a-theme .todo-table th:nth-child(2) { width:80px; }
+  body.ui-a-theme .todo-table th:nth-child(4) { width:108px; }
+  body.ui-a-theme .todo-table th:nth-child(5) { width:80px; }
+  body.ui-a-theme .todo-table th:nth-child(6) { width:148px; }
+  body.ui-a-theme:not(.is-login) #dashboardView .dashboard-todo .todo-stats > button { padding-inline:8px !important; }
+}
+@container (max-width:699px) {
+  body.ui-a-theme .todo-stats { grid-template-columns:repeat(3,minmax(0,1fr)); }
+}
+@container (max-width:420px) {
+  body.ui-a-theme .todo-stats { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  body.ui-a-theme .todo-stats > :last-child { grid-column:1 / -1; }
+}
 body.ui-a-theme .todo-status { display:inline-block; padding:2px 5px; border-radius:3px; background:var(--todo-status-color,#8c99ad); color:white; }
 body.ui-a-theme .todo-status.status-in-progress, body.ui-a-theme .todo-status.status-assigned { background:var(--todo-status-color,var(--ui-priority-medium)); }
 body.ui-a-theme .todo-status.status-new { background:var(--ui-priority-lowest); color:var(--ui-priority-lowest-text); }
@@ -489,6 +519,10 @@ body.ui-a-theme .global-assignee-picker__saving[hidden] { display:none; }
 .instrument-table-wrap th:nth-child(3),
 .instrument-table-wrap th:nth-child(4) { width:17%; }
 .instrument-table-wrap th:last-child { width:164px; }
+.instrument-table-wrap th.instrument-deadline { width:120px; }
+.instrument-table-wrap th.instrument-alerts { width:136px; }
+.instrument-details .instrument-table-wrap table { min-width:560px; }
+.instrument-details .instrument-table-wrap th:first-child { width:max(128px, 18%); }
 .instrument-table-wrap td { overflow-wrap:anywhere; }
 .instrument-table-wrap th,.instrument-table-wrap td { padding:12px; text-align:left; border-bottom:1px solid var(--border-subtle); }
 .instrument-table-wrap th { background:var(--bg-surface-sunken); white-space:nowrap; }
@@ -500,7 +534,8 @@ body.ui-a-theme .instrument-table-wrap thead th {
 body.ui-a-theme .instrument-table-wrap tbody tr:last-child td {
   border-bottom:1px solid var(--border-subtle);
 }
-.instrument-table-wrap button { max-width:100%; white-space:normal; overflow-wrap:anywhere; border:0; padding:0; background:transparent; color:var(--accent-text); text-align:left; }
+.instrument-table-wrap button { max-width:100%; border:0; padding:0; background:transparent; color:var(--accent-text); text-align:left; }
+body.ui-a-theme .instrument-table-wrap button[data-open] { white-space:normal; overflow-wrap:anywhere; }
 .instrument-danger { color:var(--danger-base) !important; }
 .instrument-history { max-height:200px; overflow:auto; font-size:12px; }
 .project-instrument details { margin-top:12px; font-size:12px; }
@@ -808,8 +843,14 @@ body.ui-a-theme #caseAssignmentDialog [data-result]:empty { display:none; }
 body.ui-a-theme #caseAssignmentDialog .case-assignee-field > label { margin:0; }
 body.ui-a-theme #caseAssignmentDialog .modal-close { width:28px; height:28px; padding:0; font-size:22px; line-height:1; }
 body.ui-a-theme #caseAssignmentDialog select { appearance:auto; width:100%; min-height:36px; padding:6px 12px; border:1px solid var(--ui-border); border-radius:6px; background:var(--ui-surface); color:var(--ui-text); }
-body.ui-a-theme .case-library-modules .review-module-item { min-height:42px; margin:2px 0; padding-left:34px; }
-body.ui-a-theme .case-library-modules[hidden] { display:none !important; }
+body.ui-a-theme:not(.is-testcase-review) #testCaseStructureSection > .task-tree-group:not(.task-tree-shortcuts),
+body.ui-a-theme .case-library-modules {
+  display:flex;
+  flex-direction:column;
+  gap:var(--ui-sidebar-row-gap);
+}
+body.ui-a-theme .case-library-modules .review-module-item { min-height:42px; margin:0; padding-left:34px; }
+body.ui-a-theme .case-library-modules:is([hidden], :empty) { display:none !important; }
 body.ui-a-theme :is(#deleteLibraryCases, #deleteAICases, #assignLibraryCases, #exportLibraryCases, #completeLibraryCases)[hidden] { display:none !important; }
 body.ui-a-theme #caseExecutionDialog { width:min(520px,calc(100vw - 32px)); }
 body.ui-a-theme #caseExecutionDialog section > label { display:flex; flex-direction:column; align-items:stretch; gap:8px; }
@@ -855,7 +896,7 @@ body.ui-a-theme.is-testcase-review #testCaseStructureSection .review-sidebar-slo
   flex:1 1 0;
   min-height:0;
   padding-inline-end:8px;
-  gap:2px;
+  gap:var(--ui-sidebar-row-gap);
   overflow-y:auto;
   overflow-x:hidden;
   overscroll-behavior-y:contain;

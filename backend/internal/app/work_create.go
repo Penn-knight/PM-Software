@@ -17,6 +17,22 @@ var errInvalidBugFixedFields = errors.New("invalid bug fixed fields")
 // Presence distinguishes an omitted field from an intentionally empty choice.
 type workCreateFields map[string]json.RawMessage
 
+func workCreationOption(options []domain.ProjectFieldOption, preferred string) string {
+	var first string
+	for _, option := range options {
+		if !option.Active {
+			continue
+		}
+		if option.ID == preferred {
+			return preferred
+		}
+		if first == "" {
+			first = option.ID
+		}
+	}
+	return first
+}
+
 func (fields workCreateFields) has(key string) bool {
 	_, ok := fields[key]
 	return ok

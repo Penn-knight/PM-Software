@@ -1,11 +1,11 @@
-import {openMacPrompt} from './mac-dialog.js?v=2';
+import {openMacPrompt} from './mac-dialog.js?v=4';
 import {editWordDrawing} from './document-word-drawing.js?v=2';
-import {createSheetBlock} from './document-word-sheet-block.js?v=3';
+import {createSheetBlock} from './document-word-sheet-block.js?v=6';
 import {editFormula,formulaNode} from './document-word-formula.js?v=1';
 import {createCallout} from './document-word-callout.js?v=1';
-import {teamEntries,createTeamBlock} from './document-word-team.js?v=5';
+import {teamEntries,createTeamBlock} from './document-word-team.js?v=6';
 import {widgetGroups,widgetSubmenus,createWordWidget} from './document-word-widgets.js?v=3';
-import {baseEntries,createBaseBlock} from './document-word-base.js?v=4';
+import {baseEntries,createBaseBlock} from './document-word-base.js?v=5';
 
 const basic = ['标题 1','标题 2','标题 3','有序列表','无序列表','任务','代码块','引用','高亮块','同步块','分割线','链接'];
 const common = ['任务','图片','视频或文件','表格','分栏','高亮块','同步块','按钮','公式'];

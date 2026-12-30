@@ -4,40 +4,135 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
-  <title>共享文件</title>
+  <title>共享文件 · Q-FORGE</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=20261022-deep-gold">
   <script src="/appearance.js?v=2"></script>
   <link rel="stylesheet" href="/styles.css?v=20261204-semantic-appearance-v3">
+  <link rel="stylesheet" href="/styles-global-date-panel.css?v=20261204-mac-interface-v4">
   <link rel="stylesheet" href="/styles-mac-colors.css?v=workbench-v20">
-  <link rel="stylesheet" href="/mac-interface.css?v=240">
-  <link rel="stylesheet" href="/document-office.css?v=49">
-  <link rel="stylesheet" href="/document-word-team.css?v=5">
-  <link rel="stylesheet" href="/document-word-base.css?v=5">
-  <link rel="stylesheet" href="/document-word-widgets.css?v=4">
+  <link rel="stylesheet" href="/account-theme.css?v=20">
+  <link rel="stylesheet" href="/document-office.css?v=54">
+  <link rel="stylesheet" href="/document-word-team.css?v=6">
+  <link rel="stylesheet" href="/document-word-base.css?v=6">
+  <link rel="stylesheet" href="/document-word-widgets.css?v=5">
   <link rel="stylesheet" href="/document-word-drawing.css?v=2">
+  <link rel="stylesheet" href="/mac-interface.css?v=300">
   <style>
-    body.ui-a-theme { background: var(--bg-canvas); color: var(--text-primary); }
-    .share-entry {
-      max-width: 32rem; margin: 12vh auto; padding: 1.5rem; border-radius: 12px;
-      border: 1px solid var(--border-subtle); background: var(--bg-surface); box-shadow: var(--ui-shadow-card);
+    body.ui-a-theme {
+      margin: 0;
+      background: var(--bg-canvas, #EEF2F7);
+      color: var(--text-primary, #0F172A);
+      font-family: var(--mac-font, -apple-system, BlinkMacSystemFont, "PingFang SC", system-ui, sans-serif);
     }
-    .share-entry [role="status"] { color: var(--text-secondary); }
-    .share-entry [role="status"][data-error] { color: var(--danger-strong); }
-    .share-entry input { background: var(--bg-surface-sunken); color: var(--text-primary); border-color: var(--border-strong); }
-    .share-entry .primary-button { background: var(--accent-primary); color: var(--on-accent); }
-    .share-entry .primary-button:hover { background: var(--accent-hover); }
-    .share-entry h1 { font-size: 1.25rem; overflow-wrap: anywhere; }
+    .share-entry {
+      width: min(420px, calc(100vw - 32px));
+      box-sizing: border-box;
+      margin: 14vh auto;
+      padding: 28px 28px 24px;
+      border-radius: 14px;
+      border: 1px solid var(--border-subtle, #E2E8F0);
+      background: var(--bg-surface, #FFFFFF);
+      box-shadow: none;
+    }
+    .share-entry-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin: 0 0 14px;
+    }
+    .share-entry-mark {
+      width: 30px;
+      height: 30px;
+      border-radius: 7px;
+      background: #FBF8F1;
+      border: 1px solid #EFE5D0;
+      display: grid;
+      place-items: center;
+      flex: none;
+    }
+    .share-entry-mark img { width: 18px; height: 18px; display: block; }
+    .share-entry-sub {
+      margin: 2px 0 0;
+      font-size: 12px;
+      color: var(--text-muted, #64748B);
+    }
+    .share-entry h1 {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 600;
+      letter-spacing: -0.015em;
+      line-height: 1.25;
+      color: var(--text-primary, #0F172A);
+      overflow-wrap: anywhere;
+    }
+    .share-entry [role="status"] {
+      margin: 0 0 16px;
+      font-size: 13px;
+      line-height: 1.55;
+      color: var(--text-secondary, #475569);
+    }
+    .share-entry [role="status"][data-error] { color: var(--danger-strong, #B91C1C); }
+    .share-entry form:not([hidden]) {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .share-entry label {
+      display: grid;
+      gap: 6px;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-secondary, #475569);
+    }
+    .share-entry input {
+      box-sizing: border-box;
+      width: 100%;
+      height: 36px;
+      padding: 0 11px;
+      border: 1px solid var(--border-strong, #CBD5E1);
+      border-radius: 6px;
+      background: var(--bg-surface, #FFFFFF);
+      color: var(--text-primary, #0F172A);
+      font: 400 13.5px/1.4 inherit;
+      transition: border-color 140ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 140ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .share-entry input:focus {
+      outline: none;
+      border-color: var(--accent-primary, #2563EB);
+      box-shadow: 0 0 0 3px var(--accent-subtle, #E0ECFF);
+    }
+    .share-entry .primary-button {
+      width: 100%;
+      height: 36px !important;
+      min-height: 36px !important;
+      border: 0;
+      border-radius: 6px !important;
+      background: var(--accent-primary, #2563EB);
+      color: var(--on-accent, #FFFFFF);
+      font: 500 13.5px/1 inherit;
+      cursor: pointer;
+      box-shadow: none !important;
+      transform: none !important;
+      transition: background-color 140ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .share-entry .primary-button:hover { background: var(--accent-hover, #1D4ED8); }
   </style>
-  <link rel="stylesheet" href="/account-theme.css?v=18">
 </head>
 <body class="ui-a-theme">
   <script>window.appAppearance.apply();</script>
   <div id="sessionExpiredNotice" role="alert" popover="manual" hidden>登录已过期，请重新登录。</div>
   <main class="share-entry">
-    <h1>共享文件</h1>
+    <div class="share-entry-brand">
+      <span class="share-entry-mark" aria-hidden="true"><img src="/favicon.svg?v=20261022-deep-gold" alt="" width="18" height="18"></span>
+      <div>
+        <h1>共享文件</h1>
+        <p class="share-entry-sub">Q-FORGE 协作空间</p>
+      </div>
+    </div>
     <p role="status">正在打开文件…</p>
-    <form hidden><label>分享密码 <input name="password" type="password" maxlength="64" autocomplete="off" required></label>
+    <form hidden><label>分享密码 <input name="password" type="password" maxlength="64" placeholder="请输入分享密码" autocomplete="off" required></label>
       <button type="submit" class="primary-button">打开文件</button></form>
   </main>
-  <script type="module" src="/shared-office.js?v=32"></script>
+  <script type="module" src="/shared-office.js?v=43"></script>
 </body>
 </html>

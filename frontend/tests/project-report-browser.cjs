@@ -32,7 +32,10 @@ const {chromium} = require('playwright');
             config('bug','severity',[['custom_severity','特殊级别'],['major','普通问题']])]};
         if (revision === 2) {
           data.report.resolved_fields = true;
+          data.report.pass_rate = 100;
+          data.report.summary.bug_status_distribution = {in_progress:2,fixed:1};
           data.report.sections[0].items = [{key:'group:21',label:'待上线',count:5,percent:100}];
+          data.report.sections[1].items = [{key:'in_progress',label:'处理中',count:2,percent:66.7},{key:'fixed',label:'已修复',count:1,percent:33.3}];
           data.report.sections[2].items = [{key:'major',label:'普通问题',count:2,percent:66.7},{key:'custom_severity',label:'特殊级别',count:1,percent:33.3}];
           data.report.sections[3].items = [{key:'passed',label:'通过',count:3,percent:100}];
         }
@@ -47,14 +50,22 @@ const {chromium} = require('playwright');
     await cards.first().getByText('评审阶段1',{exact:true}).waitFor();
     assert.equal(await cards.count(),4);
     assert.equal(await page.locator('#dashboardProjectReportPassRate').innerText(),'—');
-    const downloadEvent=page.waitForEvent('download');
-    await page.getByRole('button',{name:'导出 CSV'}).click();
-    const download=await downloadEvent;
-    assert.equal(download.suggestedFilename(),'项目报表-1.csv');
-    const csv=fs.readFileSync(await download.path(),'utf8');
+    async function exportCSV() {
+      const [download] = await Promise.all([
+        page.waitForEvent('download'),
+        page.getByRole('button',{name:'导出 CSV'}).click(),
+      ]);
+      assert.equal(download.suggestedFilename(),'项目报表-1.csv');
+      return fs.readFileSync(await download.path(),'utf8');
+    }
+    const csv=await exportCSV();
     assert.match(csv,/"项目概览","工作项总数","8"/);
     assert.match(csv,/"任务状态分布","评审阶段1","3","60%"/);
+    assert.match(csv,/"任务状态分布","待处理","2","40%"/);
+    assert.match(csv,/"BUG 状态分布","进行中","3","100%"/);
+    assert.doesNotMatch(csv,/新建|处理中|不应显示/);
     assert.deepEqual(await cards.first().locator('.report-bar-label span').allTextContents(),['评审阶段1','待处理']);
+    assert.deepEqual(await cards.nth(1).locator('.report-bar-label span').allTextContents(),['进行中']);
     assert.deepEqual(await cards.first().locator('.report-bar-label strong').allTextContents(),['3','2']);
     assert.deepEqual(await cards.first().locator('.report-bar-row small').allTextContents(),['60%','40%']);
     assert.equal(await cards.first().locator('.report-section-head > span').innerText(),'5');
@@ -64,20 +75,42 @@ const {chromium} = require('playwright');
     assert(styles.every(style=>style.border==='1px'&&style.radius===style.cardRadius&&style.background==='none'),JSON.stringify(styles));
     assert.equal(styles[0].height,styles[1].height);
     assert.equal(styles[2].height,styles[3].height);
-    await page.emulateMedia({reducedMotion:'reduce',colorScheme:'light'});
+    // The current workspace stays light under both system color preferences.
     for (const mode of ['light','dark']) {
-      if (mode==='dark') await page.locator('#appearanceToggle').click();
-      const paints=await cards.first().evaluate(card=>[
-        getComputedStyle(card).backgroundColor,
-        getComputedStyle(card.querySelector('.report-section-head')).backgroundColor,
-        getComputedStyle(card.querySelector('.report-bar-track')).backgroundColor,
-        getComputedStyle(card.querySelector('.report-bar-track span')).backgroundColor
-      ]);
-      assert.deepEqual(paints,mode==='light'
-        ? ['rgb(255, 255, 255)','rgb(255, 255, 255)','rgb(241, 244, 249)','rgb(37, 99, 235)']
-        : ['rgb(17, 21, 31)','rgb(17, 21, 31)','rgb(6, 8, 12)','rgb(79, 134, 247)'],mode+' report colors');
+      await page.emulateMedia({reducedMotion:'reduce',colorScheme:mode});
+      assert.deepEqual(await page.evaluate(()=>[
+        matchMedia('(prefers-color-scheme: dark)').matches,
+        document.documentElement.dataset.appearance,document.body.dataset.appearance,
+        getComputedStyle(document.documentElement).colorScheme,
+      ]),[mode==='dark','light','light','light']);
+      const mismatches=await cards.evaluateAll(nodes=>{
+        const palette=getComputedStyle(document.body);
+        const probe=document.createElement('span');
+        probe.hidden=true;
+        document.body.append(probe);
+        try {
+          const samples=[
+            ['.report-section','--bg-surface'],
+            ['.report-section-head','--bg-surface'],
+            ['.report-bar-track','--bg-surface-sunken'],
+            ['.report-bar-track span','--accent-primary'],
+          ];
+          return samples.flatMap(([selector,token])=>{
+            const value=palette.getPropertyValue(token).trim();
+            if (!CSS.supports('color',value)) throw new Error('Missing or invalid workspace color '+token);
+            probe.style.setProperty('color',value,'important');
+            const expected=getComputedStyle(probe).color;
+            return nodes.flatMap((card,index)=>{
+              const element=card.matches(selector)?card:card.querySelector(selector);
+              const actual=getComputedStyle(element).backgroundColor;
+              return actual===expected?[]:[{index,selector,token,actual,expected}];
+            });
+          });
+        } finally { probe.remove(); }
+      });
+      assert.deepEqual(mismatches,[],mode+' system preference, report colors');
     }
-    await page.locator('#appearanceToggle').click();
+    await page.emulateMedia({reducedMotion:'reduce',colorScheme:'light'});
     for (const width of [2560, 1266, 760]) {
       await page.setViewportSize({width,height:950});
       const offsets = await cards.locator('.report-bar-row').evaluateAll(rows => rows.map(row => {
@@ -93,14 +126,23 @@ const {chromium} = require('playwright');
     await page.locator('[data-dashboard-widget-tab="reports"]').click();
     await cards.first().getByText('待上线',{exact:true}).waitFor();
     assert.deepEqual(await cards.first().locator('.report-bar-label strong').allTextContents(),['5']);
+    assert.deepEqual(await cards.nth(1).locator('.report-bar-label span').allTextContents(),['进行中','已解决']);
+    assert.deepEqual(await cards.nth(1).locator('.report-bar-label strong').allTextContents(),['2','1']);
     assert.deepEqual(await cards.nth(3).locator('.report-bar-label strong').allTextContents(),['3']);
-    await page.screenshot({path:'.cache/project-report-cards.png',fullPage:true});
+    assert.equal(await page.locator('#dashboardProjectReportPassRate').innerText(),'100%');
+    const updatedCSV=await exportCSV();
+    assert.match(updatedCSV,/"任务状态分布","待上线","5","100%"/);
+    assert.match(updatedCSV,/"BUG 状态分布","进行中","2","66\.7%"/);
+    assert.match(updatedCSV,/"BUG 状态分布","已解决","1","33\.3%"/);
+    assert.doesNotMatch(updatedCSV,/评审阶段|待处理|处理中|已修复|group:21|不应显示/);
+    await page.screenshot({path:process.env.REPORT_SCREENSHOT_PATH || '.cache/project-report-cards.png',fullPage:true});
     await page.reload();
     await page.locator('[data-dashboard-widget-tab="reports"]').click();
     await cards.first().getByText('待上线',{exact:true}).waitFor();
+    assert.equal(await exportCSV(),updatedCSV,'reloading preserves the latest status labels and counts');
     await page.setViewportSize({width:760,height:900});
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     assert.deepEqual(errors,[]);
-    console.log('PASS report config/counts, delayed config, refresh, tab return, cards and responsive layout');
+    console.log('PASS report config/counts, CSV status consistency, delayed config, refresh, tab return, card colors and responsive layout');
   } finally { await browser.close(); }
 })().catch(error=>{console.error(error);process.exitCode=1;});

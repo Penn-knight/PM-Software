@@ -38,8 +38,10 @@ func desktopEventsSQL(taskID int64) string {
 		taskID, taskID, desktopDoneSQL("t.status"), desktopDoneSQL("@desktop_previous_status"))
 }
 
-func taskDesktopUpdateSQL(taskID int64, mutation string) string {
-	return strings.Join([]string{"START TRANSACTION", desktopSnapshotSQL(taskID), mutation, "SET @desktop_affected=ROW_COUNT()", desktopEventsSQL(taskID), "COMMIT", "SELECT @desktop_affected AS affected,@desktop_previous_assignee AS old_assignee"}, "; ")
+func taskDesktopUpdateSQL(taskID int64, mutation, grant string) string {
+	return strings.Join([]string{"START TRANSACTION", desktopSnapshotSQL(taskID), "SET @assignment_allowed = " + grant,
+		mutation + " AND @assignment_allowed = 1", "SET @desktop_affected=ROW_COUNT()", desktopEventsSQL(taskID), "COMMIT",
+		"SELECT @desktop_affected AS affected,@desktop_previous_assignee AS old_assignee,@assignment_allowed AS assignment_allowed"}, "; ")
 }
 
 func auditOldColumns(columns string) string {
@@ -51,7 +53,16 @@ func taskAuditSnapshotSQL(taskID int64) string {
 }
 
 func taskAuditResultSQL(taskID int64, affected string) string {
-	return fmt.Sprintf("SELECT %s,0 AS audit_stage FROM tasks WHERE id=%d AND %s=1 UNION ALL SELECT %s,0,1 WHERE %s=1 ORDER BY audit_stage", taskReadColumns, taskID, affected, auditOldColumns(taskSelectColumns), affected)
+	return fmt.Sprintf("SELECT %s,0 AS audit_stage,@assignment_allowed AS assignment_allowed FROM tasks WHERE id=%d AND (%s=1 OR @assignment_allowed=0) UNION ALL SELECT %s,0,1,@assignment_allowed WHERE %s=1 ORDER BY audit_stage", taskReadColumns, taskID, affected, auditOldColumns(taskSelectColumns), affected)
+}
+
+func taskAuditMutationSQL(id int64, mutation, assignmentGrant string) []string {
+	if assignmentGrant == "" {
+		assignmentGrant = "TRUE"
+	}
+	return []string{desktopSnapshotSQL(id), taskAuditSnapshotSQL(id),
+		"SET @assignment_allowed = " + assignmentGrant, mutation + " AND @assignment_allowed = 1",
+		"SET @desktop_affected=ROW_COUNT()", desktopEventsSQL(id)}
 }
 
 func (s *MySQLCLIStore) taskUpdateSnapshots(before *domain.Task, statements []string) (domain.Task, error) {
@@ -59,16 +70,26 @@ func (s *MySQLCLIStore) taskUpdateSnapshots(before *domain.Task, statements []st
 	if err != nil {
 		return domain.Task{}, normalizeMySQLError(err)
 	}
+	return readTaskUpdateSnapshots(before, rows)
+}
+
+func readTaskUpdateSnapshots(before *domain.Task, rows []map[string]string) (domain.Task, error) {
+	if len(rows) == 1 && rows[0]["assignment_allowed"] == "0" {
+		return domain.Task{}, ErrUnauthorized
+	}
 	if len(rows) != 2 {
 		return domain.Task{}, ErrInvalidState
+	}
+	if rows[0]["assignment_allowed"] != "1" {
+		return domain.Task{}, ErrUnauthorized
 	}
 	*before = taskFromRow(rows[1])
 	return taskFromRow(rows[0]), nil
 }
 
-func (s *MySQLCLIStore) updateTaskWithDesktopEvents(before *domain.Task, mutation string, changes []string) (domain.Task, error) {
+func (s *MySQLCLIStore) updateTaskWithDesktopEvents(before *domain.Task, mutation string, changes []string, assignmentGrant string) (domain.Task, error) {
 	id := before.ID
-	statements := []string{"START TRANSACTION", desktopSnapshotSQL(id), taskAuditSnapshotSQL(id), mutation, "SET @desktop_affected=ROW_COUNT()", desktopEventsSQL(id)}
+	statements := append([]string{"START TRANSACTION"}, taskAuditMutationSQL(id, mutation, assignmentGrant)...)
 	statements = append(statements, changes...)
 	return s.taskUpdateSnapshots(before, append(statements, taskAuditResultSQL(id, "@desktop_affected"), "COMMIT"))
 }
@@ -105,9 +126,9 @@ SELECT %d,%d,'case_assigned',%d,UTC_TIMESTAMP() FROM DUAL
 WHERE NOT EXISTS (
   SELECT 1 FROM task_desktop_reminders r
   JOIN test_cases cur ON cur.id=%d
-  JOIN test_cases prev ON prev.id=r.task_id
+  JOIN test_cases prev ON prev.id=r.task_id AND %s
   WHERE r.receiver_id=%d AND r.actor_id=%d AND r.kind='case_assigned' AND r.displayed_at IS NULL AND prev.project_id=cur.project_id
-)`, targetID, receiverID, actorID, targetID, receiverID, actorID))
+)`, targetID, receiverID, actorID, targetID, testCaseVisibleSQL("prev.", receiverID), receiverID, actorID))
 		return
 	}
 	_ = s.execOnly(fmt.Sprintf(
@@ -134,7 +155,7 @@ func (s *MySQLCLIStore) ClaimTaskDesktopReminder(userID int64, excluded []int64,
       JOIN users u ON u.id=r.receiver_id
       LEFT JOIN tasks t ON r.kind IN ('assigned','completed','start','due','task_mention') AND t.id=r.task_id AND t.deleted_at IS NULL
       LEFT JOIN bugs b ON r.kind IN ('bug_assigned','bug_mention') AND b.id=r.task_id AND b.deleted_at IS NULL
-      LEFT JOIN test_cases tc ON r.kind='case_assigned' AND tc.id=r.task_id AND tc.deleted_at IS NULL
+      LEFT JOIN test_cases tc ON r.kind='case_assigned' AND tc.id=r.task_id AND tc.deleted_at IS NULL AND %s
       LEFT JOIN attachments a ON r.kind IN ('doc_invite','doc_mention') AND a.id=r.task_id AND a.target_type='document' AND a.deleted_at IS NULL
       LEFT JOIN document_folders f ON r.kind='folder_invite' AND f.id=r.task_id
       JOIN projects p ON p.id=COALESCE(t.project_id,b.project_id,tc.project_id,a.project_id,f.project_id) AND p.deleted_at IS NULL
@@ -192,7 +213,7 @@ func (s *MySQLCLIStore) ClaimTaskDesktopReminder(userID int64, excluded []int64,
       LEFT JOIN document_folders f ON r.kind='folder_invite' AND f.id=r.task_id
       LEFT JOIN users act ON act.id=r.actor_id
       WHERE r.id=@desktop_id;
-      COMMIT;`, userID, sqlString(now.UTC().Format(time.DateTime)), grant, fileBitsSQL("a", "r.receiver_id"), folderBitsSQL("f", "r.receiver_id"), filter, sqlString(token), sqlString(now.Add(taskDesktopLease).UTC().Format(time.DateTime)), sqlString(documentCollaboratorTitle), sqlString(folderCollaboratorTitle), sqlString(MentionTitle))
+      COMMIT;`, userID, testCaseVisibleSQL("tc.", userID), sqlString(now.UTC().Format(time.DateTime)), grant, fileBitsSQL("a", "r.receiver_id"), folderBitsSQL("f", "r.receiver_id"), filter, sqlString(token), sqlString(now.Add(taskDesktopLease).UTC().Format(time.DateTime)), sqlString(documentCollaboratorTitle), sqlString(folderCollaboratorTitle), sqlString(MentionTitle))
 	rows, err := s.queryRows(query)
 	if err != nil || len(rows) == 0 {
 		return nil, err

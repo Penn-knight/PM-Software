@@ -73,7 +73,7 @@ func TestGroupBotDraftFullFieldsEditAndZeroOneTwoFlow(t *testing.T) {
 		"状态：待开始",
 		"版本：1.8.0.0（根据清单自动读取）",
 		"优先级：（",
-		"严重程度：（阻塞、严重、一般、轻微、建议）",
+		"严重程度：（致命、严重、一般、轻微、建议）",
 		"平台：（",
 		"是否必现：（是、否）",
 		"开始时间：（YYYY-MM-DD）",
@@ -92,11 +92,11 @@ func TestGroupBotDraftFullFieldsEditAndZeroOneTwoFlow(t *testing.T) {
 	}
 
 	// 3. 批量修改多个默认字段
-	edited := send("apply-edits", "优先级=紧急\n严重程度=阻塞\n平台=iOS、PC\n是否必现=是\n复现步骤=1、进入1.8.0.0版本新手引导，2、点击跳过按钮，3、触发崩溃\n测试环境=iOS 18.2")
+	edited := send("apply-edits", "优先级=紧急\n严重程度=致命\n平台=iOS、PC\n是否必现=是\n复现步骤=1、进入1.8.0.0版本新手引导，2、点击跳过按钮，3、触发崩溃\n测试环境=iOS 18.2")
 	for _, want := range []string{
 		"已更新字段",
 		"优先级：紧急",
-		"严重程度：阻塞",
+		"严重程度：致命",
 		"平台：iOS、PC",
 		"是否必现：是",
 		"复现步骤：\n1、进入1.8.0.0版本新手引导，\n2、点击跳过按钮，\n3、触发崩溃",
@@ -132,7 +132,7 @@ func TestGroupBotDraftFullFieldsEditAndZeroOneTwoFlow(t *testing.T) {
 		"已创建缺陷 #" + bug.BugCode,
 		"所属项目：",
 		"优先级：紧急",
-		"严重程度：阻塞",
+		"严重程度：致命",
 		"平台：iOS、PC",
 		"是否必现：是",
 		"复现步骤：\n1、进入1.8.0.0版本新手引导，\n2、点击跳过按钮，\n3、触发崩溃",
@@ -152,7 +152,7 @@ func TestGroupBotDraftFullFieldsEditAndZeroOneTwoFlow(t *testing.T) {
 			"所属项目：",
 			"所属清单：2026年版本 / 1.8.0.0 版本",
 			"优先级：紧急",
-			"严重程度：阻塞",
+			"严重程度：致命",
 			"平台：iOS、PC",
 			"是否必现：是",
 			"复现步骤：\n1、进入1.8.0.0版本新手引导，\n2、点击跳过按钮，\n3、触发崩溃",

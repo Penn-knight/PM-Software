@@ -30,7 +30,7 @@ const icons={
 };
 
 
-export function mountSheetMore({header,guest,library,controller,path,request,signal,currentFile,canEdit,canCopy,history,download,copy,info,getRevision,deleted,notice,word}) {
+export function mountSheetMore({header,guest,library,controller,path,request,signal,currentFile,fileName,canEdit,canCopy,history,download,copy,info,getRevision,deleted,notice,word}) {
   const trigger=header.querySelector('[data-office-more]'),picker=trigger.parentElement,menu=picker.querySelector('[role=menu]');
   const sub=document.createElement('div'),buttons=new Map(),follow=document.createElement('span');
   sub.className='office-sheet-submenu';sub.setAttribute('role','menu');sub.hidden=true;picker.append(sub);
@@ -106,7 +106,8 @@ export function mountSheetMore({header,guest,library,controller,path,request,sig
     const a=parent.getBoundingClientRect(),box=menu.getBoundingClientRect(),w=sub.offsetWidth;
     const left=innerWidth-box.right>=w+6 ? box.right-1 : Math.min(box.left-w+1,innerWidth-w-6);
     sub.style.left=Math.max(6,left)+'px';
-    sub.style.top=Math.max(6,Math.min(a.top-4,innerHeight-sub.offsetHeight-6))+'px';
+    const inset=sub.clientTop+parseFloat(getComputedStyle(sub).paddingTop);
+    sub.style.top=Math.max(6,Math.min(a.top-inset,innerHeight-sub.offsetHeight-6))+'px';
   }
   function expand(b,focus=false){
     if(b.disabled||!b.hasAttribute('aria-haspopup')){closeSub();return;}
@@ -155,13 +156,13 @@ export function mountSheetMore({header,guest,library,controller,path,request,sig
       } else if(id==='duplicate')await copy();
       else if(id==='info')info();
       else if(id==='history')await history(trigger);
-      else if(id==='xlsx'||id==='docx'){const file=await currentFile();if(!signal.aborted&&!trigger.disabled)await download(file,header.querySelector('strong').textContent);}
+      else if(id==='xlsx'||id==='docx'){const file=await currentFile();if(!signal.aborted&&!trigger.disabled)await download(file,fileName());}
       else if(word?.handles(id)) await word.run(id);
       else if(['png','print','csv'].includes(id))await controller().runFile(id);
       else if(id.startsWith('lang-'))await controller().translateView(id.slice(5));
       else if(id==='mentions'||id==='comments')controller().showSheetActivity(id);
       else if(id==='version'){
-        const title=header.querySelector('strong').textContent.replace(/\.(xlsx|docx)$/i,'');
+        const title=fileName().replace(/\.(xlsx|docx)$/i,'');
         const [{number},{promptVersionName}]=await Promise.all([
           request(path+'/versions/next-name',{cache:'no-store',signal}),import('./document-version-prompt.js?v=1')
         ]);
@@ -189,7 +190,7 @@ export function mountSheetMore({header,guest,library,controller,path,request,sig
     if(!b || e.pointerType==='touch')return;
     const box=menu.getBoundingClientRect();
     // When the submenu must cover its parent, wait for a click or arrow key.
-    if(Math.max(box.left,innerWidth-box.right)>=216)expand(b);
+    if(Math.max(box.left,innerWidth-box.right)>=box.width+6)expand(b);
   };
   picker.onkeydown=e=>{
     if(menu.hidden){if(['ArrowDown','ArrowUp'].includes(e.key)){e.preventDefault();void open(e.key==='ArrowUp');}return;}

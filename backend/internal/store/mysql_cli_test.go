@@ -1041,7 +1041,7 @@ func TestMySQLDateSettingTransactionRechecksPermissionUnderLock(t *testing.T) {
 		setting domain.DateSetting
 		want    []string
 	}{
-		{"task", domain.DateSetting{EntityType: "task", EntityID: 2, FieldKey: "due_date", EndAt: "2026-08-29T18:00:00+08:00", Timezone: domain.ChinaTimezone}, []string{"assignee_id, created_by, start_date, due_date INTO @date_project_id, @date_entity_user_id", "FROM project_members", "FOR UPDATE", "(((@date_entity_user_id = 8 OR @date_entity_creator_id = 8) AND @date_role IS NOT NULL) OR @date_role = 'owner')"}},
+		{"task", domain.DateSetting{EntityType: "task", EntityID: 2, FieldKey: "due_date", EndAt: "2026-08-29T18:00:00+08:00", Timezone: domain.ChinaTimezone}, []string{"assignee_id, created_by, start_date, due_date INTO @date_project_id, @date_entity_user_id", "FOR UPDATE", "JOIN project_members am", "am.project_id=@date_project_id", "au.id=8", "am.role IS NOT NULL", "policy:deadline", "am.role='owner' OR @date_entity_creator_id=au.id OR @date_entity_user_id=au.id", "LOCK IN SHARE MODE"}},
 		{"version", domain.DateSetting{EntityType: "project_version", EntityID: 3, FieldKey: "release_date", EndAt: "2026-09-01T00:00:00+08:00", Timezone: domain.ChinaTimezone}, []string{"FROM project_members", "FOR UPDATE", "@date_role = 'owner'"}},
 		{"worklog", domain.DateSetting{EntityType: "worklog", EntityID: 4, FieldKey: "work_date", StartAt: "2026-09-02T08:00:00+08:00", Timezone: domain.ChinaTimezone}, []string{"user_id INTO @date_project_id, @date_entity_user_id", "FROM project_members", "FOR UPDATE", "@date_entity_user_id = 8", "@date_role IS NOT NULL"}},
 	}

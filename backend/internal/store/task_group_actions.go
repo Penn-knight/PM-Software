@@ -33,17 +33,15 @@ func (s *MemoryStore) AdoptUngroupedTasks(projectID, listID int64, actor domain.
 	if len(pending) == 0 {
 		return nil
 	}
-	var id, next int64 = 0, 1
+	var id int64
 	for _, g := range s.taskGroups {
-		if g.ID >= next {
-			next = g.ID + 1
-		}
 		if g.ProjectID == projectID && g.TaskListID == listID && g.Name == "未分组" {
 			id = g.ID
 		}
 	}
 	if id == 0 {
-		id = next
+		s.lastTaskGroupID++
+		id = s.lastTaskGroupID
 		if s.taskGroups == nil {
 			s.taskGroups = map[int64]domain.TaskGroup{}
 		}

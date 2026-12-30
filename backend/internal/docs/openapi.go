@@ -800,6 +800,30 @@ func buildPaths() map[string]any {
 				"responses":   map[string]any{"200": map[string]any{"description": "返回 test_cases 数组"}, "403": map[string]any{"description": "需要企业管理员或当前项目拥有者权限"}, "400": map[string]any{"description": "参数或用例状态无效，整批未删除"}, "404": map[string]any{"description": "用例不属于当前项目或不存在，整批未删除"}},
 			},
 		},
+		"/api/v1/projects/{projectId}/test-cases/complete": map[string]any{
+			"post": map[string]any{
+				"tags": []string{"TestCases"}, "summary": "批量完成本人负责的执行用例", "operationId": "completeTestCases",
+				"parameters": []map[string]any{{"name": "projectId", "in": "path", "required": true, "schema": map[string]any{"type": "integer"}}},
+				"requestBody": map[string]any{"required": true, "content": map[string]any{"application/json": map[string]any{"schema": map[string]any{"type": "object", "required": []string{"items"}, "properties": map[string]any{
+					"items": map[string]any{"type": "array", "minItems": 1, "maxItems": 10000, "items": map[string]any{"type": "object", "required": []string{"id", "result"}, "properties": map[string]any{
+						"id": map[string]any{"type": "integer", "minimum": 1}, "result": map[string]any{"type": "string", "enum": []string{"passed", "failed"}},
+					}}},
+					"actual_result": map[string]any{"type": "string"},
+				}}}}},
+				"responses": map[string]any{"200": map[string]any{"description": "completed 数组按输入顺序返回成功的 id 和 completed_at，另返回共用的 actual_result。相同提交可重试。未返回的编号未完成本次提交。"}, "400": map[string]any{"description": "参数无效或编号重复，整批未写入"}, "403": map[string]any{"description": "没有执行权限"}},
+			},
+		},
+		"/api/v1/projects/{projectId}/test-cases/assign": map[string]any{
+			"post": map[string]any{
+				"tags": []string{"TestCases"}, "summary": "整批分配用例，每次成功提交均创建新的执行副本", "operationId": "assignTestCases",
+				"parameters": []map[string]any{{"name": "projectId", "in": "path", "required": true, "schema": map[string]any{"type": "integer"}}},
+				"requestBody": map[string]any{"required": true, "content": map[string]any{"application/json": map[string]any{"schema": map[string]any{"type": "object", "required": []string{"ids", "assignee_id"}, "properties": map[string]any{
+					"ids":         map[string]any{"type": "array", "minItems": 1, "maxItems": 10000, "uniqueItems": true, "items": map[string]any{"type": "integer", "minimum": 1}},
+					"assignee_id": map[string]any{"type": "integer", "minimum": 1},
+				}}}}},
+				"responses": map[string]any{"200": map[string]any{"description": "按请求顺序返回 test_cases 和对应的 steps 二维数组"}, "400": map[string]any{"description": "用例或参数无效，整批未分配"}, "403": map[string]any{"description": "没有分配权限或负责人不可用"}},
+			},
+		},
 		"/api/v1/projects/{projectId}/test-cases/move": map[string]any{
 			"post": map[string]any{
 				"tags": []string{"TestCases"}, "summary": "批量移动用例，每批原子更新且重复提交不重复流转", "operationId": "moveTestCases",
@@ -891,8 +915,12 @@ func buildPaths() map[string]any {
 				"tags":        []string{"Dashboard"},
 				"summary":     "个人工作台",
 				"operationId": "myWork",
+				"parameters": []map[string]any{
+					{"name": "project_id", "in": "query", "schema": map[string]any{"type": "integer"}, "description": "指定可见项目，省略时汇总全部可见项目。"},
+					{"name": "view", "in": "query", "schema": map[string]any{"type": "string", "enum": []string{"todo"}}, "description": "指定单个项目时可用 todo，仅返回待办列表、关联清单分组和计数，省略详情、动态和通知。"},
+				},
 				"responses": map[string]any{
-					"200": map[string]any{"description": "我的任务、缺陷、用例、通知"},
+					"200": map[string]any{"description": "我的任务、缺陷、待验证缺陷、用例、通知及关联清单分组。task_groups 和 bug_groups 仅返回对应项目、清单的分组 ID、名称及所属项目和清单 ID。"},
 				},
 			},
 		},

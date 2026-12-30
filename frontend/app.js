@@ -1,57 +1,66 @@
-import { permissionPolicyState } from './permission-policy-state.js?v=2';
+import { permissionPolicyState, projectPermissionRole } from './permission-policy-state.js?v=3';
 import { restoreAccountTheme } from './account-theme.js?v=16';
-import { workItemSortFields, workItemSortChoices, sortWorkItems, renderWorkItemSortMenu, handleWorkItemSortKey } from './work-item-toolbar-sort.js?v=4';
-import { listWorkflows, renderListWorkflows, renderWorkflowPreview, workflowBlockedEdges } from './list-workflow.js?v=6';
-import { workItemShareURL, openWorkItemShare } from './work-item-share.js?v=2';
-import { workItemCreationDates, followCreationStart, setBugCreationOptions, defaultBugVersionID } from './work-item-create-defaults.js?v=2';
+import { workItemSortFields, workItemSortChoices, sortWorkItems, renderWorkItemSortMenu, handleWorkItemSortKey } from './work-item-toolbar-sort.js?v=5';
+import { listWorkflows, renderListWorkflows, renderWorkflowPreview, workflowBlockedEdges } from './list-workflow.js?v=7';
+import { workItemShareURL, openWorkItemShare } from './work-item-share.js?v=3';
+import { workItemCreationDates, followCreationStart, setBugCreationOptions, defaultBugVersionID } from './work-item-create-defaults.js?v=3';
 import { sharedWorkItemPath, shareRegistrationPath } from './share-auth.js?v=1';
-import {setupBugListWorkspace, bugGroupOptions, bugGroupOption} from './bug-list-workspace.js?v=17';
+import {setupBugListWorkspace, bugGroupOptions, bugGroupOption} from './bug-list-workspace.js?v=21';
 import {pendingListRow} from './list-create-preview.js?v=1';
-import { taskGroupStatusOptions, groupStatusMeaning, groupHeadingLabel } from './task-group-status.js?v=5';
-import { sortWorkItemsByStatus, workItemStatusLookup, workItemStatusRank } from './work-item-status-sort.js?v=4';
-import { taskCenterActivityDescription, descriptionChangeMarkup } from './task-activity-description.js?v=4';
+import { taskGroupStatusOptions, groupStatusMeaning, groupHeadingLabel } from './task-group-status.js?v=6';
+import { sortWorkItemsByStatus, workItemStatusLookup, workItemStatusRank } from './work-item-status-sort.js?v=5';
+import { taskCenterActivityDescription, descriptionChangeMarkup } from './task-activity-description.js?v=5';
 import { fieldTypeLabels, fieldOptionTypes } from './field-types.js?v=1';
 import { openFieldCreatePopover } from './field-create-popover.js?v=6';
 import { deleteTaskAndVerify } from './task-delete.mjs?v=1';
 import { openFieldLayoutPicker } from './field-layout-picker.js?v=10';
-import { paginateCaseItems, paginateWorkItems, workItemPageSize, setWorkItemPageSize } from './work-item-pagination.js?v=6';
-import {openStatusTransition} from './status-transition.js?v=10';
+import { paginateCaseItems, paginateWorkItems, workItemPageSize, setWorkItemPageSize } from './work-item-pagination.js?v=8';
+import {openStatusTransition, refreshStatusTransitionPermissions} from './status-transition.js?v=14';
 import { memberAvatarAttributes, applyMemberAvatarColor, memberAvatarColor } from './member-avatar.js?v=2';
 import { createLoginPresentation } from "./login-halo.js?v=20261021-v2";
 import { createRequestCoordinator } from "./request-coordinator.js?v=1";
 import { readStoredValue, readStoredUser, compactSnapshotValue, readStartupSnapshot, readNewestStartupSnapshot, writeStartupSnapshot, renderedImageSource, clearRenderedImageSources } from './startup-cache.js?v=6';
 import { enterpriseInvitationURL } from "./enterprise-invitation.js?v=1";
 import { createActivityFeedLoader, readActivityProjects, sortedActivityItems } from "./activity-feed.js?v=6";
-import { createActivityChangeMonitor, readActivityChanges } from './activity-change-monitor.js?v=1';
-import { filterByGroupCompletion, indexWorkItemGroups, workItemNavigationCounts, renderWorkItemNavigationCounts } from './work-item-navigation-counts.js?v=3';
+import { createActivityChangeMonitor, readActivityChanges } from './activity-change-monitor.js?v=3';
+import { filterByGroupCompletion, indexWorkItemGroups, workItemNavigationCounts, renderWorkItemNavigationCounts } from './work-item-navigation-counts.js?v=4';
 import { createActivityUnreadTracker } from './activity-unread.js?v=2';
 import { aiActivityReference, aiActivityDisplay } from './activity-ai.js?v=2';
-import { caseFeatureName, caseModuleName, caseRemark, renderReviewPriority, renderCaseStepLines, renderCaseReview, openCaseMoveConfirmation } from './test-case-review.js?v=19';
-import { renderCaseLibrary } from './test-case-library.js?v=36';
-import { readExecutionStatuses, writeExecutionStatus, isExecutionResult } from './case-execution-status.js?v=1';
-import { openCaseExecution, openCaseAssignment, openReviewCaseMove, openReviewCaseImport, openReviewCaseEdit, openReviewCaseDelete } from './review-case-actions.js?v=23';
+import { caseFeatureName, caseModuleName, caseRemark, renderReviewPriority, renderCaseStepLines, renderCaseReview, openCaseMoveConfirmation } from './test-case-review.js?v=21';
+import { isPrivateGeneratedCase, isMyGeneratedDraft, ownsAIRecord, visibleCaseList } from './ai-generation-scope.js?v=1';
+import { renderCaseLibrary } from './test-case-library.js?v=44';
+import { readExecutionStatuses, writeExecutionStatus, clearExecutionStatuses, isExecutionResult } from './case-execution-status.js?v=2';
+import { openCaseExecution, openCaseAssignment, openReviewCaseMove, openReviewCaseImport, openReviewCaseEdit, openReviewCaseDelete } from './review-case-actions.js?v=27';
 import { prepareTestCaseImport, readGenerationModules, readGenerationSource } from './test-case-import.js?v=5';
-import { bindProjectAPISettings } from './project-api-settings.js?v=9';
+import { bindProjectAPISettings } from './project-api-settings.js?v=12';
 import { bindCaseSelection, getSelectedCaseIDs, isAllCasesSelected, clearCaseSelection } from './table-selection.js?v=2';
-import { mountSlidingNavIndicators } from './nav-sliding-pill.js?v=4';
-import { mountProjectSwitcher } from './project-switcher.js?v=4';
+import { mountSlidingNavIndicators } from './nav-sliding-pill.js?v=8';
+import { mountProjectSwitcher } from './project-switcher.js?v=5';
+import { createProjectMembershipMonitor, sameGrants } from './project-membership-monitor.js?v=2';
 import { projectImageSource, cacheProjectImages } from './project-image-cache.js?v=2';
+import { createProjectCalendar } from './project-calendar.js?v=14';
 import { createAttachmentThumbnailCache } from './attachment-thumbnail-cache.js?v=1';
 import { createVideoThumbnail } from './video-thumbnail.js?v=1';
 import { filterTasksByNavigation } from './task-navigation-filter.js?v=4';
 import { filterBugsByNavigation } from './bug-navigation-filter.js?v=1';
 import { retryRead } from './request-retry.js?v=1';
-import { mountProjectActivityHistory } from './project-activity-history.js?v=6';
-import { mountDetailFollowers } from './detail-followers.js?v=9';
-import { mountProjectDashboard } from "./project-dashboard.js?v=workbench-53";
-import { configuredReportSections, projectReportCSV } from "./project-report.js?v=workbench-3";
-import { readDashboardSnapshot, saveDashboardSnapshot, clearDashboardSnapshots } from "./dashboard-snapshot.js?v=2";
-import { mountTodo } from "./dashboard-todo.js?v=workbench-15";
+import { mountProjectActivityHistory } from './project-activity-history.js?v=8';
+import { mountDetailFollowers } from './detail-followers.js?v=10';
+import { mountProjectDashboard } from "./project-dashboard.js?v=workbench-74";
+import { configuredReportSections, projectReportCSV } from "./project-report.js?v=workbench-6";
+import {
+  readDashboardSnapshot, saveDashboardSnapshot, clearDashboardSnapshots,
+  readTodoSnapshot, saveTodoSnapshot, hasTodoRows,
+  readReportSnapshot, saveReportSnapshot, hasReportData,
+} from "./dashboard-snapshot.js?v=5";
+import { mountTodo, showTodoPending } from "./dashboard-todo.js?v=workbench-22";
+import { completedStatus, workbenchStatusLabel } from "./workbench-status.js?v=3";
+import { deadlineBucket, deadlineDay, deadlineTime } from "./work-deadline.js?v=1";
 import { openBugTransfer } from "./bug-transfer.js?v=20261123-v5";
 import { sameSession, sessionClaims, sessionExpired, mergeSessionRefresh, mountSessionActivity } from "./session-activity.js?v=2";
-import { openTaskGroupCreate } from "./task-group-create.js?v=2";
-import { setupTaskGroupActions } from "./task-group-actions.js?v=4";
-import { createGlobalDatePanel, reminderTimeState, serializeGlobalDateDraft } from "./global-date-panel.js?v=20261030-permission-close-v32";
+import { openTaskGroupCreate, syncGroupDialogPermissions } from "./task-group-create.js?v=3";
+import { setupTaskGroupActions } from "./task-group-actions.js?v=5";
+import { createGlobalDatePanel, installDateInputPanels, reminderTimeState, serializeGlobalDateDraft } from "./global-date-panel.js?v=20261230-perf-v39";
 import { fieldColors, fieldColor, activeFieldOptions, buildFieldOptions, severityPriority } from "./field-option-config.js?v=7";
 import { createFieldColorPicker } from "./field-color-picker.js?v=20260907-field-color-popover-v6";
 import { mountTaskDesktopReminders } from './task-desktop-reminders.js?v=5';
@@ -65,19 +74,24 @@ import {
 } from './notification-bell.js?v=2';
 import { mountDateReminderToasts } from "./date-reminder-toasts.js?v=20260828-bug-list-attachment-clean-v13";
 import { bugRichTextToPlainText, createBugRichTextEditor, normalizeBugRichText } from "./bug-rich-text.js?v=20260908-format-draft-v16";
-import { buildBugStructuredDescriptionHTML } from "./bug-structured-description.js?v=2";
-import { mountCompactDropdowns } from "./compact-dropdown.js?v=20261208-autofit-v48";
-import { createGlobalAssigneePicker, normalizeGlobalAssigneeCandidates } from "./global-assignee-picker.js?v=21";
-import { openMacConfirm, openMacPrompt, openMacCopyLink } from "./mac-dialog.js?v=2";
-import { documentLinkURL } from "./document-share-access.js?v=1";
+import { buildBugStructuredDescriptionHTML } from "./bug-structured-description.js?v=3";
+import { mountCompactDropdowns } from "./compact-dropdown.js?v=20261218-live-permissions-v50";
+import { createGlobalAssigneePicker, normalizeGlobalAssigneeCandidates } from "./global-assignee-picker.js?v=20261218-global-assignee-picker-v24";
+import { openMacConfirm, openMacPrompt, openMacCopyLink } from "./mac-dialog.js?v=4";
+import { documentLinkURL } from "./document-share-access.js?v=2";
 import { createTaskDisclosures } from "./task-disclosures.js?v=1";
 import { mountKeyboardShortcuts } from "./keyboard-shortcuts.js?v=1";
-import { createDocumentLibrary, createFromDocumentTemplate } from "./document-library.js?v=3";
-import { matchesWorkItemKeyword, loadSavedViews, saveSavedView, deleteSavedView } from "./saved-views.js?v=1";
-import { createWorkItemBulkController } from "./work-item-bulk.js?v=8";
-import { mountWorkBoardDrag, replaceBoardColumns } from "./work-board-drag.js?v=1";
+import { createDocumentLibrary } from "./document-library.js?v=5";
+import { createFeishuImportBatch, feishuImportUpgradeMessage, openDocumentShortcut, savedAsFeishuShortcut, showFeishuImportReport } from "./document-shortcut.js?v=4";
+import { matchesWorkItemKeyword, loadSavedViews, saveSavedView, deleteSavedView } from "./saved-views.js?v=2";
+import { createWorkItemBulkController } from "./work-item-bulk.js?v=12";
+import { exportWorkItemsWorkbook } from "./work-item-export.js?v=1";
+import { createAICaseBulkController, createCaseBulkController } from "./ai-case-bulk.js?v=4";
+import { mountWorkBoardDrag, replaceBoardColumns } from "./work-board-drag.js?v=5";
+import { flashButtonConfirmation, rollElementText } from "./d3motion.js?v=2";
 import { BUG_TEMPLATES, TASK_TEMPLATES, tasksToCSV, parseTasksCSV } from "./work-item-templates.js?v=1";
 
+installDateInputPanels();
 const globalAssigneePicker = createGlobalAssigneePicker();
 let documentOfficeModule;
 let documentOpenSequence = 0;
@@ -112,14 +126,15 @@ function enqueueBugMutation(bugID, mutation) {
 }
 
 const pageMeta = {
-  dashboard: ["工作台", "查看项目、任务、缺陷和近期动态。"],
+  dashboard: ["首页", "查看项目、任务、缺陷和近期动态。"],
   projects: ["项目管理", "查看和管理所有项目。"],
+  calendar: ["日程安排", "规划项目里程碑、任务排期与团队日程。"],
   approvals: ["立项审批", "提交项目立项申请并完成审批。"],
   projectgroups: ["项目集", "按项目集管理多个项目的组合交付。"],
   worklogs: ["工时中心", "按项目、人员、任务和日期汇总任务工时。"],
-  tasks: ["任务中心", "按项目查看任务列表、创建任务并流转状态。"],
+  tasks: ["任务管理", "按项目查看任务列表、创建任务并流转状态。"],
   bugs: ["缺陷管理", "提交、跟踪和验证缺陷闭环。"],
-  testcases: ["测试用例", "创建、查看、评审和分配项目测试用例。"],
+  testcases: ["用例库", "创建、查看、评审和分配项目测试用例。"],
   ai: ["用例生成", "录入需求说明，生成可评审的测试用例草稿。"],
   testruns: ["测试执行", "创建执行批次并记录用例执行结果。"],
   reports: ["项目报表", "查看当前项目的任务、BUG 和测试执行分布。"],
@@ -128,6 +143,8 @@ const pageMeta = {
   settings: ["系统管理", "维护用户、项目成员、模块和版本。"],
   login: ["登录", "请先登录系统。"],
 };
+
+let projectCalendarController = null;
 
 const statusText = {
   active: "进行中",
@@ -151,7 +168,7 @@ const statusText = {
   reopened: "重新激活",
   rejected: "已驳回",
   deferred: "延期中",
-  blocker: "阻塞",
+  blocker: "致命",
   critical: "严重",
   major: "一般",
   minor: "轻微",
@@ -296,7 +313,10 @@ const state = {
   set activeProjectId(val) {
     const nextProjectID = Number(val || 0);
     if (nextProjectID !== this._activeProjectId) {
-      this.notifications = [];
+      resetWorkbenchTabs();
+      this.releaseAIGeneration?.();
+      this.aiJob = null;
+      this.aiDrafts = [];
       this.documentAttachments = null;
       if (typeof dismissDocumentListDialogs === "function") dismissDocumentListDialogs();
       if (typeof dismissDocumentOffice === "function") dismissDocumentOffice();
@@ -315,13 +335,18 @@ const state = {
     } else {
       this._activeProjectId = nextProjectID;
     }
-    if (nextProjectID) {
-      localStorage.setItem("activeProjectId", nextProjectID);
+    if (nextProjectID && this.user?.id) {
+      localStorage.setItem(`activeProjectId:${this.user.id}`, nextProjectID);
     }
     projectSwitcher?.render();
   },
-  _activeProjectId: Number(readStoredValue(() => localStorage, "activeProjectId")) || 1,
+  _activeProjectId: 0,
+  projectDirectoryPending: true,
+  projectDirectoryRevision: 0,
+  projectDirectoryLoading: 0,
   projectContextRevision: 0,
+  dateAccessRevision: 0,
+  fieldDateAccessRevision: 0,
   workflowReadRevision: 0,
   users: [],
   members: [],
@@ -373,11 +398,14 @@ const state = {
   testRunReport: null,
   projectReport: null,
   projectReportByProjectID: new Map(),
+  projectReportError: "",
   activityLogs: [],
   taskActivityLogs: [],
   bugActivityLogs: [],
   projectStats: null,
   myWork: null,
+  myWorkError: "",
+  notificationStatus: "idle",
   notifications: [],
   notificationSettings: {},
   notificationSettingsDraft: {},
@@ -410,6 +438,19 @@ const state = {
   projectEditImageData: "",
 };
 
+// A saved selection is only a preference. Membership may have changed since
+// the last page load, even when the account and session are unchanged.
+function preferredProjectID(projects) {
+  const preferred = Number(readStoredValue(() => localStorage, `activeProjectId:${state.user?.id}`));
+  return projects.some(project => project.id === preferred) ? preferred : 0;
+}
+
+function resetSessionProjects() {
+  state.projectDirectoryPending = true;
+  state.projects = [];
+  state.activeProjectId = 0;
+}
+
 const groupValueGetters = {
   status: (task) => taskFieldDefinitions.status.value(task),
   priority: (task) => taskFieldDefinitions.priority.value(task),
@@ -423,7 +464,7 @@ const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
 
 const taskGroupActions = setupTaskGroupActions({
-  context: () => ({projectID:state.activeProjectId,listID:state.taskCenterTaskListID,groups:state.taskGroups,tasks:state.tasks,editable:!!selectedTaskCreationList() && canProjectAction('task:create')}),
+  context: () => ({projectID:state.activeProjectId,userID:state.user?.id,listID:state.taskCenterTaskListID,groups:state.taskGroups,tasks:state.tasks,editable:!!selectedTaskCreationList() && canProjectAction('task:create')}),
   api,
   updated: groups => {state.taskGroups=groups;renderTasks(state.tasks);},
   toast: showAppToast,
@@ -481,10 +522,6 @@ const elements = {
   workLogCount: $("#workLogCount"),
   workLogUserCount: $("#workLogUserCount"),
   workLogUserSummary: $("#workLogUserSummary"),
-  dashboardWorkSummary: $("#dashboardWorkSummary"),
-  dashboardTaskList: $("#dashboardTaskList"),
-  dashboardBugList: $("#dashboardBugList"),
-  dashboardTestCaseList: $("#dashboardTestCaseList"),
   projectCount: $("#projectCount"),
   taskCount: $("#taskCount"),
   bugCount: $("#bugCount"),
@@ -500,6 +537,8 @@ const elements = {
   dashboardNotificationList: $("#dashboardNotificationList"),
   userForm: $("#userForm"),
   userCreateModal: $("#userCreateModal"),
+  projectRoleModal: $("#projectRoleModal"),
+  projectRoleForm: $("#projectRoleForm"),
   userCreateModalTitle: $("#userCreateModalTitle"),
   userPasswordGroup: $("#userPasswordGroup"),
   userFormSubmitButton: $("#userFormSubmitButton"),
@@ -791,8 +830,15 @@ function syncNotificationBellBadge() {
   }
   const count = computeBellUnreadCount(state.notifications || [], readNotificationBellSeenID(), resolveBellCaseFeature);
   const text = formatBellBadge(count);
+  const wasVisible = !notificationBellBadge.hidden;
+  const prevText = notificationBellBadge.dataset?.d3mTargetText ?? notificationBellBadge.textContent ?? "";
   notificationBellBadge.hidden = !text;
-  notificationBellBadge.textContent = text || "0";
+  if (text && wasVisible && prevText && prevText !== text) {
+    rollElementText(notificationBellBadge, prevText, text, { duration: 220 });
+  } else {
+    notificationBellBadge.textContent = text || "0";
+    if (notificationBellBadge.dataset) notificationBellBadge.dataset.d3mTargetText = text || "0";
+  }
   notificationBellButton.setAttribute("aria-label", count > 0 ? `消息通知（${count} 条未读）` : "消息通知");
 }
 
@@ -811,6 +857,11 @@ function renderNotificationBellList() {
   if (!notificationBellList) return;
   const items = filterBellNotifications(state.notifications || [], notificationBellTab, resolveBellCaseFeature).slice(0, 40);
   if (!items.length) {
+    if (state.notificationStatus !== 'ready' && state.activeProjectId) {
+      const message = state.notificationStatus === 'error' ? '通知加载失败，请稍后重试' : '正在加载通知…';
+      notificationBellList.innerHTML = `<div class="topbar-bell-empty" role="status">${message}</div>`;
+      return;
+    }
     const emptyText = notificationBellTab === "mentions"
       ? "暂无 @ 我的通知"
       : notificationBellTab === "assigned"
@@ -871,10 +922,11 @@ function openNotificationBell() {
   if (maxID > 0) writeNotificationBellSeenID(maxID);
   notificationBellPopover.hidden = false;
   notificationBellButton.setAttribute("aria-expanded", "true");
+  elements.slidingNavIndicators?.sync?.(true, true);
   syncNotificationBellBadge();
-  renderNotificationBellList();
   void markBellNotificationsReadInBackground(list);
   void refreshNotificationBell({ clearBadgeOnFinish: true });
+  renderNotificationBellList();
 }
 
 async function refreshNotificationBell({ clearBadgeOnFinish = false } = {}) {
@@ -882,8 +934,11 @@ async function refreshNotificationBell({ clearBadgeOnFinish = false } = {}) {
     syncNotificationBellBadge();
     return;
   }
+  const context = createProjectRequestContext();
+  const user = state.user.id;
   try {
-    await loadWorkbenchNotifications(createProjectRequestContext(state.activeProjectId));
+    await loadWorkbenchNotifications(context);
+    if (!context.isCurrent() || state.user?.id !== user) return;
     if (
       (state.notifications || []).some((item) => classifyBellNotification(item) === "case_assigned")
       && !(state.testCases || []).length
@@ -893,6 +948,7 @@ async function refreshNotificationBell({ clearBadgeOnFinish = false } = {}) {
   } catch {
     return;
   }
+  if (!context.isCurrent() || state.user?.id !== user) return;
   if (clearBadgeOnFinish || isNotificationBellOpen()) {
     const list = state.notifications || [];
     const maxID = list.reduce((max, item) => Math.max(max, Number(item?.id || 0)), readNotificationBellSeenID());
@@ -905,6 +961,7 @@ async function refreshNotificationBell({ clearBadgeOnFinish = false } = {}) {
 
 function startNotificationBellPolling() {
   stopNotificationBellPolling();
+  projectMembershipMonitor.start();
   void refreshNotificationBell();
   notificationBellPollTimer = window.setInterval(() => {
     if (document.hidden || !state.token || !state.user) return;
@@ -913,6 +970,7 @@ function startNotificationBellPolling() {
 }
 
 function stopNotificationBellPolling() {
+  projectMembershipMonitor.stop();
   if (notificationBellPollTimer != null) {
     window.clearInterval(notificationBellPollTimer);
     notificationBellPollTimer = null;
@@ -930,13 +988,21 @@ notificationBellButton?.addEventListener("click", (event) => {
 notificationBellPopover?.addEventListener("click", (event) => {
   const tabBtn = event.target.closest?.("[data-bell-tab]");
   if (tabBtn) {
-    notificationBellTab = tabBtn.dataset.bellTab || "all";
+    const nextTab = tabBtn.dataset.bellTab || "all";
+    const changed = nextTab !== notificationBellTab;
+    notificationBellTab = nextTab;
     notificationBellPopover.querySelectorAll("[data-bell-tab]").forEach((btn) => {
       const active = btn.dataset.bellTab === notificationBellTab;
       btn.classList.toggle("is-active", active);
       btn.setAttribute("aria-selected", String(active));
     });
     renderNotificationBellList();
+    if (changed && notificationBellList) {
+      notificationBellList.classList.remove("is-d3m-feed-enter");
+      void notificationBellList.offsetWidth;
+      notificationBellList.classList.add("is-d3m-feed-enter");
+      setTimeout(() => notificationBellList.classList.remove("is-d3m-feed-enter"), 240);
+    }
     return;
   }
   const itemBtn = event.target.closest?.("[data-bell-item-id]");
@@ -1272,27 +1338,52 @@ function bindAdvancedNotificationSettings() {
   });
 }
 
+const projectMembershipMonitor = createProjectMembershipMonitor({
+  state,
+  hasSession: () => Boolean(currentBearer()),
+  isOpen: () => projectSwitcher?.isOpen(),
+  read: readLiveProjectDirectory,
+  apply: applyMembershipDirectory,
+  syncAccess: syncLiveProjectAccess,
+});
+window.addEventListener('focus', projectMembershipMonitor.check);
+window.addEventListener('pageshow', projectMembershipMonitor.check);
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) void projectMembershipMonitor.check();
+});
+
 var projectSwitcher = mountProjectSwitcher({
   trigger: document.getElementById('globalProjectSwitcher'),
   getProjects: () => state.projects,
   getCurrentID: () => state.activeProjectId,
   getUserID: () => state.user?.id,
   getImageSource: project => projectImageSource(project, state.user?.id),
+  onOpen: projectMembershipMonitor.check,
   onSelect: projectID => switchActiveProject(projectID, { backgroundRefresh: true }),
   onError: error => showAppToast(error.message || '项目切换失败', true),
 });
 
+let deferViewListRender = false;
 $$("[data-view]").forEach((button) => {
   button.addEventListener("click", () => {
-    if (setView(button.dataset.view) === false) return;
+    const view = button.dataset.view;
+    const defersListRender = view === "tasks" || view === "bugs";
+    let switched;
+    if (defersListRender) {
+      deferViewListRender = true;
+      try { switched = setView(view); } finally { deferViewListRender = false; }
+    } else {
+      switched = setView(view);
+    }
+    if (switched === false) return;
     // Main navigation opens the complete collection; direct item links keep their own context.
-    if (button.dataset.view === "tasks") {
+    if (view === "tasks") {
       elements.taskCenterFilterButtons.find(item => item.dataset.taskCenterFilter === "all")?.click();
     }
-    if (button.dataset.view === "bugs") {
+    if (view === "bugs") {
       elements.bugCenterFilterButtons.find(item => item.dataset.bugCenterFilter === "all")?.click();
     }
-    if (button.dataset.view === "testcases") {
+    if (view === "testcases") {
       const navigation = caseLibraryNavigation();
       navigation.selection = { filter: 'all', module: '' };
       navigation.expanded.add('all');
@@ -1406,7 +1497,7 @@ $$("[data-project-scope]").forEach((button) => {
     state.projectScope = button.dataset.projectScope;
     setView("projects");
     renderProjectScopeNavigation();
-    await loadProjects();
+    await refreshProjectDirectory();
   });
 });
 
@@ -1415,15 +1506,6 @@ $$("[data-dashboard-widget-tab]").forEach((button) => {
     const widgetID = button.dataset.dashboardWidgetTab;
     const dashboardContainer = document.querySelector("#dashboardGridContainer");
     let widget = dashboardContainer?.querySelector(`.grid-stack-item[gs-id="${widgetID}"]`);
-
-    if (!widget) {
-      const toggle = document.querySelector(`.toggle-card-checkbox[data-widget-id="${widgetID}"]`);
-      if (toggle) {
-        toggle.checked = true;
-        toggle.dispatchEvent(new Event("change"));
-        widget = dashboardContainer?.querySelector(`.grid-stack-item[gs-id="${widgetID}"]`);
-      }
-    }
 
     if (!widget && ["reports", "instrument", "work", "notifications"].includes(widgetID)) {
       renderDashboardWidget(widgetID, 0, 0, 12, 5);
@@ -1445,9 +1527,6 @@ $$("[data-dashboard-widget-tab]").forEach((button) => {
       item.classList.toggle("dashboard-widget-tab-active", item === widget);
     });
     refreshActiveWorkbench(true);
-    if (widgetID === "reports") {
-      renderProjectReport(state.projectReport);
-    }
     for (const body of widget.querySelectorAll(".dashboard-widget > :not(.panel-head, [hidden])")) {
       body.scrollTop = 0;
     }
@@ -1483,14 +1562,18 @@ function closeTaskCreateMenu(restoreFocus = false) {
   button?.setAttribute("aria-expanded", "false");
   if (restoreFocus) button?.focus();
 }
+function syncGroupActionPermissions() {
+  taskGroupActions.syncPermissions();
+  bugListWorkspace.syncGroupPermissions();
+  syncGroupDialogPermissions();
+}
 function showTaskGroupCreate(trigger) {
   closeTaskCreateMenu();
   if (!canProjectAction("task:group_create")) return;
   const accountID = state.user?.id;
   const projectID=Number(state.activeProjectId),listID=Number(state.taskCenterTaskListID)||0;
   if (!projectID) { showAppToast("请先选择项目",true); return; }
-  openTaskGroupCreate({trigger,onSave:async name=>{
-    if (state.user?.id !== accountID || !canProjectAction("task:group_create", projectID)) throw Error("当前账号无新建分组权限");
+  openTaskGroupCreate({trigger,canEdit:()=>state.user?.id === accountID && canProjectAction("task:group_create", projectID),onSave:async name=>{
     if(Number(state.activeProjectId)!==projectID || (Number(state.taskCenterTaskListID)||0)!==listID) throw Error("当前清单已切换，请重新创建分组");
     const result=await api(`/api/v1/projects/${projectID}/task-groups`,{method:"POST",body:{name,task_list_id:listID}});
     if(!result.task_group?.id) throw Error("创建失败，未返回分组信息");
@@ -1560,8 +1643,12 @@ on(document, "change", (event) => {
 
 on(document, "click", (event) => {
   const trigger = event.target.closest("[data-global-date-trigger]");
-  if (!trigger) return;
+  if (!trigger || trigger.getAttribute("aria-expanded") === "true") return;
   if (trigger.dataset.dateEntityType === "bug") {
+    if (trigger.dataset.detailCustomInput) {
+      openBugCustomDatePanel(trigger);
+      return;
+    }
     void openBugDatePanel(trigger).catch(error => showAppToast(error?.message || "日期加载失败", "error"));
     return;
   }
@@ -1621,7 +1708,21 @@ on(elements.bugDetailDrawer, "click", (event) => {
   const commentCancel = event.target.closest('[data-bug-comment-cancel]');
   if (commentCancel) { commentCancel.closest('[data-bug-comment-editor-host]').replaceChildren(); return; }
   const commentToggle = event.target.closest('[data-bug-comment-toggle]');
-  if (commentToggle) { const section=commentToggle.closest('[data-bug-comment-section]'); const expanded=section.dataset.expanded!=='true';section.dataset.expanded=String(expanded);commentToggle.setAttribute('aria-expanded',String(expanded));commentToggle.textContent=expanded?'收起':'展开更多';return; }
+  if (commentToggle) {
+    const section = commentToggle.closest('[data-bug-comment-section]');
+    const expanded = section.dataset.expanded !== 'true';
+    section.dataset.expanded = String(expanded);
+    commentToggle.setAttribute('aria-expanded', String(expanded));
+    const labelNode = commentToggle.querySelector?.('[data-comment-toggle-label]');
+    const hiddenCount = Number(commentToggle.dataset?.hiddenCount || 0);
+    if (labelNode && hiddenCount > 0) {
+      const unit = commentToggle.dataset?.feedUnit || '动态';
+      labelNode.textContent = expanded ? `收起较早的 ${hiddenCount} 条${unit}` : `显示较早的 ${hiddenCount} 条${unit}`;
+    } else {
+      commentToggle.textContent = expanded ? '收起' : '展开更多';
+    }
+    return;
+  }
   const attachmentToggle = event.target.closest('[data-bug-attachment-toggle]');
   if (attachmentToggle) {
     event.preventDefault();
@@ -1688,6 +1789,42 @@ on(elements.bugDetailDrawer, "click", (event) => {
   const commentFormat = event.target.closest("[data-bug-detail-comment-format]");
   if (commentFormat) {
     formatBugDetailCommentText(commentFormat.dataset.bugDetailCommentFormat);
+    return;
+  }
+  const commentSendMenuToggle = event.target.closest("[data-bug-detail-comment-send-menu-toggle]");
+  if (commentSendMenuToggle) {
+    bugDetailCommentToolPanel = bugDetailCommentToolPanel === "send-mode" ? "" : "send-mode";
+    renderBugDetailCommentComposerControls();
+    return;
+  }
+  const commentSendModeOption = event.target.closest("[data-bug-detail-comment-send-mode]");
+  if (commentSendModeOption) {
+    setDetailCommentSendMode(commentSendModeOption.dataset.bugDetailCommentSendMode);
+    bugDetailCommentToolPanel = "";
+    renderBugDetailCommentComposerControls();
+    elements.bugDetailDrawer?.querySelector('[data-bug-detail-comment-form] textarea[name="content"]')?.focus();
+    return;
+  }
+  const feedTabBtn = event.target.closest("[data-bug-detail-feed-tab]");
+  if (feedTabBtn) {
+    const nextTab = feedTabBtn.dataset.bugDetailFeedTab || "all";
+    if (bugDetailFeedTab !== nextTab) {
+      bugDetailFeedTab = nextTab;
+      refreshDetailFeedSectionInPlace("bug");
+    }
+    return;
+  }
+  const feedAttachmentDownload = event.target.closest("[data-bug-detail-feed-attachment-download]");
+  if (feedAttachmentDownload) {
+    const attachment = bugDetailAttachmentByID(feedAttachmentDownload.dataset.attachmentId);
+    if (attachment) void downloadAttachment(attachment);
+    return;
+  }
+  const commentAttachmentPreview = event.target.closest("[data-bug-detail-comment-attachment-preview]");
+  if (commentAttachmentPreview) {
+    event.preventDefault();
+    const attachment = bugDetailAttachmentByID(commentAttachmentPreview.dataset.attachmentId);
+    if (attachment) void openBugDetailAttachmentPreview(attachment, commentAttachmentPreview);
     return;
   }
   const commentAttachmentDownload = event.target.closest("[data-bug-detail-comment-attachment-download]");
@@ -1758,7 +1895,15 @@ on(elements.bugDetailDrawer, "submit", (event) => {
   void submitBugDetailComment(event.target);
 });
 
+on(elements.bugDetailDrawer, "mousedown", (event) => {
+  if (event.target.closest?.("[data-bug-detail-comment-tool], [data-bug-detail-comment-format], [data-bug-detail-comment-send-menu-toggle]")) {
+    event.preventDefault();
+  }
+});
 on(elements.bugDetailDrawer, "focusout", handleBugDetailFocusout);
+on(elements.bugDetailDrawer, "keydown", (event) => {
+  if (handleDetailCommentKeydown(event, "bug")) return;
+});
 on(elements.bugDetailDrawer, "keydown", handleBugDetailMediaPreviewKeydown);
 on(elements.bugDetailDrawer, "keydown", handleBugDetailEditorKeydown);
 
@@ -1811,6 +1956,10 @@ function isTaskQuickCreateScrollbarEvent(event) {
 on(document, "click", async (event) => {
   if (!taskQuickCreateOpen || taskQuickCreateSubmitting) return;
   if (event.button !== 0) return;
+  if (event.target.closest("[data-discard-task-draft]")) {
+    closeTaskQuickCreateRow();
+    return;
+  }
   if (event.target.closest('.global-date-panel, .compact-dropdown__menu, .global-assignee-picker')) return;
   if (event.target.closest("[data-open-task-create]")) return;
   if (event.target.closest('button, a, input, select, textarea, [role="button"], [role="menuitem"]')) return;
@@ -1955,7 +2104,7 @@ on(elements.avatarUploadInput, "change", (event) => {
       saved = true;
       await synchronizeCurrentUser(result.user);
       if (!stillOwnsUpload()) return;
-      await loadProjects();
+      await refreshProjectDirectory();
       if (stillOwnsUpload()) showAppToast("头像已更新");
     } catch (error) {
       if (!stillOwnsUpload()) return;
@@ -2111,13 +2260,14 @@ function closeTaskListMoreMenus() {
     ?.closest(".task-list-item")
     ?.querySelector("[data-task-list-more-button]");
   $$(".task-list-more-menu", elements.taskListItems).forEach((menu) => {
+    if (menu.popover && menu.matches(":popover-open")) menu.hidePopover();
     menu.hidden = true;
   });
   $$('[data-task-list-more-button]', elements.taskListItems).forEach((button) => {
     button.setAttribute("aria-expanded", "false");
   });
   if (focusedMenuTrigger?.isConnected) {
-    focusedMenuTrigger.focus();
+    focusedMenuTrigger.focus({ preventScroll: true });
   }
 }
 
@@ -2132,7 +2282,18 @@ function toggleTaskListMoreMenu(button) {
   menu.hidden = !isOpening;
   button.setAttribute("aria-expanded", String(isOpening));
   if (isOpening) {
-    menu.scrollIntoView({ block: "nearest", inline: "nearest" });
+    // Even a one-row child list must be able to show the full menu.
+    if (menu.showPopover && button.closest(".task-list-children")) {
+      menu.popover = "manual";
+      menu.showPopover();
+      const rect = button.getBoundingClientRect();
+      const height = menu.offsetHeight;
+      menu.style.left = `${Math.max(4, rect.right - menu.offsetWidth)}px`;
+      menu.style.top = `${rect.bottom + height + 5 <= window.innerHeight
+        ? rect.bottom + 5 : Math.max(4, rect.top - height - 5)}px`;
+    } else {
+      menu.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
     menu.querySelector('[role="menuitem"]')?.focus();
   }
 }
@@ -2639,6 +2800,10 @@ function configuredFieldLabel(target, key, value, fallback = value) {
   return configuredSystemField(target, key)?.options.find(option => option.id === String(value))?.label || fallback;
 }
 
+function bugSeverityLabel(value) {
+  return configuredFieldLabel('bug', 'severity', value, label(value));
+}
+
 function configuredSystemOptionColor(key, option, target) {
   const palette = { P0:'urgent', P1:'high', P2:'medium', P3:'low', P4:'lowest' };
   const priority = key === 'severity' ? severityPriority(option?.id) : key === 'priority' ? option?.id : null;
@@ -2761,12 +2926,12 @@ function rememberCurrentFieldConfigurations() {
     .filter(([key]) => key.startsWith(prefix)).map(([, config]) => config)});
 }
 const permissionRequests = new Map();
-function requestProjectPermissions(context) {
-  const key = `${state.user?.id}/${context.projectID}/${context.revision}`;
+function requestProjectPermissions(context, {fresh = false} = {}) {
+  const key = fresh ? Symbol() : `${state.user?.id}/${context.projectID}/${context.revision}`;
   if (!permissionRequests.has(key)) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 15000);
-    const pending = api(`/api/v1/projects/${context.projectID}/permissions`, {signal: controller.signal})
+    const pending = api(`/api/v1/projects/${context.projectID}/permissions`, {signal: controller.signal, cache:'no-store'})
       .finally(() => { clearTimeout(timer); if (permissionRequests.get(key) === pending) permissionRequests.delete(key); });
     permissionRequests.set(key, pending);
   }
@@ -2777,14 +2942,14 @@ function requestProjectFieldConfigurations(projectID) {
   if (!projectFieldRequests.has(key)) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 15000);
-    const request = api(`/api/v1/projects/${projectID}/field-configurations`, {signal: controller.signal})
+    const request = api(`/api/v1/projects/${projectID}/field-configurations`, {signal: controller.signal, cache:'no-store'})
       .finally(() => { clearTimeout(timer); projectFieldRequests.delete(key); });
     projectFieldRequests.set(key, request);
   }
   return projectFieldRequests.get(key);
 }
 
-async function loadProjectSystemFieldConfigurations(context = createProjectRequestContext()) {
+async function loadProjectSystemFieldConfigurations(context = createProjectRequestContext(), {workbenchOnly = false} = {}) {
   if (!context.projectID || !context.isCurrent()) return;
   const actorID = state.user?.id;
   const prefix = `${context.projectID}/`;
@@ -2800,12 +2965,28 @@ async function loadProjectSystemFieldConfigurations(context = createProjectReque
     const previous = projectSystemFieldConfigs.get(key);
     if (!previous || config.version >= previous.version) projectSystemFieldConfigs.set(key, config);
   }
+  const statusChanged = ['task', 'bug'].some(kind => {
+    const key = prefix + kind + '/status';
+    return JSON.stringify(previousConfigs.get(key)?.options) !== JSON.stringify(projectSystemFieldConfigs.get(key)?.options);
+  });
+  if (statusChanged && state.activeView === 'dashboard') {
+    const tab = document.getElementById('dashboardGridContainer')?.dataset.activeDashboardWidget;
+    if (tab === 'instrument' && projectInstrumentMount?.key === workbenchListScope().key) disposeProjectInstrument?.redraw?.();
+    // A hidden, prefetched timeline also needs the updated names before its first paint.
+    document.getElementById('instrumentActivity')?.projectHistory?.redraw();
+  }
+  if (workbenchOnly) {
+    // A background status refresh must not rebuild editors or unrelated list views.
+    if (statusChanged && state.myWork) renderTodoDashboard(state.myWork);
+    if (!state.projectReport?.resolved_fields) renderProjectReport(state.projectReport);
+    return;
+  }
   rememberCurrentFieldConfigurations();
   applySystemFieldLabels();
   renderTasks(state.tasks);
   renderBugs(state.bugs);
   syncConfiguredFieldFormOptions();
-  renderTodoDashboard(state.myWork || {});
+  if (state.myWork) renderTodoDashboard(state.myWork);
   renderProjectReport(state.projectReport);
 }
 
@@ -3537,7 +3718,7 @@ function applyDetailFieldLayout(target, root, item) {
     row.className = 'bug-detail-meta-row';
     row.dataset.detailCustomField = field.id;
     const raw = item.custom_fields?.[field.id] ?? '';
-    const attributes = `class="detail-custom-field-input" data-detail-custom-input="${escapeAttribute(field.id)}" data-target="${target}" aria-label="${escapeAttribute(field.title)}" title="${escapeAttribute(field.description || field.title)}" ${canEditFieldValues() ? '' : 'disabled'}`;
+    const attributes = `class="detail-custom-field-input" data-detail-custom-input="${escapeAttribute(field.id)}" data-target="${target}" aria-label="${escapeAttribute(field.title)}" title="${escapeAttribute(field.description || field.title)}"`;
     let editor;
     if (field.type === 'radio' || field.type === 'checkbox') {
       editor = renderCustomChoiceInputs(field, raw, attributes);
@@ -3548,10 +3729,31 @@ function applyDetailFieldLayout(target, root, item) {
       const selected = (Array.isArray(raw) ? raw : [raw]).map(String);
       const historical = selected.filter(value => value && !options.some(([key]) => key === value));
       editor = `<select ${attributes} ${field.type === 'multi-select' ? 'multiple' : ''}><option value="">未设置</option>${historical.map(value => `<option selected hidden disabled>${escapeHTML(value)}</option>`).join('')}${options.map(([value,label], index) => `<option value="${escapeAttribute(value)}" ${selected.includes(value) ? 'selected' : ''} ${field.type !== 'person' ? `style="background-color:${customFieldOptionColor(target, field, index)};color:#fff"` : ''}>${escapeHTML(label)}</option>`).join('')}</select>`;
-    } else editor = `<input ${attributes} type="${field.type === 'number' ? 'number' : field.type === 'date' ? 'date' : 'text'}" value="${escapeAttribute(raw)}" placeholder="未设置">`;
+    } else if (field.type === 'date') {
+      editor = `<button type="button" ${attributes} data-global-date-trigger data-date-scope="${target}-detail" data-date-entity-type="${target}" data-date-entity-id="${Number(item.id)}" data-date-field-key="custom:${escapeAttribute(field.id)}">${escapeHTML(String(raw || '未设置'))}</button>`;
+    } else editor = `<input ${attributes} type="${field.type === 'number' ? 'number' : 'text'}" value="${escapeAttribute(raw)}" placeholder="未设置">`;
     row.innerHTML = `<span class="bug-detail-row-icon" aria-hidden="true">${bugDetailIcon(field.type === 'date' ? 'calendar' : 'type')}</span><span class="bug-detail-row-label">${escapeHTML(field.title)}</span>${editor}`;
     container.append(row);
   }
+}
+
+// Bug custom fields store one calendar date, unlike task date settings which
+// can also store a range, specific times and a reminder.
+function openBugCustomDatePanel(anchor) {
+  const id = Number(anchor.dataset.dateEntityId);
+  const field = anchor.dataset.detailCustomInput;
+  const current = () => anchor.isConnected && canEditFieldValues() && !bugDetailCloseIsLocked()
+    && Number(state.bugDetail?.bug?.id) === id;
+  if (!current()) return;
+  sharedTaskDatePanel().open({
+    anchor, mode: "single",
+    value: { endDate: state.bugDetail.bug.custom_fields?.[field] || "" },
+    onSave: async ({ end_at }) => {
+      if (!current()) throw new Error("日期入口已失效，请重新打开");
+      const fields = { ...state.bugDetail.bug.custom_fields, [field]: end_at.slice(0, 10) };
+      if (!await saveBugDetailField("custom_fields", fields)) throw new Error("缺陷日期保存失败");
+    },
+  });
 }
 
 document.addEventListener('change', async event => {
@@ -3939,7 +4141,11 @@ function taskCenterBootstrapCacheKey() {
 const pendingBootstrapWrites = new Map();
 let bootstrapWriteTimer;
 function flushBootstrapWrites() {
-  clearTimeout(bootstrapWriteTimer);
+  if (typeof cancelIdleCallback === "function" && bootstrapWriteTimer && typeof bootstrapWriteTimer === "object") {
+    cancelIdleCallback(bootstrapWriteTimer.idle);
+  } else {
+    clearTimeout(bootstrapWriteTimer);
+  }
   bootstrapWriteTimer = undefined;
   for (const [write, pending] of pendingBootstrapWrites) {
     if (pending.session === state.token && pending.key === pending.keyFor()) write(pending.key);
@@ -3951,7 +4157,9 @@ function queueBootstrapWrite(keyFor, write) {
   const key = keyFor();
   if (!key) return;
   pendingBootstrapWrites.set(write, { key, keyFor, session: state.token });
-  bootstrapWriteTimer ??= setTimeout(flushBootstrapWrites, 120);
+  bootstrapWriteTimer ??= typeof requestIdleCallback === "function"
+    ? { idle: requestIdleCallback(flushBootstrapWrites, { timeout: 600 }) }
+    : setTimeout(flushBootstrapWrites, 120);
 }
 
 function saveTaskCenterBootstrapCache() {
@@ -3964,6 +4172,7 @@ function writeTaskCenterBootstrapCache(storageKey) {
       storageKey,
       JSON.stringify({
         savedAt: Date.now(),
+        caseVisibilityVersion: 1,
         users: state.users.map(({ avatar_url, ...user }) => user),
         taskLists: state.taskLists,
         taskGroups: state.taskGroups,
@@ -3996,7 +4205,7 @@ function hydrateTaskCenterBootstrapCache(savedView) {
     state.taskGroups = (snapshot.taskGroups || []).filter(group => Number(group.project_id) === Number(state.activeProjectId));
     state.versions = Array.isArray(snapshot.versions) ? snapshot.versions : [];
     state.tasks = snapshot.tasks;
-    state.taskActivityLogs = Array.isArray(snapshot.taskActivityLogs) ? snapshot.taskActivityLogs : [];
+    state.taskActivityLogs = snapshot.caseVisibilityVersion === 1 && Array.isArray(snapshot.taskActivityLogs) ? snapshot.taskActivityLogs : [];
     renderTaskLists(state.taskLists);
     renderTaskListPickerOptions(state.taskLists);
     setTaskListGroupVisible(true);
@@ -4023,9 +4232,8 @@ function saveWorkspaceBootstrapCache() {
 function writeWorkspaceBootstrapCache(storageKey) {
   const snapshot = {
     savedAt: Date.now(),
-    projects: state.projects,
-    projectApprovals: state.projectApprovals,
-    projectGroups: state.projectGroups,
+    caseVisibilityVersion: 1,
+    projectID: state.activeProjectId,
     users: state.users,
     members: state.members,
     membersProjectID: state.membersProjectID,
@@ -4040,24 +4248,22 @@ function writeWorkspaceBootstrapCache(storageKey) {
     bugActivityLogs: activityBootstrapItems('bug'),
     bugLists: state.bugLists,
     bugGroups: state.bugGroups,
-    testCases: state.testCases,
+    // Don't persist private drafts, generation inputs or job responses in localStorage.
+    testCases: state.testCases.filter(item => !isPrivateGeneratedCase(item)),
     testRuns: state.testRuns,
     testRunResults: state.testRunResults,
-    projectReport: state.projectReport,
     activityLogs: state.activityLogs,
     projectStats: state.projectStats,
-    myWork: state.myWork,
     workLogs: state.workLogs,
     workLogSummary: state.workLogSummary,
-    aiJobs: state.aiJobs,
   };
   // Large workspaces can exceed the storage quota: progressively drop the
   // heavy secondary views so the primary lists always keep an instant snapshot.
   const attempts = [
     snapshot,
-    { ...snapshot, testCases: [], testRuns: [], testRunResults: [], activityLogs: [], workLogs: [], workLogSummary: null, taskActivityLogs: [], bugActivityLogs: [], aiJobs: [], projectReport: null },
-    { ...snapshot, testCases: [], testRuns: [], testRunResults: [], activityLogs: [], workLogs: [], workLogSummary: null, taskActivityLogs: [], bugActivityLogs: [], aiJobs: [], projectReport: null, projectApprovals: [], projectGroups: [], taskBoard: [], projectStats: null },
-    { savedAt: snapshot.savedAt, projects: snapshot.projects, users: snapshot.users, members: snapshot.members, membersProjectID: snapshot.membersProjectID, modules: snapshot.modules, versions: snapshot.versions, taskLists: snapshot.taskLists, taskGroups: snapshot.taskGroups, tasks: snapshot.tasks, bugs: snapshot.bugs, bugLists: snapshot.bugLists, bugGroups: snapshot.bugGroups },
+    { ...snapshot, testCases: [], testRuns: [], testRunResults: [], activityLogs: [], workLogs: [], workLogSummary: null, taskActivityLogs: [], bugActivityLogs: [], aiJobs: [] },
+    { ...snapshot, testCases: [], testRuns: [], testRunResults: [], activityLogs: [], workLogs: [], workLogSummary: null, taskActivityLogs: [], bugActivityLogs: [], aiJobs: [], taskBoard: [], projectStats: null },
+    { savedAt: snapshot.savedAt, projectID: snapshot.projectID, users: snapshot.users, members: snapshot.members, membersProjectID: snapshot.membersProjectID, modules: snapshot.modules, versions: snapshot.versions, taskLists: snapshot.taskLists, taskGroups: snapshot.taskGroups, tasks: snapshot.tasks, bugs: snapshot.bugs, bugLists: snapshot.bugLists, bugGroups: snapshot.bugGroups },
   ];
   for (const candidate of attempts) {
     try {
@@ -4084,7 +4290,12 @@ function hydrateWorkspaceBootstrapCache() {
   try {
     const stored = localStorage.getItem(workspaceBootstrapCacheKey());
     const snapshot = JSON.parse(stored || "null");
-    if (!snapshot || !Array.isArray(snapshot.projects) || !Array.isArray(snapshot.tasks) || !Array.isArray(snapshot.bugs)) {
+    // Older snapshots embedded the full directory. Check the ID without
+    // republishing any project, group or approval from that directory.
+    const matchesProject = snapshot?.projectID != null
+      ? snapshot.projectID === state.activeProjectId
+      : Array.isArray(snapshot?.projects) && snapshot.projects.some(project => project?.id === state.activeProjectId);
+    if (!matchesProject || !Array.isArray(snapshot.tasks) || !Array.isArray(snapshot.bugs)) {
       return false;
     }
     if (state.activeView === 'tasks') {
@@ -4093,15 +4304,16 @@ function hydrateWorkspaceBootstrapCache() {
         const taskSnapshot = JSON.parse(localStorage.getItem(taskCenterBootstrapCacheKey()) || 'null');
         if (taskSnapshot?.savedAt > (snapshot.savedAt || 0) && Array.isArray(taskSnapshot.tasks)) {
           for (const key of ['tasks', 'taskLists', 'taskGroups', 'versions', 'taskActivityLogs']) {
+            if (key === 'taskActivityLogs' && taskSnapshot.caseVisibilityVersion !== 1) continue;
             if (Array.isArray(taskSnapshot[key])) snapshot[key] = taskSnapshot[key];
           }
         }
       } catch { /* The workspace snapshot can still render independently. */ }
     }
     const array = (value) => Array.isArray(value) ? value : [];
-    if (!state.projects.length) state.projects = snapshot.projects;
-    state.projectApprovals = array(snapshot.projectApprovals);
-    state.projectGroups = array(snapshot.projectGroups);
+    // Old snapshots predate per-user visibility. Keep unrelated task/bug
+    // startup data but refresh cases, activity and counts from the server.
+    const scopedCases = snapshot.caseVisibilityVersion === 1;
     state.users = array(snapshot.users);
     state.members = array(snapshot.members);
     state.membersProjectID = Number(snapshot.membersProjectID) || Number(state.activeProjectId);
@@ -4111,22 +4323,22 @@ function hydrateWorkspaceBootstrapCache() {
     state.taskGroups = array(snapshot.taskGroups).filter(group => Number(group.project_id) === Number(state.activeProjectId));
     state.tasks = snapshot.tasks;
     state.taskBoard = array(snapshot.taskBoard);
-    state.taskActivityLogs = array(snapshot.taskActivityLogs);
+    state.taskActivityLogs = scopedCases ? array(snapshot.taskActivityLogs) : [];
     commitBugListWrite(array(snapshot.bugs).slice());
-    state.bugActivityLogs = array(snapshot.bugActivityLogs);
+    state.bugActivityLogs = scopedCases ? array(snapshot.bugActivityLogs) : [];
     state.bugLists = array(snapshot.bugLists).filter(list => Number(list.project_id) === Number(state.activeProjectId));
     const bugListIDs = new Set(state.bugLists.map(list => Number(list.id)));
     state.bugGroups = array(snapshot.bugGroups).filter(group => Number(group.project_id) === Number(state.activeProjectId) && bugListIDs.has(Number(group.bug_list_id)));
-    state.testCases = array(snapshot.testCases);
-    state.testRuns = array(snapshot.testRuns);
-    state.testRunResults = array(snapshot.testRunResults);
-    state.projectReport = snapshot.projectReport || null;
-    state.activityLogs = array(snapshot.activityLogs);
-    state.projectStats = snapshot.projectStats || null;
-    state.myWork = snapshot.myWork || null;
+    state.testCases = scopedCases ? array(snapshot.testCases).filter(item => !isPrivateGeneratedCase(item)) : [];
+    state.testCaseStepsByID = {};
+    state.testRuns = scopedCases ? array(snapshot.testRuns) : [];
+    state.testRunResults = scopedCases ? array(snapshot.testRunResults) : [];
+    // Dashboard data comes from its own refresh. A list snapshot may predate a status change.
+    state.activityLogs = scopedCases ? array(snapshot.activityLogs) : [];
+    state.projectStats = scopedCases ? snapshot.projectStats || null : null;
     state.workLogs = array(snapshot.workLogs);
     state.workLogSummary = snapshot.workLogSummary || null;
-    state.aiJobs = array(snapshot.aiJobs);
+    state.aiJobs = [];
     // Primary lists render first; one failing secondary view must never
     // prevent the defect and task tables from showing their snapshot.
     const safeRender = (render) => {
@@ -4159,7 +4371,6 @@ function hydrateWorkspaceBootstrapCache() {
     safeRender(() => renderTestRunResults(state.testRunResults));
     safeRender(() => renderActivity(state.activityLogs));
     safeRender(() => renderWorkLogs(state.workLogs, state.workLogSummary));
-    safeRender(() => renderAIJobs(state.aiJobs));
     return true;
   } catch (error) {
     writeLog(`工作区快照恢复失败: ${error?.message || error}`, true);
@@ -4404,7 +4615,10 @@ function globalTaskAssigneeIdentityMarkup(task, scope) {
 }
 
 function renderGlobalTaskAssigneeTrigger(task, scope) {
-  if (!canEditFieldValues(task?.project_id)) return globalTaskAssigneeIdentityMarkup(task, scope);
+  if (!canEditFieldValues(task?.project_id)) {
+    const identity = globalTaskAssigneeIdentityMarkup(task, scope);
+    return scope === 'task-list' ? identity : `<span data-readonly-assignee="${Number(task.id)}">${identity}</span>`;
+  }
   const taskID = Number(task?.id) || 0;
   const projectID = Number(task?.project_id) || 0;
   const assigneeID = Number(task?.assignee_id) || 0;
@@ -4427,7 +4641,10 @@ function globalBugAssigneeIdentityMarkup(bug, scope) {
 }
 
 function renderGlobalBugAssigneeTrigger(bug, scope) {
-  if (!canEditFieldValues(bug?.project_id)) return globalBugAssigneeIdentityMarkup(bug, scope);
+  if (!canEditFieldValues(bug?.project_id)) {
+    const identity = globalBugAssigneeIdentityMarkup(bug, scope);
+    return scope === 'bug-list' ? identity : `<span data-readonly-assignee="${Number(bug.id)}">${identity}</span>`;
+  }
   const bugID = Number(bug?.id) || 0;
   const projectID = Number(bug?.project_id) || 0;
   const assigneeID = Number(bug?.assignee_id) || 0;
@@ -4502,7 +4719,7 @@ function syncGlobalAssigneeFormTrigger(form, projectID = undefined) {
   const canAssign = canProjectAction(`${permissionType}:assign`, resolvedProjectID);
   const selectedID = candidate && (canAssign || !trigger.dataset.assigneeScope?.endsWith("create")) ? String(candidate.id) : "";
   if (String(source.value || "") !== selectedID) source.value = selectedID;
-  value.innerHTML = globalAssigneeIdentityMarkup(candidate);
+  value.innerHTML = globalAssigneeIdentityMarkup(selectedID ? candidate : null);
   trigger.dataset.assigneeId = selectedID || "0";
   trigger.dataset.assigneeProjectId = String(resolvedProjectID || 0);
   trigger.hidden = !canAssign;
@@ -4527,6 +4744,7 @@ function globalAssigneeTriggerContext(trigger) {
       candidates: globalAssigneeCandidatesForProject(state.activeProjectId),
       onSelect(nextID) {
         if (taskQuickCreateDraft !== draft || taskQuickCreateSubmitting || state.token !== accountToken || state.activeProjectId !== projectID) return false;
+        if (!canProjectAction('task:create', projectID) || !canProjectAction('task:assign', projectID)) return false;
         draft.assigneeID = nextID ? String(nextID) : "";
         trigger.querySelector("[data-global-assignee-value]").innerHTML = globalTaskAssigneeIdentityMarkup({ assignee_id: nextID }, "task-list");
         return true;
@@ -4549,6 +4767,7 @@ function globalAssigneeTriggerContext(trigger) {
       allowUnassigned: true,
       candidates: globalAssigneeCandidatesForProject(projectID),
       onSelect(nextID) {
+        if (form.inert || !canProjectAction(`${permissionType}:assign`, projectID)) return false;
         source.value = nextID ? String(nextID) : "";
         source.dispatchEvent(new Event("change", { bubbles: true }));
         syncGlobalAssigneeFormTrigger(form, projectID);
@@ -4587,8 +4806,8 @@ function globalAssigneeTriggerContext(trigger) {
       selectedID: Number(bug.assignee_id) || 0,
       allowUnassigned: true,
       candidates: globalAssigneeCandidatesForProject(projectID),
-      onSelect(nextID) {
-        return saveGlobalBugAssignee(bugID, nextID);
+      onSelect(...selection) {
+        return saveGlobalBugAssignee(bugID, ...selection);
       },
       onError(error) {
         writeLog(error.message || "负责人保存失败", true);
@@ -4620,6 +4839,13 @@ on(document, "click", (event) => {
   const context = globalAssigneeTriggerContext(trigger);
   if (!context) return;
   event.preventDefault();
+  const kind = trigger.dataset.assigneeEntityType;
+  if (kind === 'task' || kind === 'bug') {
+    const project = createProjectRequestContext();
+    const select = context.onSelect;
+    context.onSelect = nextID => project.isCurrent() && Number(trigger.dataset.assigneeProjectId) === project.projectID
+      && withBulkAccess(kind, 'assignee', ({signal}) => select(nextID, signal));
+  }
   const form = trigger.closest?.("form") || null;
   context.onClose = () => {
     if (globalAssigneePickerOwnerForm === form) globalAssigneePickerOwnerForm = null;
@@ -4895,7 +5121,7 @@ function settleBugCreateProjectChangeError(phase, projectID, form) {
   }
   const versionPicker = form?.elements.found_version_id;
   if (versionPicker) {
-    versionPicker.innerHTML = '<option value="0">未指定</option>';
+    versionPicker.innerHTML = '<option value="0">-空-</option>';
     versionPicker.value = "0";
     versionPicker.disabled = true;
     versionPicker.dataset.bugVersionProject = String(projectID || 0);
@@ -5296,8 +5522,14 @@ on(elements.bugColumnMenu, "dragover", (event) => {
   if (bugColumnVisibility.has(option.dataset.bugColumnKey) !== bugColumnVisibility.has(draggedBugColumnKey)) return;
   event.preventDefault();
   event.dataTransfer.dropEffect = "move";
-  $$(".task-field-config-item", elements.bugColumnMenu).forEach((item) => item.classList.remove("is-drag-over"));
+  const rect = option.getBoundingClientRect();
+  const edge = event.clientY < rect.top + rect.height / 2 ? "before" : "after";
+  $$(".task-field-config-item", elements.bugColumnMenu).forEach((item) => {
+    item.classList.remove("is-drag-over");
+    delete item.dataset.dragEdge;
+  });
   option.classList.add("is-drag-over");
+  option.dataset.dragEdge = edge;
 });
 
 on(elements.bugColumnMenu, "drop", (event) => {
@@ -5765,10 +5997,14 @@ on(elements.taskFieldConfigList, "dragover", (event) => {
   if (taskFieldVisibility.has(item.dataset.taskFieldKey) !== taskFieldVisibility.has(draggedTaskFieldKey)) return;
   event.preventDefault();
   event.dataTransfer.dropEffect = "move";
+  const rect = item.getBoundingClientRect();
+  const edge = event.clientY < rect.top + rect.height / 2 ? "before" : "after";
   $$(".task-field-config-item", elements.taskFieldConfigList).forEach((row) => {
     row.classList.remove("is-drag-over");
+    delete row.dataset.dragEdge;
   });
   item.classList.add("is-drag-over");
+  item.dataset.dragEdge = edge;
 });
 
 on(elements.taskFieldConfigList, "drop", (event) => {
@@ -5808,7 +6044,12 @@ on(document, "lostpointercapture", finishGlobalColumnResize);
 on(window, "blur", finishGlobalColumnResize);
 on(window, "resize", () => {
   if (!elements.taskFilterPanel?.hidden) positionTaskFilterPanel();
+  if (elements.taskListItems?.querySelector('.task-list-more-menu[popover]:not([hidden])')) closeTaskListMoreMenus();
 });
+
+elements.taskListItems?.addEventListener("scroll", (event) => {
+  if (event.target.querySelector('.task-list-more-menu[popover]:not([hidden])')) closeTaskListMoreMenus();
+}, true);
 
 on(elements.taskListItems, "click", async (event) => {
   const toggle = event.target.closest("[data-task-list-toggle]");
@@ -5997,7 +6238,7 @@ if (profileForm) {
         body: { display_name: name },
       });
       await synchronizeCurrentUser(result.user);
-      await loadProjects();
+      await refreshProjectDirectory();
       hideModalOverlay($("#profileModal"));
       writeLog("个人资料已更新");
     } catch (error) {
@@ -6345,6 +6586,7 @@ on(elements.loginForm, "submit", async (event) => {
     taskCenterParentToggleOperations.clear();
     state.token = result.token;
     state.user = result.user;
+    resetSessionProjects();
     setWorkDisplayMode('task', 'list');
     setWorkDisplayMode('bug', 'list');
     persistCurrentUser(state.user);
@@ -6360,7 +6602,6 @@ on(elements.loginForm, "submit", async (event) => {
     loadNotificationSettings();
     loadAdvancedNotificationSettings();
     setView("dashboard");
-    if (!hydrateWorkspaceBootstrapCache()) hydrateTaskCenterBootstrapCache("tasks");
     taskDesktopReminders.start();
     startNotificationBellPolling();
     await refreshAll();
@@ -6391,90 +6632,64 @@ on(elements.logoutButton, "click", () => {
   state.token = "";
   state.user = null;
   syncSessionActivity();
+  localStorage.removeItem("token");
+  localStorage.removeItem("user");
+  localStorage.removeItem("userAvatarDataURL");
+  localStorage.removeItem("activeView");
+  clearAccountWorkspace();
+  setView("login");
+  writeLog("已退出");
+});
+
+function clearAccountWorkspace() {
+  // A new session may select the same project, or never select any project.
+  // Reject pending work and clear hidden views before either can be reused.
+  state.projectContextRevision += 1;
+  state.accountPermissions = null;
+  state.users = [];
+  resetSessionProjects();
+  state.projectScope = "all";
+  state.projectSearch = "";
+  if (elements.projectSearch) elements.projectSearch.value = "";
+  state.projectApprovals = [];
+  state.projectGroups = [];
+  state.projectGroupDetail = null;
   state.documentAttachments = null;
   state.documentShareRestored = "";
-  if (typeof dismissDocumentListDialogs === "function") dismissDocumentListDialogs();
+  dismissDocumentListDialogs();
+  syncDocumentLibraryView();
+  renderDocumentFolderTree();
   state.taskCenterFilter = state.bugCenterFilter = "all";
-  state.taskCenterTaskListID = null;
-  state.bugCenterListID = 0;
-  resetWorkItemToolbarContext();
-  state.accountPermissions = null;
-  syncProjectCreationPermission();
+  state.taskListInitializedIDs.clear();
+  state.taskListCollapsedIDs.clear();
+  state.revealedTaskGroupIDs.clear();
+  state.filters = { tasks: {}, bugs: {}, testCases: {}, workLogs: {} };
   loadTaskCustomFields();
   registerAttachedTaskCustomFields();
   registerAttachedBugCustomFields();
   loadTaskFieldConfiguration();
   loadBugFieldConfiguration();
   globalColumnWidthsByTable.clear();
-  if (typeof resetBugMutationOwnership === "function") resetBugMutationOwnership();
-  state.users = [];
-  state.members = [];
-  state.membersProjectID = 0;
-  state.projectMemberUsers = [];
-  state.projectMemberUsersActorID = 0;
-  state.projects = [];
-  state.projectApprovals = [];
-  state.projectGroups = [];
-  state.projectGroupDetail = null;
-  state.workLogs = [];
-  state.workLogSummary = null;
-  state.tasks = [];
-  state.taskBoard = [];
-  commitBugListWrite([]);
-  state.testCases = [];
-  state.testRuns = [];
-  state.testRunResults = [];
-  state.testRunReport = null;
-  state.projectReport = null;
-  state.activityLogs = [];
-  state.taskActivityLogs = [];
-  state.bugActivityLogs = [];
-  clearTaskActivityImagePreviews();
-  state.projectStats = null;
-  state.myWork = null;
-  state.notifications = [];
-  state.userMenuOpen = false;
-  state.filters = {
-    tasks: {},
-    bugs: {},
-    testCases: {},
-    workLogs: {},
-  };
-  state.aiJob = null;
-  state.aiJobs = [];
-  state.aiDrafts = [];
+  clearProjectScopedData();
+  resetCaseSession();
   clearWorkbenchCache();
+  // A hidden dashboard can otherwise keep displaying the previous account's
+  // cards until the next member directory request finishes.
+  disposeProjectInstrument?.();
+  disposeProjectInstrument = projectInstrumentMount = undefined;
+  loadProjectInstrument();
   clearRenderedImageSources();
-  localStorage.removeItem("token");
-  localStorage.removeItem("user");
-  localStorage.removeItem("userAvatarDataURL");
-  localStorage.removeItem("activeView");
   renderUser();
   renderUsers([]);
-  renderMembers([]);
+  renderTaskListPickerOptions([]);
+  renderBugAssigneePickerOptions();
   renderProjects([]);
+  renderProjectScopeNavigation();
   renderProjectApprovals([]);
   renderProjectGroups([]);
   renderProjectGroupDetail(null);
-  renderWorkLogs([], null);
-  renderTasks([]);
-  renderTaskBoard([]);
-  renderBugs([]);
-  renderTestCases([]);
-  renderTestRuns([]);
-  renderTestRunResults([]);
-  renderTestRunReport(null);
-  renderProjectReport(null);
-  renderAIResult();
-  renderAIJobs([]);
-  renderActivity([]);
-  renderProjectStats(null);
-  renderMyWork(null);
-  renderNotifications([]);
   syncTracePanels();
-  setView("login");
-  writeLog("已退出");
-});
+}
 
 on(elements.refreshButton, "click", refreshAll);
 on(elements.activityButton, "click", loadActivity);
@@ -6603,9 +6818,7 @@ on(elements.projectCreateForm, "submit", async (event) => {
     writeLog("项目已创建");
     await loadProjects();
     if (Number.isInteger(projectID) && projectID > 0) {
-      state.activeProjectId = projectID;
-      setProjectIDDefaults(projectID);
-      await refreshProjectWork();
+      await switchActiveProject(projectID);
     }
   } catch (error) {
     setProjectCreateFeedback(`创建失败：${error?.message || "请重试"}`);
@@ -6690,6 +6903,10 @@ on(elements.projectEditForm, "submit", async (event) => {
     writeLog(message, true);
     return;
   }
+  if (!canProjectAction("project:update", projectID)) {
+    setProjectEditSaveFeedback("当前账号已无编辑项目权限");
+    return;
+  }
   const submitButton = elements.projectEditSaveButton;
   const originalText = submitButton?.textContent || "保存修改";
   if (submitButton) {
@@ -6707,13 +6924,11 @@ on(elements.projectEditForm, "submit", async (event) => {
         status: form.get("status"),
       },
     });
-    state.activeProjectId = projectID;
     elements.projectEditModal.hidden = true;
     setProjectEditSaveFeedback("");
     writeLog("项目已保存");
     await loadProjects();
-    setProjectIDDefaults(projectID);
-    await refreshProjectWork();
+    if (projectID === state.activeProjectId) await refreshProjectWork();
   } catch (error) {
     const message = error?.message || "项目保存失败，请重试";
     setProjectEditSaveFeedback(`保存失败：${message}`);
@@ -6722,13 +6937,14 @@ on(elements.projectEditForm, "submit", async (event) => {
     if (submitButton) {
       submitButton.disabled = false;
       submitButton.textContent = originalText;
+      if (!elements.projectEditModal.hidden) syncProjectEditPermission();
     }
   }
 });
 
 on(elements.projectDeleteConfirmButton, "click", async () => {
   const projectID = state.projectPendingDeleteID;
-  if (!projectID || !["admin", "super_admin"].includes(state.user?.company_role)) {
+  if (!projectID || !canProjectAction("project:delete", projectID)) {
     return;
   }
   elements.projectDeleteConfirmButton.disabled = true;
@@ -6821,6 +7037,10 @@ on(elements.taskForm, "submit", async (event) => {
     writeLog("请先选择有效项目", true);
     return;
   }
+  if (!canProjectAction("task:create", projectID)) {
+    writeLog("当前项目已无新建任务权限", true);
+    return;
+  }
   const startDate = String(form.get("start_date") || "");
   const dueDate = String(form.get("due_date") || "");
   if (dueDate && dueDate < startDate) {
@@ -6869,12 +7089,14 @@ on(elements.taskForm, "submit", async (event) => {
     if (submitButton) {
       submitButton.disabled = false;
       submitButton.textContent = originalText;
+      syncCreationFormPermissions();
     }
   }
 });
 
 on(elements.taskStatusForm, "submit", async (event) => {
   event.preventDefault();
+  if (!canEditFieldValues()) return;
   const form = new FormData(event.currentTarget);
   await api(`/api/v1/tasks/${form.get("task_id")}/status`, {
     method: "PATCH",
@@ -7321,6 +7543,13 @@ function validateBugCreateSnapshot(snapshot, context) {
 }
 
 function bugSubmissionDependencies(mode) {
+  const projectID = Number(elements.bugForm.elements.project_id.value);
+  const context = createProjectRequestContext(projectID);
+  const checkCreation = () => {
+    if (!context.isCurrent() || !canProjectAction('bug:create', projectID)) {
+      throw new Error("当前项目已无新建缺陷权限");
+    }
+  };
   return {
     getPending: key => bugAttachmentSubmissionPending.get(key),
     setPending: (key, operation) => bugAttachmentSubmissionPending.set(key, operation),
@@ -7332,13 +7561,25 @@ function bugSubmissionDependencies(mode) {
     clearSavedBody: key => bugAttachmentSavedBodies.delete(key),
     isCurrent: snapshot => snapshot.form === elements.bugForm
       && snapshot.ownershipKey === bugAttachmentOwnershipKey(mode),
-    setBusy: value => setBugFormSubmitting(mode, value),
+    setBusy: value => {
+      setBugFormSubmitting(mode, value);
+      if (!value) syncCreationFormPermissions();
+    },
     showError: message => setBugFormError(mode, message),
     notify: message => showAppToast(message, true),
-    submitBody: snapshot => api(`/api/v1/projects/${snapshot.projectID}/bugs`, { method: "POST", body: snapshot.body }),
-    updateBody: (bugID, body) => api(`/api/v1/bugs/${bugID}`, { method: "PATCH", body }),
+    submitBody: snapshot => {
+      checkCreation();
+      return api(`/api/v1/projects/${snapshot.projectID}/bugs`, { method: "POST", body: snapshot.body });
+    },
+    updateBody: (bugID, body) => {
+      checkCreation();
+      return api(`/api/v1/bugs/${bugID}`, { method: "PATCH", body });
+    },
     createFormData: () => new FormData(),
-    upload: (path, body) => uploadForm(path, body),
+    upload: (path, body) => {
+      checkCreation();
+      return uploadForm(path, body);
+    },
     removeStaged: item => removeBugAttachmentDraftFile(mode, item.id, { preserveRevision: true }),
     refresh: async (snapshot, result) => {
       const context = createProjectRequestContext(snapshot.projectID);
@@ -7526,6 +7767,7 @@ $$('[data-bug-submit-intent]').forEach(button => {
 
 on(elements.bugStatusForm, "submit", async (event) => {
   event.preventDefault();
+  if (!canEditFieldValues()) return;
   const form = new FormData(event.currentTarget);
   await api(`/api/v1/bugs/${form.get("bug_id")}/status`, {
     method: "PATCH",
@@ -7617,6 +7859,22 @@ on(elements.testCaseStepsForm, "submit", async (event) => {
   writeLog("用例步骤已保存");
 });
 
+function resetCaseSession() {
+  state.releaseAIGeneration?.();
+  state.aiJob = null;
+  state.aiJobs = [];
+  state.aiDrafts = [];
+  state.testCases = [];
+  state.testCaseStepsByID = {};
+  state.testCaseDetail = null;
+  state.caseReviewSelection = null;
+  syncAIGenerationProjectContext(0);
+  renderAIResult();
+  renderTestCases([]);
+  // A pending generation toast may include the previous account's feature.
+  document.querySelector('[data-app-toast]')?.remove();
+}
+
 async function handleAIGenerationSubmit(event) {
 	event.preventDefault();
 	const formElement = event.currentTarget;
@@ -7642,7 +7900,26 @@ async function handleAIGenerationSubmit(event) {
 	const hasCustomLoader = Boolean(submitButton?.querySelector('.ai-generate-submit-loading'));
 	const buttonText = submitButton?.textContent;
 	const requestToken = state.token;
+	const actorID = state.user?.id;
 	const generationContext = createProjectRequestContext(projectID);
+	const current = () => state.releaseAIGeneration === release && state.token === requestToken
+		&& state.user?.id === actorID && generationContext.isCurrent();
+	// Reusing this form after logout or a project change must not allow an
+	// older completion to unlock a newer submission.
+	function release() {
+		if (state.releaseAIGeneration !== release) return;
+		state.releaseAIGeneration = null;
+		delete formElement.dataset.submitting;
+		formElement.removeAttribute("aria-busy");
+		if (submitButton) {
+			submitButton.disabled = false;
+			submitButton.classList.remove("is-loading");
+			submitButton.removeAttribute("aria-busy");
+			submitButton.removeAttribute("aria-label");
+			if (!hasCustomLoader) submitButton.textContent = buttonText;
+		}
+	}
+	state.releaseAIGeneration = release;
 	formElement.dataset.submitting = "true";
 	formElement.setAttribute("aria-busy", "true");
 	if (submitButton) {
@@ -7658,7 +7935,7 @@ async function handleAIGenerationSubmit(event) {
 		try {
 			const sourceFile = form.get("source_file");
 			const sourceData = sourceFile?.name ? await readGenerationSource(sourceFile) : { fileName: "", modules: [], content: "", base64: "" };
-			if (state.token !== requestToken || !generationContext.isCurrent()) return;
+			if (!current()) return;
 			const generationType = String(form.get("generation_type") || "case_generation").trim();
 			result = await api(`/api/v1/projects/${projectID}/ai/test-cases/generate`, {
 				method: "POST",
@@ -7682,7 +7959,7 @@ async function handleAIGenerationSubmit(event) {
 				},
 			});
 		} catch (error) {
-			if (state.token !== requestToken || !generationContext.isCurrent()) return;
+			if (!current()) return;
 			let reason = error.message || "请稍后重试";
 			if (error.status === 400 && error.data?.error === "invalid json") {
 				reason = "后端无法识别生成请求，请确认已启动支持功能和模块字段的后端版本";
@@ -7693,7 +7970,7 @@ async function handleAIGenerationSubmit(event) {
 			if (!syncAIGenerationFormAfterRequest(projectID)) {
 				return;
 			}
-			if (error.data?.job) {
+			if (ownsAIRecord(error.data?.job, actorID, projectID)) {
 				state.aiJob = error.data.job;
 				state.aiDrafts = [];
 				renderAIResult();
@@ -7701,16 +7978,15 @@ async function handleAIGenerationSubmit(event) {
 			}
 			return;
 		}
-		if (state.token !== requestToken) return;
-		const count = result.test_cases?.length || 0;
-		if (!generationContext.isCurrent() || !syncAIGenerationFormAfterRequest(projectID)) return;
-		state.aiJob = result.job;
-		state.aiDrafts = result.test_cases || [];
+		if (!current() || !syncAIGenerationFormAfterRequest(projectID)) return;
+		state.aiJob = ownsAIRecord(result.job, actorID, projectID) ? result.job : null;
+		state.aiDrafts = (result.test_cases || []).filter(item => isMyGeneratedDraft(item, actorID, projectID));
+		const count = state.aiDrafts.length;
 		try {
 			renderAIResult();
 			// The visible generation table reads saved cases and their steps, not job summaries.
 			await loadTestCases(generationContext);
-			if (state.token !== requestToken || !generationContext.isCurrent()) return;
+			if (!current()) return;
 			const roleLabels = {
 				mobile_game: "资深游戏测试架构师",
 				game_platform: "平台资深专家",
@@ -7731,21 +8007,13 @@ async function handleAIGenerationSubmit(event) {
 			// Job history must not delay or prevent the generated cases from appearing.
 			void loadAIJobs(generationContext).catch(error => writeLog(error.message, true));
 		} catch (error) {
-			if (state.token === requestToken && generationContext.isCurrent()) {
+			if (current()) {
 				showAppToast(`「${featureName}」生成已完成，但列表刷新失败，请刷新页面查看`, true);
 				writeLog(error.message, true);
 			}
 		}
-		} finally {
-		delete formElement.dataset.submitting;
-		formElement.removeAttribute("aria-busy");
-		if (submitButton) {
-			submitButton.disabled = false;
-			submitButton.classList.remove("is-loading");
-			submitButton.removeAttribute("aria-busy");
-			submitButton.removeAttribute("aria-label");
-			if (!hasCustomLoader) submitButton.textContent = buttonText;
-		}
+	} finally {
+		release();
 	}
 }
 
@@ -7766,7 +8034,7 @@ function applyReviewCaseResult(testCase, steps) {
   applyReviewCaseResults([testCase], steps ? [steps] : undefined);
 }
 
-function applyReviewCaseResults(testCases, steps) {
+function mergeTestCaseResults(testCases, steps) {
   testCaseListRequestSequence++;
   const updates = new Map(testCases.map(item => [Number(item.id), item]));
   state.testCases = state.testCases.map(item => {
@@ -7776,8 +8044,11 @@ function applyReviewCaseResults(testCases, steps) {
   });
   state.testCases.push(...updates.values());
   if (steps) testCases.forEach((item, index) => { state.testCaseStepsByID[String(item.id)] = steps[index] || []; });
+}
+
+function applyReviewCaseResults(testCases, steps) {
+  mergeTestCaseResults(testCases, steps);
   renderTestCases(state.testCases);
-  renderCaseReviewWorkspace();
   saveWorkspaceBootstrapCache();
 }
 
@@ -7847,7 +8118,7 @@ on(document.getElementById('caseReviewRows'), 'click', async event => {
   finally { button.disabled = false; }
 });
 
-on(document.getElementById('moveReviewCases'), 'click', () => {
+function runMoveSelectedReviewCases() {
   const table = document.querySelector('#caseReviewWorkspace table');
   const ids = getSelectedCaseIDs(table);
   if (!ids.length) { showAppToast('需要选择用例进行移动', true); return; }
@@ -7882,6 +8153,22 @@ on(document.getElementById('moveReviewCases'), 'click', () => {
       showAppToast(`已将 ${ids.length} 条用例移至${destination === 'rejected' ? '未通过' : destination === 'pending_review' ? '待评审' : '测试用例'}`);
     },
   });
+}
+
+const reviewCaseBulkController = createCaseBulkController({
+  hostEl: document.querySelector('#caseReviewWorkspace .case-review-actions'),
+  beforeEl: document.getElementById('importReviewCases'),
+  idPrefix: 'review',
+  datasetKey: 'review-cases',
+  ariaLabel: '评审用例批量操作',
+  moveLabel: '批量移动',
+  canDelete: () => false,
+  onClear: () => clearCaseSelection(document.querySelector('#caseReviewWorkspace table')),
+  onMove: () => runMoveSelectedReviewCases(),
+});
+
+on(document.getElementById('moveReviewCases'), 'click', () => {
+  runMoveSelectedReviewCases();
 });
 
 on(document.getElementById('importReviewCases'), 'click', () => {
@@ -7920,15 +8207,20 @@ on(document.getElementById('importReviewCases'), 'click', () => {
   });
 });
 
-on(document.getElementById('deleteAICases'), 'click', async event => {
-  const button = event.currentTarget;
+function canDeleteGeneratedAICases() {
+  return configuredProjectPolicy("policy:testcase-manage") !== false;
+}
+
+async function runDeleteSelectedAICases(triggerButton = document.getElementById('deleteAICases')) {
   const table = elements.aiJobRows?.closest('table');
   const ids = getSelectedCaseIDs(table);
-  if (button.hidden || button.disabled || !ids.length || !isAllCasesSelected(table)) return;
-  if (!(await openMacConfirm({ title: "删除生成用例", message: `确定删除全部选中的 ${ids.length} 条生成用例吗？\n删除后无法恢复。`, confirmText: "确认删除", tone: "danger" }))) return;
+  if (!ids.length || !isAllCasesSelected(table) || !canDeleteGeneratedAICases()) return;
+  if (triggerButton?.disabled) return;
   const context = createProjectRequestContext();
   const token = state.token;
-  button.disabled = true;
+  if (!(await openMacConfirm({ title: "删除生成用例", message: `确定删除全部选中的 ${ids.length} 条生成用例吗？\n删除后无法恢复。`, confirmText: "确认删除", tone: "danger" }))) return;
+  if (state.token !== token || !context.isCurrent() || !canDeleteGeneratedAICases()) return;
+  if (triggerButton) triggerButton.disabled = true;
   try {
     const result = await api(`/api/v1/projects/${context.projectID}/test-cases/delete-generated`, { method: 'POST', body: { ids } });
     if (state.token !== token || !context.isCurrent()) return;
@@ -7936,16 +8228,15 @@ on(document.getElementById('deleteAICases'), 'click', async event => {
     state.aiDrafts = state.aiDrafts.filter(item => !removed.has(Number(item.id)));
     applyReviewCaseResults(result.test_cases);
     renderAIResult();
-    renderAIJobs();
     showAppToast(`已删除 ${removed.size} 条生成用例`);
   } catch (error) {
     if (state.token === token && context.isCurrent()) showAppToast(error.message || '删除失败，请重试', true);
   } finally {
-    button.disabled = false;
+    if (triggerButton) triggerButton.disabled = false;
   }
-});
+}
 
-on(document.getElementById('moveAICases'), 'click', () => {
+function runMoveSelectedAICases() {
   const table = elements.aiJobRows?.closest('table');
   const ids = getSelectedCaseIDs(table);
   if (!ids.length || !isAllCasesSelected(table)) {
@@ -7962,7 +8253,6 @@ on(document.getElementById('moveAICases'), 'click', () => {
       const moved = new Set(ids);
       state.aiDrafts = state.aiDrafts.filter(item => !moved.has(Number(item.id)));
       renderAIResult();
-      renderAIJobs();
     },
     onComplete: () => {
       state.caseReviewSelection = { projectID: assertCurrent(), status: 'pending_review', feature: first ? caseFeatureName(first) : '' };
@@ -7971,6 +8261,24 @@ on(document.getElementById('moveAICases'), 'click', () => {
       showAppToast(`已将 ${ids.length} 条用例移至待评审`);
     },
   });
+}
+
+const aiCaseBulkController = createAICaseBulkController({
+  hostEl: document.querySelector('#aiView .case-review-actions'),
+  canDelete: canDeleteGeneratedAICases,
+  onClear: () => clearCaseSelection(elements.aiJobRows?.closest('table')),
+  onMove: () => runMoveSelectedAICases(),
+  onDelete: () => runDeleteSelectedAICases(document.getElementById('deleteAICases')),
+});
+
+on(document.getElementById('deleteAICases'), 'click', async event => {
+  const button = event.currentTarget;
+  if (button.hidden || button.disabled) return;
+  await runDeleteSelectedAICases(button);
+});
+
+on(document.getElementById('moveAICases'), 'click', () => {
+  runMoveSelectedAICases();
 });
 on($("#aiChooseFile"), "click", () => $("#aiSourceFile")?.click());
 on($("#aiSourceFile"), "change", (event) => {
@@ -8001,6 +8309,8 @@ on(elements.testCaseReviewForm, "submit", async (event) => {
 
 async function cancelAIJob(jobID = 0) {
   const targetID = Number(jobID || state.aiJob?.id || 0);
+  const context = createProjectRequestContext();
+  const token = state.token;
   if (!targetID) {
     writeLog("请先选择可取消的 AI 任务", true);
     return;
@@ -8009,6 +8319,7 @@ async function cancelAIJob(jobID = 0) {
     method: "POST",
     body: {},
   });
+  if (token !== state.token || !context.isCurrent() || !ownsAIRecord(result.job, state.user?.id, context.projectID)) return;
   state.aiJob = result.job;
   state.aiDrafts = [];
   renderAIResult();
@@ -8194,9 +8505,6 @@ async function init() {
   loadBugFieldConfiguration();
   // Set view to savedView immediately to prevent blank screen
   setView(savedView);
-  if (savedView !== 'documents' && readStoredValue(() => localStorage, currentDocumentTreePreferences().key)) {
-    void refreshDocumentAttachments(true);
-  }
 
   $$(".view").forEach((viewEl) => {
     const savedTab = localStorage.getItem('activeTab_' + viewEl.id);
@@ -8208,23 +8516,17 @@ async function init() {
       setTab(restoredTab);
     }
   });
-  const workspaceSnapshotRestored = hydrateWorkspaceBootstrapCache();
-  const taskSnapshotRestored = !workspaceSnapshotRestored && hydrateTaskCenterBootstrapCache(savedView);
   refreshWorkflowStructurePreview();
-  const projectSnapshot = readStartupSnapshot(localStorage, `project-directory:${state.user?.id}:${state.projectScope}:v1`);
-  if (Array.isArray(projectSnapshot)) { state.projects = projectSnapshot; renderProjects(state.projects); }
-  if (!taskSnapshotRestored && !workspaceSnapshotRestored) {
-    // index.html contains legacy default headers; reading preferences alone
-    // does not update them. Do not wait for auth/data to apply the saved layout.
-    renderTasks(state.tasks);
-  }
+  // Apply the saved column layout immediately, without restoring project rows.
+  renderTasks(state.tasks);
   document.body.classList.remove('restoring-navigation');
-  if (state.projects.some(project => Number(project.id) === Number(state.activeProjectId))) {
-    document.body.classList.remove('restoring-project');
-  }
 
   let authenticationRefreshed = false;
   try {
+    // Overlap the two checks, but do not publish projects until the session
+    // has been confirmed. A directory failure must never sign out the user.
+    const directory = api("/api/v1/projects", {cache:"no-store"})
+      .then(result => ({result}), error => ({error}));
     const refreshed = await api("/api/v1/auth/refresh", {
       userActivity: true,
       method: "POST",
@@ -8232,6 +8534,9 @@ async function init() {
     });
     if (state.token !== startupSession || !acceptSessionRefresh(startupSession, refreshed.token)) return;
     authenticationRefreshed = true;
+    const accountChanged = state.user?.id !== refreshed.user.id;
+    if (accountChanged) clearAccountWorkspace();
+    else if (state.user?.company_role !== refreshed.user.company_role) clearWorkbenchCache();
     state.user = refreshed.user;
     persistCurrentUser(state.user);
     loadTaskCustomFields();
@@ -8246,7 +8551,7 @@ async function init() {
     setView(state.activeView);
     taskDesktopReminders.start();
     startNotificationBellPolling();
-    await refreshAll();
+    await refreshAll({directory});
     syncNotificationBellBadge();
     dateReminderToasts.start();
   } catch (error) {
@@ -8265,17 +8570,14 @@ async function init() {
     taskDesktopReminders.stop();
     stopNotificationBellPolling();
     dateReminderToasts.stop({ clear: true });
-    clearWorkbenchCache();
-    clearRenderedImageSources();
     attachmentThumbnailCache.clearAccount(state.user?.id);
     state.token = "";
     state.user = null;
     syncSessionActivity();
-    state.documentAttachments = null;
-    globalColumnWidthsByTable.clear();
     localStorage.removeItem("token");
     localStorage.removeItem("user");
-    renderUser();
+    localStorage.removeItem("userAvatarDataURL");
+    clearAccountWorkspace();
     setView("login");
     loginPresentation.showError("登录已失效，请重新登录。");
     writeLog(error.message, true);
@@ -8285,8 +8587,8 @@ async function init() {
 function bindProjectPickers() {
   $$("[data-project-picker]").forEach((input) => {
     input.addEventListener("change", async () => {
-      const nextProjectID = Number(input.value || state.activeProjectId || 1);
-      if (!Number.isFinite(nextProjectID)) {
+      const nextProjectID = Number(input.value || state.activeProjectId);
+      if (!Number.isSafeInteger(nextProjectID) || nextProjectID <= 0) {
         return;
       }
       await switchActiveProject(nextProjectID);
@@ -8319,7 +8621,12 @@ function selectedTaskCreationList() {
 function renderTaskCreationVisibility() {
   const list = selectedTaskCreationList();
   const actions = document.querySelector('.task-create-actions');
-  if (actions) actions.hidden = !list || !canProjectAction('task:create');
+  const canCreate = canProjectAction('task:create');
+  if (actions) actions.hidden = !list || !canCreate;
+  if (taskQuickCreateOpen && (!canCreate || !canProjectAction('task:assign'))
+    && document.querySelector('[data-assignee-scope="task-quick-create"][aria-expanded="true"]')) {
+    globalAssigneePicker.close();
+  }
   const createGroup = document.querySelector('[data-task-create-group]');
   if (createGroup) createGroup.hidden = !list || !canProjectAction('task:group_create');
   const createGroupMenuButton = document.getElementById('taskCreateMenuButton');
@@ -8333,7 +8640,7 @@ function renderTaskCreationVisibility() {
   const draftInView = taskQuickCreateDraft?.parentTaskID
     ? taskQuickCreateDraft.projectID === Number(state.activeProjectId) && taskQuickCreateDraft.viewListID === Number(state.taskCenterTaskListID || 0)
     : list && Number(taskQuickCreateDraft?.taskListID) === Number(list.id);
-  if (taskQuickCreateOpen && (!canProjectAction('task:create') || !draftInView)) {
+  if (taskQuickCreateOpen && !draftInView) {
     closeTaskQuickCreateRow();
   }
 }
@@ -8419,14 +8726,19 @@ function renderTaskListSelection() {
 
 function setView(view) {
   const previousView = state.activeView;
+  if (previousView === "tasks" && view !== "tasks") closeTaskListMoreMenus();
   if (typeof taskBulkController !== "undefined" && view !== "tasks") taskBulkController.clear();
   if (typeof bugBulkController !== "undefined" && view !== "bugs") bugBulkController.clear();
+  if (typeof aiCaseBulkController !== "undefined" && view !== "ai") aiCaseBulkController.close();
+  if (typeof reviewCaseBulkController !== "undefined" && view !== "testcases") reviewCaseBulkController.close();
+  if (typeof libraryCaseBulkController !== "undefined" && view !== "testcases") libraryCaseBulkController.close();
   if (
     view !== "bugs"
     && elements.bugCreateModal
     && !elements.bugCreateModal.hidden
     && !dismissBugCreateModal({ restoreFocus: false })
   ) return false;
+  if (previousView && previousView !== view && typeof dismissAppToast === "function") dismissAppToast();
   if (view !== "tasks") {
     invalidateTaskDetailRequest();
     closeTaskDetailDrawer();
@@ -8469,6 +8781,9 @@ function setView(view) {
   document.body.classList.toggle("is-dashboard", view === "dashboard");
   document.body.classList.toggle("is-ai", view === "ai");
   if (view === "dashboard" && state.user) refreshActiveWorkbench(true);
+  if (view === "calendar" && state.user) {
+    if (typeof projectCalendarController !== "undefined") void projectCalendarController.refresh(false);
+  }
   loginPresentation.sync(view === "login");
   if (view === "login") {
     if (state.workflowCache) clearWorkflowPanel();
@@ -8485,18 +8800,28 @@ function setView(view) {
       void ensureWorkflowLoaded({target: preferred, prefetch: true});
     }
   }
-  if (view === "ai") void refreshAIGenerationStatus();
-  
-  const btnManageCards = document.getElementById("btnManageCards");
-  if (btnManageCards) {
-    btnManageCards.style.display = view === "dashboard" ? "inline-flex" : "none";
+  if (view === "ai") {
+    renderAIJobs();
+    void refreshAIGenerationStatus();
+    const context = createProjectRequestContext();
+    const token = state.token;
+    void loadTestCases(context).catch(error => {
+      if (state.token === token && context.isCurrent() && state.activeView === 'ai') {
+        showAppToast(`加载生成用例失败：${error.message}`, true);
+      }
+    });
   }
+
+  if (typeof syncWorkBoardAncestors === "function") syncWorkBoardAncestors();
   // Measure only after all view/theme classes are settled. Bug rendering already
   // initializes its own table, so it must not be initialized twice on navigation.
+  const deferredListNav = typeof deferViewListRender !== "undefined" && deferViewListRender;
   if (view === 'dashboard') renderNotifications(state.notifications);
-  if (view === "bugs" && elements.bugRows) renderBugs(state.bugs);
-  else if (view === "tasks" && taskCenterIsActivity()) renderTasks(state.tasks);
-  else if (target) {
+  if (view === "bugs" && elements.bugRows) {
+    if (!deferredListNav) renderBugs(state.bugs);
+  } else if (view === "tasks" && taskCenterIsActivity()) {
+    if (!deferredListNav) renderTasks(state.tasks);
+  } else if (target && !(deferredListNav && view === "tasks")) {
     const layoutRoot = view === "settings" ? target.querySelector("[data-tab-panel].active") : target;
     if (layoutRoot) initializeGlobalColumnResizers(layoutRoot, { reuse: true });
   }
@@ -8520,12 +8845,16 @@ function syncTestcaseReviewNavigation() {
     elements.pageDescription.textContent = isReview ? "评审项目测试用例，更新评审状态。" : pageMeta.testcases[1];
   }
   if (isReview) {
+    if (typeof libraryCaseBulkController !== "undefined") libraryCaseBulkController.close();
     renderCaseReviewWorkspace();
     if (!wasReview) void loadTestCases().catch(error => showAppToast(`加载待评审用例失败：${error.message}`, true));
-  } else if (state.activeView === 'testcases') {
-    renderCaseLibraryWorkspace();
-    void loadPermissions({quiet:true});
-    void loadTestCases().catch(error => showAppToast(`加载测试用例失败：${error.message}`, true));
+  } else {
+    if (typeof reviewCaseBulkController !== "undefined") reviewCaseBulkController.close();
+    if (state.activeView === 'testcases') {
+      renderCaseLibraryWorkspace();
+      void loadPermissions({quiet:true});
+      void loadTestCases().catch(error => showAppToast(`加载测试用例失败：${error.message}`, true));
+    }
   }
 }
 
@@ -8556,14 +8885,15 @@ function canDeleteLibraryCases() {
     && Number(member.project_id || projectID) === projectID);
 }
 
-on(document.getElementById('deleteLibraryCases'), 'click', async event => {
+let libraryExportSelectedCases = null;
+
+async function runDeleteSelectedLibraryCases(button = document.getElementById('deleteLibraryCases')) {
   if (!canDeleteLibraryCases() || caseLibraryNavigation().selection.filter !== 'all') return;
-  const button = event.currentTarget;
-  if (button.disabled) return;
+  if (button?.disabled) return;
   const ids = getSelectedCaseIDs(document.querySelector('#caseLibraryWorkspace table'));
   if (!ids.length || !(await openMacConfirm({ title: "删除测试用例", message: `确定删除选中的 ${ids.length} 条用例吗？\n确认后这些用例将从用例库移除。`, confirmText: "确认删除", tone: "danger" }))) return;
   const assertCurrent = createReviewActionContext();
-  button.disabled = true;
+  if (button) button.disabled = true;
   try {
     const projectID = assertCurrent();
     const result = await api(`/api/v1/projects/${projectID}/test-cases/delete`, { method: 'POST', body: { ids } });
@@ -8571,18 +8901,18 @@ on(document.getElementById('deleteLibraryCases'), 'click', async event => {
     applyReviewCaseResults(result.test_cases);
     showAppToast(`已删除 ${ids.length} 条用例`);
   } catch (error) { showAppToast(error.message || '删除失败，请重试', true); }
-  finally { button.disabled = false; }
-});
+  finally { if (button) button.disabled = false; }
+}
 
-on(document.getElementById('assignLibraryCases'), 'click', async event => {
+async function runAssignSelectedLibraryCases(button = document.getElementById('assignLibraryCases')) {
   if (!canProjectAction('testcase:assign')) return;
   if (caseLibraryNavigation().selection.filter !== 'all') return;
   const ids = getSelectedCaseIDs(document.querySelector('#caseLibraryWorkspace table'));
   if (!ids.length) { showAppToast('请先勾选要分配的用例', true); return; }
   const assertCurrent = createReviewActionContext();
   const context = createProjectRequestContext();
-  const button = event.currentTarget;
-  button.disabled = true;
+  if (button?.disabled) return;
+  if (button) button.disabled = true;
   try {
     await loadMembers({}, context);
     assertCurrent();
@@ -8593,30 +8923,81 @@ on(document.getElementById('assignLibraryCases'), 'click', async event => {
     if (!members.length) { showAppToast('当前项目暂无可分配的成员', true); return; }
     openCaseAssignment({ ids, members, escapeHTML,
       memberMarkup: member => `${taskTableMemberAvatar(findUser(member.id) || member, member.name)}<span class="case-assignee-name">${escapeHTML(member.name)}</span>`,
-      assign: async (id, assigneeID) => {
-        assertCurrent();
+      assignBatch: async (selectedIDs, assigneeID) => {
+        const projectID = assertCurrent();
         if (!canProjectAction('testcase:assign')) throw new Error('没有分配用例权限');
-        const result = await api(`/api/v1/test-cases/${id}/assign`, { method: 'POST', body: { assignee_id: assigneeID } });
+        const { test_cases: cases, steps } = await api(`/api/v1/projects/${projectID}/test-cases/assign`, {
+          method: 'POST', body: { ids: selectedIDs, assignee_id: assigneeID },
+        });
         assertCurrent();
-        applyReviewCaseResult(result.test_case, result.steps);
+        if (!Array.isArray(cases) || cases.length !== selectedIDs.length || !Array.isArray(steps) || steps.length !== cases.length ||
+            cases.some((item, i) => item.project_id !== projectID || item.source_case_id !== selectedIDs[i] ||
+              item.assignee_id !== assigneeID || item.status !== 'execution_pending' || !Array.isArray(steps[i]))) {
+          throw new Error('分配结果不完整，请先刷新页面核对，避免重复分配');
+        }
+        return { cases, steps };
       },
-      refresh: async () => {
-        assertCurrent();
-        await loadActivity(context);
-        assertCurrent();
+      onComplete: ({ cases, steps }) => {
+        mergeTestCaseResults(cases, steps);
+        clearCaseSelection(document.querySelector('#caseLibraryWorkspace table'));
         renderCaseLibraryWorkspace();
         saveWorkspaceBootstrapCache();
-      },
-      onComplete: () => {
-        clearCaseSelection(document.querySelector('#caseLibraryWorkspace table'));
-        showAppToast(`已分配 ${ids.length} 条用例`);
+        showAppToast(`已分配 ${cases.length} 条用例`);
       },
     });
   } catch (error) { showAppToast(error.message || '加载项目成员失败，请重试', true); }
-  finally { button.disabled = false; }
+  finally { if (button) button.disabled = false; }
+}
+
+const libraryCaseBulkController = createCaseBulkController({
+  hostEl: document.querySelector('#caseLibraryWorkspace .panel-head'),
+  beforeEl: document.getElementById('completeLibraryCases'),
+  idPrefix: 'library',
+  datasetKey: 'library-cases',
+  ariaLabel: '测试用例批量操作',
+  onClear: () => clearCaseSelection(document.querySelector('#caseLibraryWorkspace table')),
+  getItems: () => [
+    {
+      key: 'assign',
+      label: '批量分配',
+      icon: 'assign',
+      visible: caseLibraryNavigation().selection.filter === 'all' && canProjectAction('testcase:assign'),
+      onClick: () => runAssignSelectedLibraryCases(document.getElementById('assignLibraryCases')),
+    },
+    {
+      key: 'export',
+      label: '批量导出',
+      icon: 'export',
+      visible: caseLibraryNavigation().selection.filter === 'all' && typeof libraryExportSelectedCases === 'function',
+      onClick: () => libraryExportSelectedCases?.(),
+    },
+    {
+      key: 'complete',
+      label: '批量完成',
+      icon: 'complete',
+      visible: caseLibraryNavigation().selection.filter === 'responsible' && canProjectAction('testcase:execute'),
+      onClick: () => runCompleteSelectedLibraryCases(),
+    },
+    {
+      key: 'delete',
+      label: '批量删除',
+      icon: 'trash',
+      danger: true,
+      visible: caseLibraryNavigation().selection.filter === 'all' && canDeleteLibraryCases(),
+      onClick: () => runDeleteSelectedLibraryCases(document.getElementById('deleteLibraryCases')),
+    },
+  ],
 });
 
-on(document.getElementById('completeLibraryCases'), 'click', () => {
+on(document.getElementById('deleteLibraryCases'), 'click', async event => {
+  await runDeleteSelectedLibraryCases(event.currentTarget);
+});
+
+on(document.getElementById('assignLibraryCases'), 'click', async event => {
+  await runAssignSelectedLibraryCases(event.currentTarget);
+});
+
+function runCompleteSelectedLibraryCases() {
   if (!canProjectAction('testcase:execute')) return;
   if (caseLibraryNavigation().selection.filter !== 'responsible') return;
   const ids = getSelectedCaseIDs(document.querySelector('#caseLibraryWorkspace table'));
@@ -8631,15 +9012,33 @@ on(document.getElementById('completeLibraryCases'), 'click', () => {
   }
   const assertCurrent = createReviewActionContext();
   openCaseExecution({ ids, results,
-    complete: async (id, body) => {
+    completeBatch: async body => {
+      const projectID = assertCurrent();
+      const result = await api(`/api/v1/projects/${projectID}/test-cases/complete`, { method: 'POST', body });
       assertCurrent();
-      const result = await api(`/api/v1/test-cases/${id}/complete`, { method: 'POST', body });
-      assertCurrent();
-      applyReviewCaseResult(result.test_case);
-      try { writeExecutionStatus(state.user?.id, state.activeProjectId, id, ''); } catch { /* The server completion already succeeded. */ }
+      const requested = new Map(body.items.map(item => [item.id, item.result]));
+      const receipts = new Map();
+      for (const item of result.completed || []) {
+        const id = Number(item.id);
+        if (requested.has(id) && item.completed_at) receipts.set(id, item.completed_at);
+      }
+      if (!receipts.size) return [];
+      const actor = state.user.id;
+      testCaseListRequestSequence++;
+      state.testCases = state.testCases.map(item => {
+        const id = Number(item.id);
+        if (!receipts.has(id) || Number(item.project_id) !== projectID) return item;
+        return { ...item, status: 'execution_completed', execution_result: requested.get(id),
+          actual_result: result.actual_result, completed_at: receipts.get(id), updated_at: receipts.get(id), updated_by: actor };
+      });
+      const confirmed = [...receipts.keys()];
+      try { clearExecutionStatuses(actor, projectID, confirmed); } catch { /* The server completion already succeeded. */ }
+      saveWorkspaceBootstrapCache();
+      return confirmed;
     },
     refresh: () => { assertCurrent(); renderCaseLibraryWorkspace(); },
     onComplete: () => {
+      assertCurrent();
       const navigation = caseLibraryNavigation();
       navigation.selection = { filter: 'completed', module: navigation.selection.module };
       navigation.expanded.add('completed');
@@ -8648,11 +9047,21 @@ on(document.getElementById('completeLibraryCases'), 'click', () => {
       showAppToast(`已完成 ${ids.length} 条用例，已移入“已完成”`);
     },
   });
+}
+
+on(document.getElementById('completeLibraryCases'), 'click', () => {
+  runCompleteSelectedLibraryCases();
 });
 
 function renderCaseLibraryWorkspace() {
+  if (state.activeView !== 'testcases' || document.body.classList.contains('is-testcase-review')) return;
   const navigation = caseLibraryNavigation();
-  const initializeLayout = () => initializeGlobalColumnResizers(document.getElementById('caseLibraryWorkspace'));
+  const workspace = document.getElementById('caseLibraryWorkspace');
+  // All five tabs reuse the table. Finish a drag before replacing its headers.
+  if (activeGlobalColumnResize && workspace?.contains(activeGlobalColumnResize.table)) {
+    finishGlobalColumnResize();
+  }
+  const initializeLayout = () => initializeGlobalColumnResizers(workspace);
   renderCaseLibrary({
     renderPage: renderCaseLibraryWorkspace,
     onExportError: error => showAppToast(error.message || "导出失败，请重试", true),
@@ -8684,12 +9093,19 @@ function renderCaseLibraryWorkspace() {
       navigation.selection = { filter, module };
       renderCaseLibraryWorkspace();
     },
+    onSelectionChange: ({ selectedIds, allSelected, filter, exportSelected }) => {
+      libraryExportSelectedCases = filter === 'all' ? exportSelected : null;
+      const showBulk = (filter === 'all' || (filter === 'responsible' && canProjectAction('testcase:execute'))) && Boolean(allSelected);
+      const summaryEl = document.getElementById('librarySelectionSummary');
+      if (summaryEl && showBulk) summaryEl.hidden = true;
+      libraryCaseBulkController.sync({ count: selectedIds.length, allSelected: showBulk });
+    },
   });
   initializeLayout();
 }
 
 function renderCaseReviewWorkspace() {
-  if (!document.getElementById('caseReviewRows')) return;
+  if (!document.body.classList.contains('is-testcase-review') || !document.getElementById('caseReviewRows')) return;
   const selection = state.caseReviewSelection?.projectID === Number(state.activeProjectId) ? state.caseReviewSelection : null;
   const revealCaseID = document.body.classList.contains('is-testcase-review') && selection?.revealCaseID;
   const revealed = renderCaseReview({
@@ -8701,6 +9117,13 @@ function renderCaseReviewWorkspace() {
     onSelect: selection => {
       state.caseReviewSelection = { ...selection, projectID: Number(state.activeProjectId) };
       renderCaseReviewWorkspace();
+    },
+    onSelectionChange: ({ selectedIds, allSelected }) => {
+      const moveButton = document.getElementById('moveReviewCases');
+      const summaryEl = document.getElementById('reviewSelectionSummary');
+      if (moveButton) moveButton.hidden = true;
+      if (summaryEl && allSelected) summaryEl.hidden = true;
+      reviewCaseBulkController.sync({ count: selectedIds.length, allSelected });
     },
   });
   if (revealed && revealCaseID) delete selection.revealCaseID;
@@ -9033,7 +9456,7 @@ for (const tab of document.querySelectorAll('[data-tab="workflow-manage"], [data
   tab.addEventListener('focus', prepare);
 }
 
-async function refreshAll() {
+async function refreshAll({directory, restoreLinks = true} = {}) {
   loadSystemFieldLabels();
   applySystemFieldLabels();
   if (!state.token) {
@@ -9041,27 +9464,18 @@ async function refreshAll() {
     return;
   }
   const healthRequest = loadSystemHealth();
-  const projectsRequest = loadProjects();
+  const projectsRequest = loadProjects(directory);
   const usersRequest = loadUsers({ quiet: true });
+  const current = await projectsRequest;
+  if (!current) return;
+  refreshCenterActivity();
   const permissionsRequest = loadPermissions({ quiet: true });
-  const immediateContext = createProjectRequestContext();
-  const immediateTasksRequest = immediateContext.projectID && state.activeView === "tasks"
-    ? loadTasks(immediateContext)
-    : null;
-  const immediateBugsRequest = immediateContext.projectID && state.activeView === "bugs"
-    ? loadBugs(immediateContext)
-    : null;
-  await projectsRequest;
+  const currentContext = createProjectRequestContext();
   let projectWorkRequest;
   if (state.projects.length > 0) {
-    const currentContext = createProjectRequestContext();
-    const reusesImmediateContext = currentContext.projectID === immediateContext.projectID
-      && currentContext.revision === immediateContext.revision;
-    if (!reusesImmediateContext) await loadPermissions({quiet:true});
     if (state.activeView === 'settings' && document.querySelector('[data-workflow-panel].active')) void ensureWorkflowLoaded();
     projectWorkRequest = refreshProjectWork(currentContext, {
-      tasksRequest: reusesImmediateContext ? immediateTasksRequest : undefined,
-      bugsRequest: reusesImmediateContext ? immediateBugsRequest : undefined,
+      reuseWorkbench: state.activeView === 'dashboard',
     });
   } else {
     projectWorkRequest = Promise.all([loadWorkLogs(), loadMyWork()]);
@@ -9070,14 +9484,14 @@ async function refreshAll() {
     healthRequest,
     usersRequest,
     permissionsRequest,
-    immediateTasksRequest,
-    immediateBugsRequest,
     projectWorkRequest,
     loadProjectApprovals(),
     loadProjectGroups(),
   ];
   await Promise.all(refreshRequests);
+  if (!currentContext.isCurrent()) return;
   saveWorkspaceBootstrapCache();
+  if (!restoreLinks) return;
   await restoreTaskListShareLink();
   await restoreTaskDetailFromShareLink();
   await restoreDocumentShareLink();
@@ -9123,6 +9537,19 @@ async function loadDateSetting(entityType, entityID, fieldKey, legacyValue) {
   };
 }
 
+// Outside clicks and conflict retries can precede the next permissions poll.
+async function verifyDeadlinePermission(isCurrent) {
+  if (!isCurrent() || !canProjectAction("policy:deadline")) return false;
+  const context = createProjectRequestContext();
+  const token = state.token;
+  const revision = state.dateAccessRevision;
+  const {effective_permissions: grants} = await requestProjectPermissions(context, {fresh: true});
+  if (!context.isCurrent() || token !== state.token || revision !== state.dateAccessRevision || !isCurrent()) return false;
+  if (grants?.["policy:deadline"] === true) return true;
+  if (grants) applyEffectivePermissions(grants, context, {live: true});
+  return false;
+}
+
 async function saveDateSetting(draft, expectedContext = {}) {
   if (
     !expectedContext
@@ -9161,6 +9588,17 @@ async function saveDateSetting(draft, expectedContext = {}) {
         : expectedContext.currentRequestToken) === expectedContext.requestToken)
     && (!expectedContext.isCurrent || expectedContext.isCurrent())
   );
+  const workItem = ["task", "bug"].includes(entityType);
+  const deadline = workItem && ["start_date", "due_date"].includes(fieldKey);
+  const token = state.token;
+  const revision = state.dateAccessRevision;
+  const canWriteDate = () => ownershipIsCurrent() && state.token === token && (!workItem
+    || (deadline ? revision === state.dateAccessRevision && canProjectAction("policy:deadline") : canProjectAction("field:update")));
+  const verifyDeadline = () => {
+    const sequence = dateSettingRequestSequence;
+    return verifyDeadlinePermission(() => sequence === dateSettingRequestSequence && canWriteDate());
+  };
+  if (!canWriteDate() || (deadline && (!await verifyDeadline() || !canWriteDate()))) return null;
   let requestToken = ++dateSettingRequestSequence;
   let result;
   try {
@@ -9169,7 +9607,7 @@ async function saveDateSetting(draft, expectedContext = {}) {
     const base = expectedContext.baseSetting;
     if (error?.data?.error !== "date_setting_conflict" || !base) throw error;
     const latest = await loadDateSetting(entityType, entityID, fieldKey, null);
-    if (!ownershipIsCurrent()) return null;
+    if (!canWriteDate() || (deadline && (!await verifyDeadline() || !canWriteDate()))) return null;
     const changedValue = (field) => {
       const desired = draft?.[field] || null;
       const original = base?.[field] || null;
@@ -9184,7 +9622,7 @@ async function saveDateSetting(draft, expectedContext = {}) {
     requestToken = ++dateSettingRequestSequence;
     result = await api(path, { method: "PUT", body: requestBody(retryDraft) });
   }
-  const contextIsCurrent = requestToken === dateSettingRequestSequence && ownershipIsCurrent();
+  const contextIsCurrent = requestToken === dateSettingRequestSequence && canWriteDate();
   if (!contextIsCurrent) return null;
   const setting = result?.date_setting || null;
   if (setting && entityType === "task" && fieldKey === "due_date") {
@@ -9436,40 +9874,61 @@ function resolveConnectedTaskDateTrigger(trigger) {
     && candidate.dataset.dateFieldKey === expected.dateFieldKey) || null;
 }
 
+function saveTaskCreationRange(settings, fieldKey, value, endSelected) {
+  const due = { ...settings.due_date };
+  if (endSelected) delete due.defaultDueDate;
+  const range = { start_at: value.start_at, end_at: value.end_at, version: 0 };
+  settings.start_date = { ...settings.start_date, ...range };
+  settings.due_date = { ...due, ...range };
+  settings[fieldKey].remind_at = value.remind_at;
+}
+
 async function openTaskDatePanel(trigger) {
   if (!trigger) return false;
   const scope = trigger.dataset.dateScope || "saved-task";
   const fieldKey = trigger.dataset.dateFieldKey;
   if (fieldKey !== "start_date" && fieldKey !== "due_date" && !fieldKey?.startsWith("custom:")) return false;
-  if (scope === "quick-create") {
-    const draft = taskQuickCreateDraft?.dateSettings?.[fieldKey] || taskDateSettingDraft(fieldKey);
-    sharedTaskDatePanel().open({ anchor: trigger, value: draft, mode: "full", primaryDateField: fieldKey.startsWith("custom:") ? "endDate" : (fieldKey === "due_date" ? "endDate" : "startDate"), onSave: async (value) => {
-      if (!taskQuickCreateDraft) throw new Error("任务草稿已关闭");
-      taskQuickCreateDraft.dateSettings[fieldKey] = { ...value, version: 0 };
-      if (fieldKey === "start_date") {
-        taskQuickCreateDraft.startDate = taskDateLegacyValue(fieldKey, value);
-        const dueDate = followCreationStart(taskQuickCreateDraft.dateSettings.due_date, taskQuickCreateDraft.startDate);
-        if (dueDate) taskQuickCreateDraft.dueDate = dueDate;
+  if (scope === "quick-create" || scope === "task-form") {
+    const quick = scope === "quick-create";
+    const subtaskDate = quick && taskQuickCreateDraft?.parentTaskID && !fieldKey.startsWith("custom:");
+    const access = state.dateAccessRevision;
+    if (subtaskDate && !canProjectAction("policy:deadline")) return false;
+    const settings = quick ? taskQuickCreateDraft?.dateSettings : taskCreateDateSettings;
+    if (!settings) return false;
+    const custom = fieldKey.startsWith("custom:");
+    const draft = settings[fieldKey] || taskDateSettingDraft(fieldKey, quick ? "" : elements.taskForm?.elements[fieldKey]?.value);
+    const range = custom ? draft : { ...draft,
+      start_at: settings.start_date?.start_at ?? draft.start_at,
+      end_at: settings.due_date?.end_at ?? draft.end_at,
+    };
+    // Derive automatic deadlines in the panel draft so the preview and
+    // relative reminder both use the date that will actually be submitted.
+    const defaultEndForStart = !custom && settings.due_date?.defaultDueDate
+      ? start => followCreationStart({ ...settings.due_date }, start) : undefined;
+    sharedTaskDatePanel().open({ anchor: trigger, value: range, mode: "full", defaultEndForStart, primaryDateField: fieldKey === "start_date" ? "startDate" : "endDate", onSave: async (value, { endSelected } = {}) => {
+      if (subtaskDate) {
+        const current = () => access === state.dateAccessRevision && settings === taskQuickCreateDraft?.dateSettings;
+        if (!await verifyDeadlinePermission(current) || !current()) return;
+        taskQuickCreateDraft.dateEdited = true;
       }
-      if (fieldKey === "due_date") taskQuickCreateDraft.dueDate = taskDateLegacyValue(fieldKey, value);
-      renderTaskQuickCreateRow(getTaskFieldOrder().filter((key) => taskFieldVisibility.has(key)));
-    } });
-    return true;
-  }
-  if (scope === "task-form") {
-    const draft = taskCreateDateSettings[fieldKey] || taskDateSettingDraft(fieldKey, elements.taskForm?.elements[fieldKey]?.value);
-    sharedTaskDatePanel().open({ anchor: trigger, value: draft, mode: "full", primaryDateField: fieldKey.startsWith("custom:") ? "endDate" : (fieldKey === "due_date" ? "endDate" : "startDate"), onSave: async (value) => {
-      taskCreateDateSettings[fieldKey] = { ...value, version: 0 };
-      const legacy = taskDateLegacyValue(fieldKey, value);
-      if (elements.taskForm?.elements[fieldKey]) elements.taskForm.elements[fieldKey].value = legacy;
-      if (fieldKey === "start_date") {
-        const dueDate = followCreationStart(taskCreateDateSettings.due_date, legacy);
-        if (dueDate) {
-          elements.taskForm.elements.due_date.value = dueDate;
-          elements.taskForm.querySelector('[data-date-field-key="due_date"]').textContent = dueDate;
+      if (settings !== (quick ? taskQuickCreateDraft?.dateSettings : taskCreateDateSettings)) throw new Error("任务草稿已关闭");
+      if (custom) settings[fieldKey] = { ...value, version: 0 };
+      else saveTaskCreationRange(settings, fieldKey, value, endSelected);
+      if (quick) {
+        if (!custom) {
+          taskQuickCreateDraft.startDate = taskDateLegacyValue("start_date", settings.start_date);
+          taskQuickCreateDraft.dueDate = taskDateLegacyValue("due_date", settings.due_date);
         }
+        renderTaskQuickCreateRow(getTaskFieldOrder().filter(key => taskFieldVisibility.has(key)));
+        return;
       }
-      trigger.textContent = legacy || (fieldKey === "start_date" ? "选择开始时间" : "选择结束时间");
+      for (const key of custom ? [fieldKey] : ["start_date", "due_date"]) {
+        const legacy = taskDateLegacyValue(key, settings[key]);
+        if (elements.taskForm.elements[key]) elements.taskForm.elements[key].value = legacy;
+        const button = key === fieldKey ? trigger : elements.taskForm.querySelector(`[data-date-field-key="${key}"]`);
+        if (button) button.textContent = legacy || (key === "start_date" ? "选择开始时间" : "选择结束时间");
+        if (button && key === "due_date") button.dataset.deadlineDate = legacy;
+      }
     } });
     return true;
   }
@@ -9481,6 +9940,8 @@ async function openTaskDatePanel(trigger) {
     return false;
   }
   const requestToken = taskDetailCurrentRequest;
+  const accessRevision = () => fieldKey.startsWith("custom:") ? state.fieldDateAccessRevision : state.dateAccessRevision;
+  const dateAccess = accessRevision();
   const projectID = Number(state.activeProjectId || task.project_id || 0);
   const projectRevision = Number(state.projectContextRevision || 0);
   if (scope !== "task-detail" && taskEditSession) {
@@ -9506,7 +9967,7 @@ async function openTaskDatePanel(trigger) {
     const rangeValue = pairedSetting ? { ...setting, [otherEndpoint]: pairedSetting[otherEndpoint] || otherLegacy || null } : setting;
     panelTrigger = resolveConnectedTaskDateTrigger(panelTrigger)
       || resolveConnectedTaskDateTrigger(trigger);
-    if (!panelTrigger) return false;
+    if (!panelTrigger || panelTrigger.disabled || dateAccess !== accessRevision()) return false;
     if (customDefinition && (
       customRequestToken !== taskCustomDateRequestSequence
       || taskCustomDateDefinition(fieldKey)?.id !== customDefinition.id
@@ -9517,11 +9978,12 @@ async function openTaskDatePanel(trigger) {
         projectID, projectRevision, entityType: "task", entityID: taskID,
         requestToken, currentRequestToken: () => taskDetailCurrentRequest,
         baseSetting: rangeValue,
-        isCurrent: () => panelTrigger.isConnected
+        isCurrent: () => dateAccess === accessRevision() && panelTrigger.isConnected
           && (!customDefinition || (
             customRequestToken === taskCustomDateRequestSequence
             && taskCustomDateDefinition(fieldKey)?.id === customDefinition.id
-            && state.tasks.some((item) => Number(item.id) === taskID)
+            && (state.tasks.some((item) => Number(item.id) === taskID)
+              || (scope === "task-detail" && Number(state.taskDetail?.task?.id) === taskID))
           )),
         merge: customDefinition ? (next) => mergeTaskDateSetting(taskID, fieldKey, next) : undefined,
       });
@@ -9532,7 +9994,7 @@ async function openTaskDatePanel(trigger) {
           projectID, projectRevision, entityType: "task", entityID: taskID,
           requestToken, currentRequestToken: () => taskDetailCurrentRequest,
           baseSetting: pairedSetting,
-          isCurrent: () => Boolean(resolveConnectedTaskDateTrigger(panelTrigger)),
+          isCurrent: () => dateAccess === accessRevision() && Boolean(resolveConnectedTaskDateTrigger(panelTrigger)),
         });
         if (!paired) throw new Error("日期入口已失效");
         mergeTaskDateSetting(taskID, otherKey, paired);
@@ -9567,6 +10029,11 @@ function resetWorkItemToolbarContext() {
 
 function clearProjectScopedData() {
   resetWorkItemToolbarContext();
+  taskTitleInlineEdit = null;
+  taskTableInlineEdit = null;
+  bugTableInlineEdit = null;
+  bugTableInlineIntent.version++;
+  if (elements.projectRoleModal) elements.projectRoleModal.hidden = true;
   state.effectivePermissions = null;
   if (elements.testCaseAssignForm) elements.testCaseAssignForm.hidden = true;
   closeTaskDetailDrawer({ restoreFocus: false });
@@ -9578,6 +10045,7 @@ function clearProjectScopedData() {
   state.permissionLoadRequest = null;
   renderPermissions([]);
   if (typeof resetBugMutationOwnership === "function") resetBugMutationOwnership();
+  if (typeof projectCalendarController !== "undefined") projectCalendarController.reset();
   taskTitleDetailTransition = null;
   taskDetailNavigationIntent += 1;
   state.members = [];
@@ -9618,6 +10086,7 @@ function clearProjectScopedData() {
   state.taskDetail = null;
   state.bugDetail = null;
   state.testCaseDetail = null;
+  if (typeof clearWorkItemPerfCaches === "function") clearWorkItemPerfCaches();
   setTaskListGroupVisible(false);
   renderMembers([]);
   renderModules([]);
@@ -9628,7 +10097,6 @@ function clearProjectScopedData() {
   renderBugs([]);
   renderBugBoard([]);
   renderTestCases([]);
-  renderAIJobs([]);
   renderTestRuns([]);
   renderTestRunResults([]);
   renderTestRunReport(null);
@@ -9658,9 +10126,9 @@ async function switchActiveProject(projectID, options = {}) {
     state.projectContextRevision += 1;
     clearProjectScopedData();
     renderUsers(state.users);
+    hydrateWorkspaceBootstrapCache();
     state.projectReport = state.projectReportByProjectID.get(nextProjectID) || null;
     renderProjectReport(state.projectReport);
-    hydrateWorkspaceBootstrapCache();
     refreshActiveWorkbench(true);
   }
   loadNotificationSettings();
@@ -9668,6 +10136,7 @@ async function switchActiveProject(projectID, options = {}) {
   setProjectIDDefaults(nextProjectID);
   renderProjects(state.projects);
   if (state.activeView === 'documents') showDocumentLibrary();
+  if (state.activeView === 'calendar' && typeof projectCalendarController !== 'undefined') void projectCalendarController.refresh(true);
   const context = createProjectRequestContext(nextProjectID);
   void loadPermissions({quiet:true});
   if (state.activeView === 'settings' && document.querySelector('[data-workflow-panel].active')) void ensureWorkflowLoaded();
@@ -9692,10 +10161,10 @@ async function refreshProjectWork(context = createProjectRequestContext(), optio
   }
   if (context.projectID) {
     const jobs = [
-      ['tasks', () => options.tasksRequest || loadTasks(context)],
-      ['bugs', () => options.bugsRequest || loadBugs(context)],
+      ['tasks', () => loadTasks(context)],
+      ['bugs', () => loadBugs(context)],
       ['testcases,ai', () => loadTestCases(context)],
-      ['dashboard', () => loadMyWork(context)],
+      ['dashboard', () => options.reuseWorkbench && state.myWork ? undefined : loadMyWork(context)],
       ['settings,tasks,bugs', () => loadProjectSystemFieldConfigurations(context)],
       ['tasks', () => loadTaskLists(context)],
       ['bugs', () => loadBugLists(context)],
@@ -9705,7 +10174,9 @@ async function refreshProjectWork(context = createProjectRequestContext(), optio
       ['settings,bugs', () => loadVersions({quiet:true, context})],
       ['ai,testcases', () => loadAIJobs(context)],
       ['testruns', () => loadTestRuns(context)],
-      ['dashboard', () => loadProjectReport(context)],
+      ...(options.reuseWorkbench && state.projectReport ? [] : [
+        ['dashboard', () => loadProjectReport(context)],
+      ]),
       ['dashboard', () => loadProjectStats(context)],
       ['tasks', () => loadTaskBoard(context)],
       ['bugs', () => loadBugBoard(context)],
@@ -9724,7 +10195,7 @@ async function refreshProjectWork(context = createProjectRequestContext(), optio
         await new Promise(resolve => setTimeout(resolve, 0));
       }
     }));
-    if (context.isCurrent()) { applySystemFieldLabels(); renderTasks(state.tasks); renderBugs(state.bugs); syncConfiguredFieldFormOptions(); }
+    if (context.isCurrent()) { applySystemFieldLabels(); renderTasks(state.tasks); renderBugs(state.bugs); syncConfiguredFieldFormOptions(); if (state.activeView === 'calendar') projectCalendarController?.render(); }
   }
   if (context.isCurrent()) {
     if (!context.projectID) await loadMyWork(context);
@@ -9759,56 +10230,153 @@ function renderSystemHealth() {
   ].join('');
 }
 
-async function loadProjects() {
+async function readLiveProjectDirectory(scope, signal) {
+  const {token, user, activeProjectId} = state;
+  const options = {cache: 'no-store', signal};
+  const result = await api('/api/v1/projects' + (scope === 'participating' ? '?scope=participating' : ''), options);
+  const project = result.projects?.find(item => item.id === activeProjectId);
+  if (!project || signal.aborted || token !== state.token || activeProjectId !== state.activeProjectId
+    || !currentBearer() || Number(result.permission_actor_id) !== Number(user.id)) return result;
+
+  // Directory summaries omit roles. Two roles can have identical grants but
+  // different ownership checks, so do not infer the role from the grant map.
+  try {
+    if (project.members?.some(member => member.user_id === user.id)) {
+      const data = await api(`/api/v1/projects/${activeProjectId}/members`, options);
+      const member = data.members?.find(row => row.user_id === user.id && row.project_id === activeProjectId);
+      const profile = data.users?.find(row => row.id === user.id);
+      if (member && profile) return {...result, member, profile};
+    } else {
+      const {user: profile} = await api('/api/v1/auth/me', options);
+      return {...result, profile};
+    }
+  } catch {
+    // A failed identity lookup must not delay a confirmed permission removal.
+  }
+  return result;
+}
+
+// A foreground directory read (e.g. "我参与的") can discover the first
+// membership before the monitor does. It also needs the project data.
+function refreshProjectDirectory(directory) {
+  return state.activeProjectId ? loadProjects(directory) : refreshAll({directory, restoreLinks: false});
+}
+
+function applyMembershipDirectory(result, scope) {
+  if (!state.activeProjectId) {
+    // Do not block later directory checks on unrelated project requests.
+    const token = state.token;
+    void refreshProjectDirectory({result, scope}).catch(error => {
+      if (token === state.token) writeLog(error.message || "项目数据加载失败", true);
+    });
+    return;
+  }
+  // Adding another project must leave open editors, work lists and the
+  // selected project's in-flight requests untouched.
+  const { projects } = result;
+  state.projects = projects;
+  renderProjects(projects);
+  const actor = state.user.id;
+  void cacheProjectImages(projects, actor).then(changed => {
+    if (changed && state.projects === projects && state.user?.id === actor) {
+      renderProjectRows(projects);
+      projectSwitcher?.render();
+    }
+  });
+}
+
+async function loadProjects(directory) {
   const accountToken = state.token;
   const accountID = state.user?.id;
+  const scope = state.projectScope;
+  const revision = state.projectDirectoryRevision = (state.projectDirectoryRevision || 0) + 1;
+  const isCurrent = () => state.token === accountToken && state.user?.id === accountID
+    && state.projectScope === scope && state.projectDirectoryRevision === revision;
+  const query = scope === "participating" ? "?scope=participating" : "";
+  let result;
+  state.projectDirectoryLoading = revision;
+  try {
+    const initial = directory && (!query || directory.scope === scope) ? await directory : null;
+    if (!isCurrent()) return false;
+    if (initial?.error && initial.error.status !== 401) throw initial.error;
+    result = initial?.result ?? await api(`/api/v1/projects${query}`, {cache:"no-store"});
+    if (!isCurrent()) return false;
+    if (result.permission_actor_id != null && Number(result.permission_actor_id) !== Number(accountID)) {
+      throw new Error("登录账号已变更，请刷新页面。");
+    }
+  } catch (error) {
+    if (!isCurrent()) return false;
+    if (state.projectDirectoryPending) {
+      state.projectDirectoryPending = false;
+      if (!state.activeProjectId) refreshActiveWorkbench(true);
+    }
+    throw error;
+  } finally {
+    if (state.projectDirectoryLoading === revision) state.projectDirectoryLoading = 0;
+  }
   const previousActiveProjectID = Number(state.activeProjectId || 0);
-  const query = state.projectScope === "participating" ? "?scope=participating" : "";
-  const result = await api(`/api/v1/projects${query}`);
-  if (state.token !== accountToken || state.user?.id !== accountID) return;
   state.accountPermissions = {
     actorID: result.permission_actor_id,
     token: accountToken,
     grants: result.account_permissions || {},
   };
   syncProjectCreationPermission();
+  const wasPending = state.projectDirectoryPending;
+  state.projectDirectoryPending = false;
   const projects = result.projects || [];
   state.projects = projects;
   if (projects.length > 0 && !projects.some((project) => project.id === state.activeProjectId)) {
-    state.activeProjectId = projects[0].id;
+    state.activeProjectId = preferredProjectID(projects) || projects[0].id;
   }
   if (projects.length === 0) {
     state.activeProjectId = 0;
   }
   if (Number(state.activeProjectId || 0) !== previousActiveProjectID) {
-    state.members = [];
-    state.membersProjectID = 0;
-    state.projectMemberUsers = [];
-    state.projectMemberUsersActorID = 0;
     state.projectContextRevision += 1;
-    if (typeof resetBugMutationOwnership === "function") resetBugMutationOwnership();
-    state.notifications = [];
+    if (previousActiveProjectID) {
+      clearProjectScopedData();
+      renderUsers(state.users);
+    }
+    updateWorkbenchNotifications([]);
+    if (state.activeProjectId) {
+      if (!hydrateWorkspaceBootstrapCache()) hydrateTaskCenterBootstrapCache(state.activeView);
+      if (state.activeView !== 'documents' && readStoredValue(() => localStorage, currentDocumentTreePreferences().key)) {
+        void refreshDocumentAttachments(true);
+      }
+      loadNotificationSettings();
+      loadAdvancedNotificationSettings();
+      void refreshNotificationBell();
+    }
     refreshActiveWorkbench(true);
     if (state.activeView === 'documents') showDocumentLibrary();
+  if (state.activeView === 'calendar' && typeof projectCalendarController !== 'undefined') void projectCalendarController.refresh(true);
+  } else if (wasPending && !state.activeProjectId) {
+    refreshActiveWorkbench(true);
   }
   renderProjects(projects);
   document.body.classList.remove('restoring-project');
   bugListWorkspace.syncAddButton();
   const imageAccountID = state.user?.id;
   void cacheProjectImages(projects, imageAccountID).then((changed) => {
-    if (changed && state.projects === projects && state.user?.id === imageAccountID) renderProjects(projects);
+    if (changed && state.projects === projects && state.user?.id === imageAccountID) {
+      renderProjectRows(projects);
+      projectSwitcher?.render();
+    }
   });
-  writeStartupSnapshot(localStorage, `project-directory:${state.user?.id}:${state.projectScope}:v1`, projects);
   renderProjectScopeNavigation();
   setProjectIDDefaults(state.activeProjectId);
+  return true;
 }
 
 async function loadProjectApprovals() {
+  const isCurrent = accountRequestGuard();
   try {
     const result = await api("/api/v1/project-approvals");
+    if (!isCurrent()) return;
     state.projectApprovals = result.approvals || [];
     renderProjectApprovals(state.projectApprovals);
   } catch (error) {
+    if (!isCurrent()) return;
     state.projectApprovals = [];
     renderProjectApprovals([]);
     throw error;
@@ -9816,11 +10384,14 @@ async function loadProjectApprovals() {
 }
 
 async function loadProjectGroups() {
+  const isCurrent = accountRequestGuard();
   try {
     const result = await api("/api/v1/project-groups");
+    if (!isCurrent()) return;
     state.projectGroups = result.project_groups || [];
     renderProjectGroups(state.projectGroups);
   } catch (error) {
+    if (!isCurrent()) return;
     state.projectGroups = [];
     renderProjectGroups([]);
     throw error;
@@ -9828,15 +10399,29 @@ async function loadProjectGroups() {
 }
 
 async function openProjectGroup(groupID) {
-  const result = await api(`/api/v1/project-groups/${groupID}`);
+  const isCurrent = accountRequestGuard();
+  let result;
+  try {
+    result = await api(`/api/v1/project-groups/${groupID}`);
+  } catch (error) {
+    if (!isCurrent()) return;
+    throw error;
+  }
+  if (!isCurrent()) return;
   state.projectGroupDetail = result;
   renderProjectGroupDetail(result);
   renderProjectGroups(state.projectGroups);
 }
 
-async function loadUsers(options = {}) {
+function accountRequestGuard() {
   const token = state.token, actorID = state.user?.id;
-  const isCurrent = () => token === state.token && actorID === state.user?.id;
+  const revision = state.projectContextRevision;
+  return () => token === state.token && actorID === state.user?.id && revision === state.projectContextRevision;
+}
+
+async function loadUsers(options = {}) {
+  const token = state.token, actorID = state.user?.id, role = state.user?.company_role;
+  const isCurrent = () => token === state.token && actorID === state.user?.id && role === state.user?.company_role;
   if (state.user?.company_role && !["admin", "super_admin"].includes(state.user.company_role)) {
     state.users = [];
     renderUsers([]);
@@ -9860,6 +10445,58 @@ async function loadUsers(options = {}) {
   }
 }
 
+function syncLiveProjectAccess({projects, account_permissions, permission_actor_id, profile, member}) {
+  const {token, user, activeProjectId} = state;
+  const project = projects.find(row => row.id === activeProjectId);
+  if (!user || !project || Number(permission_actor_id) !== Number(user.id)
+    || Number(project.permission_actor_id) !== Number(user.id)) return;
+
+  const companyChanged = profile?.id === user.id && profile.company_role && profile.company_role !== user.company_role;
+  const mine = row => row.user_id === user.id && row.project_id === activeProjectId;
+  const roleChanged = member && mine(member) && state.membersProjectID === activeProjectId
+    && state.members.find(mine)?.role !== member.role;
+  const accountChanged = account_permissions && !sameGrants(state.accountPermissions?.grants, account_permissions);
+  if (accountChanged) {
+    state.accountPermissions = {actorID: user.id, token, grants: account_permissions};
+    syncProjectCreationPermission();
+  }
+  if (roleChanged) {
+    state.members = state.members.some(mine) ? state.members.map(row => mine(row) ? member : row) : [...state.members, member];
+    renderMembers(state.members);
+    saveWorkspaceBootstrapCache();
+  }
+  if (companyChanged) {
+    state.user = {...user, company_role: profile.company_role};
+    state.projectMemberUsers = state.projectMemberUsers.map(row => row.id === user.id ? {...row, company_role: profile.company_role} : row);
+    persistCurrentUser(state.user);
+    clearWorkbenchCache();
+    renderUser();
+    if (state.activeView === 'dashboard') refreshActiveWorkbench(true);
+    void loadUsers({quiet:true});
+  }
+  const grants = project.effective_permissions;
+  const previous = state.effectivePermissions;
+  const changed = grants && (!previous?.context.isCurrent() || !sameGrants(previous.grants, grants));
+  const identityChanged = Boolean(roleChanged || companyChanged);
+  const matrixVisible = state.activeView === 'settings' && document.querySelector('[data-tab-panel="permission-manage"].active');
+  if (changed || identityChanged) {
+    // Retire only older permission reads, leaving work requests and drafts intact.
+    state.permissionLoadRequest = null;
+    permissionRequests.delete(`${user.id}/${activeProjectId}/${state.projectContextRevision}`);
+    if (grants) applyEffectivePermissions(grants, createProjectRequestContext(), {live:true, identityChanged});
+    if (identityChanged) {
+      elements.syncAPISettings?.();
+      // Do not leave a former administrator's save controls active while
+      // waiting for the server to return the newly editable columns.
+      if (state.permissionEditor?.editable_roles?.length) {
+        elements.permissionRows.inert = true;
+        document.getElementById('permissionActions').hidden = true;
+      }
+    }
+  }
+  if (matrixVisible || identityChanged || !grants) void loadPermissions({quiet:true, background:true});
+}
+
 async function loadPermissions(options = {}) {
   const projectContext = createProjectRequestContext();
   const token = state.token, userID = state.user?.id;
@@ -9876,19 +10513,32 @@ async function loadPermissions(options = {}) {
     if (!state.permissionEditor) elements.permissionRows.innerHTML = emptyRow(6, projectID ? '正在加载权限…' : '请先选择项目');
   }
   const isCurrent = () => context.isCurrent() && state.permissionLoadRequest === request;
-  if (!projectID) return;
+  if (!projectID) {
+    syncMemberManagementControls();
+    return;
+  }
   try {
     const result = await requestProjectPermissions(context);
     if (!isCurrent()) return;
     if (!Array.isArray(result.permissions) || !result.matrix?.grants) throw new Error('未返回权限配置');
-    applyEffectivePermissions(result.effective_permissions, context);
+    const previous = state.effectivePermissions;
+    if (!options.background || !previous?.context.isCurrent() || !sameGrants(previous.grants, result.effective_permissions)) {
+      applyEffectivePermissions(result.effective_permissions, context, {live: options.background});
+    }
+    const editor = state.permissionEditor;
+    const rolesMatch = editor?.context.isCurrent() && JSON.stringify(editor.editable_roles) === JSON.stringify(result.editable_roles);
+    if (rolesMatch && !editor.busy) {
+      elements.permissionRows.inert = false;
+      document.getElementById('permissionActions').hidden = !editor.editable_roles?.length;
+    }
+    if (options.background && rolesMatch && editor.matrix.version === result.matrix.version) return;
     rememberSettingsSnapshot('permissions', result, projectID);
-    if (state.permissionEditor?.dirty) return;
+    if (editor?.dirty && rolesMatch) return;
     state.permissionEditor = {...result, projectID, context};
     renderPermissions(result.permissions);
   } catch (error) {
-    if (!isCurrent()) return;
-    applyEffectivePermissions({}, context);
+    if (!isCurrent() || options.background) return;
+    applyEffectivePermissions(null, context);
     state.permissionEditor = null;
     renderPermissions([]);
     elements.permissionRows.innerHTML = `<tr><td colspan="6" role="status">${escapeHTML(`权限加载失败：${error.message || '请重试'}`)} <button type="button" class="ghost-button" data-permission-retry>重试</button></td></tr>`;
@@ -9924,6 +10574,10 @@ function canEditWorkItemDates(item, currentState = state) {
 
 function workItemDateControlPermission(control, findByID = (items, id) => items.find(item => Number(item.id) === id)) {
   if (!control?.matches?.('[data-global-date-trigger]') || !['start_date', 'due_date'].includes(control.dataset.dateFieldKey)) return null;
+  if (control.dataset.dateScope === 'task-detail-subtask-new'
+      || (control.dataset.dateScope === 'quick-create' && taskQuickCreateDraft?.parentTaskID)) {
+    return canProjectAction('task:create') && canProjectAction('policy:deadline');
+  }
   const id = Number(control.dataset.dateEntityId);
   const type = control.dataset.dateEntityType;
   if (!(id > 0) || !['task', 'bug'].includes(type)) return null;
@@ -9951,8 +10605,61 @@ function syncFieldConfigurationPermissions() {
   }
 }
 
+// Preserve live drafts and comment editors. Replace only static fields that
+// were originally rendered without an edit control.
+function syncDetailEditorPermissions(drawer, editable) {
+  const task = drawer.id === 'taskDetailDrawer';
+  const detail = task ? state.taskDetail : state.bugDetail;
+  const item = task ? detail?.task : detail?.bug;
+  if (!item || Number(item.project_id) !== Number(state.activeProjectId)) return;
+  const notice = drawer.querySelector('[data-detail-readonly-notice]');
+  if (notice) notice.hidden = editable;
+  const host = drawer.querySelector(task ? '[data-task-description-rich]' : '[data-bug-detail-main-editor]');
+  const locked = !editable;
+  if (host && host.hasAttribute('data-permission-locked') !== locked) {
+    host.toggleAttribute('data-permission-locked', locked);
+    (task ? taskDescriptionRichEditor : bugDetailRichEditor)?.setDisabled(locked);
+  }
+  if (task) {
+    const canCreate = canProjectAction('task:create');
+    const composer = drawer.querySelector('[data-task-detail-subtask-form]');
+    if (composer) composer.inert = !canCreate;
+    const summary = drawer.querySelector('[data-task-detail-subtask-create]');
+    if (summary) {
+      summary.setAttribute('aria-label', canCreate ? '查看和添加子任务' : '查看子任务');
+      const add = summary.querySelector('.task-detail-attachment-add');
+      if (add) add.hidden = !canCreate;
+    }
+  } else {
+    for (const value of drawer.querySelectorAll('[data-bug-detail-readonly]')) {
+      const field = value.dataset.bugDetailReadonly;
+      if (!bugDetailFieldIsReadOnly(field)) value.outerHTML = renderBugDetailFieldValue(item, field);
+    }
+  }
+  if (!editable) return;
+  for (const value of drawer.querySelectorAll('[data-readonly-assignee]')) {
+    const id = Number(value.dataset.readonlyAssignee);
+    const child = id !== Number(item.id);
+    const record = child ? detail.subtasks?.find(row => Number(row.id) === id) : item;
+    if (record) value.outerHTML = task
+      ? renderGlobalTaskAssigneeTrigger(record, child ? 'task-detail-subtask' : 'task-detail')
+      : renderGlobalBugAssigneeTrigger(record, 'bug-detail');
+  }
+}
+
 function syncFieldValuePermissions(root = document) {
-  const selectors = '[data-task-inline-field], [data-task-title-inline-edit], [data-global-assignee-trigger][data-assignee-entity-id], [data-bug-inline-field], [data-task-detail-edit-field], [data-bug-detail-edit], [data-global-date-trigger]';
+  const selectors = [
+    '[data-task-inline-field]', '[data-task-title-inline-edit]', '[data-bug-inline-field]',
+    '[data-global-assignee-trigger][data-assignee-entity-id]', '[data-global-date-trigger]',
+    '[data-task-inline-input]', '[data-bug-inline-input]', '[data-task-title-inline-input]',
+    '[data-task-status-option]', '[data-task-priority-option]', '[data-bug-platform-option]',
+    '[data-task-detail-edit-field]', '[data-bug-detail-edit]', '[data-detail-custom-input]',
+    '[data-task-detail-title]', '[data-task-detail-header-status]', '[data-task-detail-description]',
+    '.task-detail-title-input', '.task-detail-description-input', '.bug-detail-inline-editor select',
+    '[data-task-detail-field]', '[data-task-detail-priority-option]', '[data-bug-detail-editor]',
+    '[data-task-detail-subtask-status]', '[data-task-detail-subtask-title]', '[data-task-detail-subtask-edit-title]',
+    '[data-task-detail-subtask-edit-assignee-option]',
+  ].join(',');
   const regions = root === document ? document.querySelectorAll('#taskTable, #bugTable, #taskDetailDrawer, #bugDetailDrawer') : [root];
   const indexes = new Map();
   function findByID(items, id) {
@@ -9968,13 +10675,34 @@ function syncFieldValuePermissions(root = document) {
     return byID.get(id);
   }
   const editable = canEditFieldValues();
+  for (const region of regions) {
+    if (region.id === 'taskDetailDrawer' || region.id === 'bugDetailDrawer') syncDetailEditorPermissions(region, editable);
+  }
   for (const region of regions) region.querySelectorAll(selectors).forEach(control => {
-    if (!(workItemDateControlPermission(control, findByID) ?? editable)) {
-      if (!control.hasAttribute('data-field-permission-disabled')) control.dataset.fieldPermissionDisabled = String(control.disabled);
-      control.disabled = true;
+    const assignment = control.dataset.assigneeEntityType;
+    const allowed = workItemDateControlPermission(control, findByID)
+      ?? (editable && (!assignment || canProjectAction(`${assignment}:assign`)));
+    if (!allowed && control.tagName === 'SELECT') {
+      control.closest('.compact-dropdown')?.querySelector('.compact-dropdown__trigger[aria-expanded="true"]')?.click();
+    }
+    if (!allowed) {
+      // A pending save may finish while access is suspended. Its busy flag
+      // belongs to the request, so don't replay it when access returns.
+      if (!control.hasAttribute('data-field-permission-disabled')) {
+        control.dataset.fieldPermissionDisabled = control.disabled ? 'busy' : 'locked';
+        if (control.disabled && !control.inert) {
+          control.dataset.fieldPermissionInert = 'true';
+          control.inert = true;
+        }
+      }
+      if (control.dataset.fieldPermissionDisabled === 'locked') control.disabled = true;
       control.setAttribute('aria-disabled', 'true');
     } else if (control.hasAttribute('data-field-permission-disabled')) {
-      control.disabled = control.dataset.fieldPermissionDisabled === 'true';
+      if (control.dataset.fieldPermissionDisabled === 'locked') control.disabled = false;
+      if (control.dataset.fieldPermissionInert) {
+        control.inert = false;
+        delete control.dataset.fieldPermissionInert;
+      }
       control.setAttribute('aria-disabled', String(control.disabled));
       delete control.dataset.fieldPermissionDisabled;
     }
@@ -9989,29 +10717,227 @@ document.addEventListener('click', event => {
   }
 }, true);
 
-function applyEffectivePermissions(grants, context) {
+function rememberProjectGrants(grants, context) {
+  // When switching back, the directory supplies the buttons until the next read.
+  if (!grants || !context.isCurrent()) return;
+  const project = state.projects.find(item => item.id === context.projectID);
+  if (project && project.permission_actor_id === state.user?.id) project.effective_permissions = grants;
+}
+
+function syncAssigneePermissions() {
+  const trigger = globalAssigneePicker.activeTrigger();
+  const scope = trigger?.dataset.assigneeScope;
+  if (scope) {
+    const kind = trigger.dataset.assigneeEntityType || (scope.startsWith('bug') ? 'bug' : 'task');
+    const projectID = Number(trigger.dataset.assigneeProjectId) || state.activeProjectId;
+    if (!canProjectAction(kind + ':assign', projectID)
+        || (trigger.dataset.assigneeEntityId && !canEditFieldValues(projectID))) {
+      globalAssigneePicker.close({restoreFocus: false});
+    }
+  }
+  for (const [kind, form] of [['task', elements.taskForm], ['bug', elements.bugForm]]) {
+    if (form?.elements?.assignee_id?.value && !canProjectAction(kind + ':assign')) syncGlobalAssigneeFormTrigger(form);
+  }
+  const canAssign = canProjectAction('task:assign');
+  const button = taskDetailDrawer?.querySelector('[data-task-detail-subtask-assignee]');
+  if (button) button.disabled = button.hidden = !canAssign;
+  if (!canAssign) {
+    taskDetailSubtaskDraft.assigneeID = 0;
+    if (taskDetailSubtaskDraft.panel === 'assignee') taskDetailSubtaskDraft.panel = '';
+    if (taskDetailSubtaskEditDraft.panel === 'assignee') taskDetailSubtaskEditDraft.panel = '';
+    taskDetailDrawer?.querySelector('[data-task-detail-subtask-picker="assignee"]')?.remove();
+    taskDetailDrawer?.querySelector('[data-task-detail-subtask-edit-picker="assignee"]')?.remove();
+    if (button) {
+      button.setAttribute('aria-expanded', 'false');
+      button.setAttribute('aria-label', '添加负责人');
+      button.title = '添加负责人';
+    }
+  }
+}
+
+function syncDatePermissions(changed) {
+  const deadlineLost = changed('policy:deadline') && !canProjectAction('policy:deadline');
+  const fieldLost = changed('field:update') && !canEditFieldValues();
+  if (!deadlineLost && !fieldLost) return;
+  // Keep the two independent grants separate even for requests still loading.
+  if (deadlineLost) state.dateAccessRevision++;
+  if (fieldLost) state.fieldDateAccessRevision++;
+  const trigger = taskGlobalDatePanel?.activeTrigger();
+  const scope = trigger?.dataset.dateScope;
+  const deadline = ['start_date', 'due_date'].includes(trigger?.dataset.dateFieldKey);
+  if ((deadline ? deadlineLost : fieldLost) && (['task-table', 'task-detail', 'bug-table', 'bug-detail'].includes(scope)
+      || scope?.startsWith('task-detail-subtask-') || (scope === 'quick-create' && taskQuickCreateDraft?.parentTaskID))) {
+    taskGlobalDatePanel.close({restore: false});
+    taskGlobalDatePanelScope = '';
+  }
+  if (!deadlineLost) return;
+  taskDetailSubtaskEditPending.delete('due_date');
+  if (taskDetailSubtaskEditDraft.panel === 'due') {
+    endTaskDetailSubtaskEditSession(taskDetailSubtaskEditDraft.taskID);
+    resetTaskDetailSubtaskEditDraft();
+  }
+  // Retain unrelated draft fields but discard a pending subtask date and reminder.
+  if (taskQuickCreateDraft?.parentTaskID) {
+    const {startDate, dueDate, dateSettings} = createTaskQuickCreateDraft();
+    Object.assign(taskQuickCreateDraft, {startDate, dueDate, dateEdited: false});
+    Object.assign(taskQuickCreateDraft.dateSettings, dateSettings);
+    for (const cell of elements.taskRows?.querySelectorAll('.task-group-inline-create .task-quick-create-date-cell') || []) {
+      const field = cell.dataset.taskFieldKey;
+      if (field === 'start-at' || field === 'due-at') cell.outerHTML = renderTaskQuickCreateField(field);
+    }
+  }
+  if (taskDetailSubtaskDraft.dateEdited) {
+    const newDate = taskDetailDrawer?.querySelector('[data-date-scope="task-detail-subtask-new"]');
+    const dueDate = taskDetailSubtaskDraft.originalDueDate;
+    Object.assign(taskDetailSubtaskDraft, {dueDate, dateEdited: false});
+    taskDetailSubtaskDueSetting = taskDateSettingDraft("due_date", dueDate ? dueDate + "T23:59:59+08:00" : "");
+    if (newDate) {
+      newDate.title = dueDate ? formatTaskDate(dueDate) : "添加截止时间";
+      newDate.setAttribute('aria-label', newDate.title);
+    }
+  }
+}
+
+function applyEffectivePermissions(grants, context, {live = false, identityChanged = false} = {}) {
+  if (!context.isCurrent()) return;
+  rememberProjectGrants(grants, context);
+  const previous = state.effectivePermissions?.grants;
+  const changed = (...codes) => !live || !previous || codes.some(code => previous[code] !== grants?.[code]);
   state.effectivePermissions = { context, grants: grants || {} };
-  renderTaskLists(state.taskLists);
-  bugListWorkspace.render();
-  renderBugs(state.bugs);
-  if (taskQuickCreateDraft && !canProjectAction('task:assign')) taskQuickCreateDraft.assigneeID = '';
+  // Invalidate pending actions before replacing their anchors or blurring an editor.
+  if (changed('field:update', 'task:create')) syncInlineEditorPermissions();
+  if (changed('field:update')) syncBoardPermissions();
+  if (changed('task:create', 'bug:create', 'task:group_create', 'bug:group_create')) syncGroupActionPermissions();
+  const taskActionsChanged = identityChanged || changed('field:update', 'task:assign', 'task:update');
+  const bugActionsChanged = identityChanged || changed('field:update', 'bug:assign', 'policy:bug-delete');
+  if (taskActionsChanged || bugActionsChanged) {
+    syncBulkPermissions(taskActionsChanged, bugActionsChanged);
+    if (taskActionsChanged) closeTaskContextMenu({restoreFocus: false});
+    if (bugActionsChanged) closeBugContextMenu({restoreFocus: false});
+  }
+  if (changed('field:update', 'task:assign', 'bug:assign', 'policy:deadline')) {
+    refreshStatusTransitionPermissions();
+    if (changed('field:update', 'task:assign', 'bug:assign')) syncAssigneePermissions();
+    syncDatePermissions(changed);
+  }
+  if (changed('task:list_manage', 'task:create', 'policy:task-list-delete')) renderTaskLists(state.taskLists);
+  if (changed('bug:list_manage', 'bug:create', 'bug:group_create', 'policy:bug-list-delete')) bugListWorkspace.render();
+  if (changed('field:update', 'bug:create', 'bug:group_create')
+    && !(live && workDisplayModes.bug !== 'board' && bugTableInlineEdit)) {
+    renderBugs(state.bugs);
+  }
+  if (taskQuickCreateDraft && canProjectAction('task:create') && !canProjectAction('task:assign')) taskQuickCreateDraft.assigneeID = '';
   if (elements.testCaseAssignForm) elements.testCaseAssignForm.hidden = !canProjectAction('testcase:assign');
-  renderCaseLibraryWorkspace();
+  if (changed('testcase:assign', 'testcase:execute', 'policy:testcase-delete', 'policy:testcase-manage', 'bug:create')) {
+    renderCaseLibraryWorkspace();
+    aiCaseBulkController.refreshPermissions();
+    libraryCaseBulkController.refreshPermissions();
+  }
   renderTaskCreationVisibility();
-  renderTasks(state.tasks);
+  if ((changed('field:update', 'task:create', 'task:group_create') || (taskQuickCreateOpen && changed('task:assign')))
+    && !(live && workDisplayModes.task !== 'board' && (taskEditSession || taskTitleInlineEdit || taskTableInlineEdit))) renderTasks(state.tasks);
+  if (live && changed('field:update')) {
+    renderTaskBoard(state.taskBoard);
+    renderBugBoard(state.bugBoard);
+  }
   renderProjectRows(state.projects);
+  if (live && changed('policy:project-members')) renderUsers(state.users);
   syncActionPermissionControls();
-  renderTaskFieldConfiguration();
-  syncBugColumnMenuFromHeaders();
+  if (changed('field:manage', 'field:reorder')) {
+    renderTaskFieldConfiguration();
+    syncBugColumnMenuFromHeaders();
+  }
   syncFieldConfigurationPermissions();
   syncFieldValuePermissions();
+  if (live && (identityChanged || changed('admin:workflow'))) {
+    state.workflowReadRevision++;
+    clearWorkflowPanel();
+    if (state.activeView === 'settings' && document.querySelector('[data-workflow-panel].active')) void ensureWorkflowLoaded();
+  }
+  if (live && (identityChanged || changed('task:create', 'policy:document-upload', 'document:feishu_import'))) {
+    const menu = document.getElementById('documentCreateMenu');
+    if (menu && !menu.hidden) syncDocumentCreateMenu(menu);
+    if (state.activeView === 'documents') void refreshDocumentAttachments(true);
+  }
+}
+
+function canManageDirectoryMembers() {
+  return Boolean(state.activeProjectId) && ['admin', 'super_admin'].includes(state.user?.company_role)
+    && canProjectAction('policy:project-members');
+}
+
+function syncMemberManagementControls() {
+  const admin = ['admin','super_admin'].includes(state.user?.company_role);
+  const allowed = canManageDirectoryMembers();
+  const invite = elements.openUserCreateModalButton;
+  if (invite) invite.hidden = invite.disabled = !allowed;
+  if (!allowed) document.querySelector('#projectMemberPicker[data-invite][open]')?.close();
+  if (!allowed && elements.projectRoleModal) elements.projectRoleModal.hidden = true;
+  if (!admin && elements.userCreateModal && !elements.userCreateModal.hidden) {
+    elements.userCreateModal.hidden = true;
+    elements.userForm.reset();
+    editingUserID = 0;
+  }
+  document.querySelectorAll('[data-enterprise-create]').forEach(button => { button.hidden = button.disabled = !admin; });
+}
+
+function syncCreationFormPermissions() {
+  for (const [kind, form, selector] of [
+    ['task', elements.taskForm, 'button[form="taskForm"][type="submit"]'],
+    ['bug', elements.bugForm, 'button[data-bug-submit-intent]'],
+  ]) {
+    if (!form) continue;
+    const denied = !canProjectAction(`${kind}:create`);
+    syncSubmitButtons(selector, denied);
+    if (denied && !form.inert) {
+      closeGlobalAssigneePickerForForm(form);
+      // The dropdown menu is mounted outside the form, so inert alone cannot close it.
+      form.querySelector('.compact-dropdown__trigger[aria-expanded="true"]')?.click();
+    }
+    form.inert = denied;
+    if (kind === 'bug') {
+      bugRichTextEditors.get('create:description')?.setDisabled(denied || form.getAttribute('aria-busy') === 'true');
+    }
+    const footer = form.closest('.modal-box')?.querySelector('.modal-foot');
+    const notice = footer?.querySelector('[data-create-permission]');
+    if (denied && footer && !notice) {
+      const message = document.createElement('p');
+      message.dataset.createPermission = kind;
+      message.className = 'defect-form-error';
+      message.setAttribute('role', 'status');
+      message.textContent = `新建${kind === 'task' ? '任务' : '缺陷'}权限已收回，草稿已保留`;
+      footer.prepend(message);
+    } else if (!denied) {
+      notice?.remove();
+    }
+  }
+  if (!canProjectAction('task:create') && ['quick-create', 'task-form'].includes(taskGlobalDatePanelScope)) {
+    taskGlobalDatePanel?.close({restore:false});
+    taskGlobalDatePanelScope = '';
+  }
+}
+
+function syncSubmitButtons(selector, denied) {
+  document.querySelectorAll(selector).forEach(button => {
+    if (denied) {
+      if (!button.disabled) button.dataset.disabledByPermission = 'true';
+      button.disabled = true;
+    } else if (button.dataset.disabledByPermission) {
+      button.disabled = false;
+      delete button.dataset.disabledByPermission;
+    }
+  });
 }
 
 function syncActionPermissionControls() {
   syncProjectCreationPermission();
   renderBugCreationVisibility();
+  syncMemberManagementControls();
+  syncCreationFormPermissions();
+  syncSubmitButtons('#testCaseForm button[type="submit"], #testCaseImportForm button[type="submit"], #testCaseReviewForm button[type="submit"], #aiGenerateSubmit', !canProjectAction('policy:testcase-manage'));
   document.querySelectorAll('[data-global-assignee-trigger]').forEach(trigger => {
     const type = trigger.dataset.assigneeEntityType || (trigger.dataset.assigneeScope?.startsWith('bug') ? 'bug' : 'task');
+    if (trigger.closest('#taskDetailDrawer, #bugDetailDrawer')) return;
     trigger.hidden = !(Number(trigger.dataset.assigneeEntityId) > 0
       ? canEditFieldValues(Number(trigger.dataset.assigneeProjectId) || state.activeProjectId)
       : canProjectAction(`${type}:assign`, Number(trigger.dataset.assigneeProjectId) || state.activeProjectId));
@@ -10092,6 +11018,7 @@ on(document, 'click', async event => {
   if (!event.target.closest('[data-permission-save]')) return;
   const editor = state.permissionEditor;
   if (!editor || editor.busy || !editor.context.isCurrent()) return;
+  state.permissionLoadRequest = null;
   const changes = {};
   elements.permissionRows.querySelectorAll('input[data-permission-role]:not(:disabled)').forEach(input => {
     (changes[input.dataset.permissionRole] ||= {})[input.dataset.permissionCode] = input.checked;
@@ -10179,7 +11106,7 @@ async function loadModules(options = {}) {
     }
     state.modules = result.modules || [];
     renderModules(state.modules);
-    renderAIJobs();
+    renderActiveCaseWorkspace();
   } catch (error) {
     if (!isCurrentRequest()) {
       return;
@@ -10248,30 +11175,102 @@ async function reviewProjectApproval(approvalID, status) {
     },
   });
   await loadProjectApprovals();
-  await loadProjects();
+  await refreshProjectDirectory();
   writeLog(status === "approved" ? "立项申请已通过" : "立项申请已驳回");
 }
 
-async function updateProjectMemberRole(memberID, role) {
-  await api(`/api/v1/projects/${state.activeProjectId}/members/${memberID}`, {
+function canEditDirectoryRole(user, member) {
+  return user?.company_role === 'member' && user.id !== state.user?.id
+    && ['developer', 'observer'].includes(member?.role) && canManageDirectoryMembers();
+}
+
+function openProjectRoleEditor(user, member) {
+  const context = createProjectRequestContext();
+  const project = state.projects.find(row => row.id === context.projectID);
+  const token = state.token, actor = state.user?.id;
+  const modal = elements.projectRoleModal, form = elements.projectRoleForm;
+  const isCurrent = () => context.isCurrent() && state.token === token && state.user?.id === actor
+    && member.project_id === context.projectID && member.user_id === user.id
+    && state.membersProjectID === context.projectID && state.members.some(row =>
+      row.id === member.id && row.project_id === context.projectID && row.user_id === user.id && row.role === member.role)
+    && canEditDirectoryRole(state.users.find(row => row.id === user.id), member);
+  if (!project || !member || !isCurrent()) return;
+  $("#projectRoleTarget").textContent = `${project.name} · ${user.display_name}（${user.username}）`;
+  const select = form.elements.namedItem('role');
+  const save = form.querySelector('button[type="submit"]');
+  select.value = member.role;
+  select.dispatchEvent(new Event('change', {bubbles:true}));
+  save.disabled = false;
+  modal.hidden = false;
+  form.onsubmit = async function submitRole(event) {
+    event.preventDefault();
+    if (modal.hidden || save.disabled) return;
+    const role = select.value;
+    if (!isCurrent() || !['developer','observer'].includes(role)) {
+      modal.hidden = true;
+      showAppToast('项目或成员已变化，请重新选择成员', 'error');
+      return;
+    }
+    if (role === member.role) { modal.hidden = true; return; }
+    save.disabled = true;
+    try {
+      await updateProjectMemberRole(member.id, role, context);
+      if (form.onsubmit === submitRole) modal.hidden = true;
+    } catch (error) {
+      if (form.onsubmit === submitRole && isCurrent()) showAppToast(error.message || '修改项目角色失败', 'error');
+    } finally {
+      if (form.onsubmit === submitRole) save.disabled = false;
+    }
+  };
+}
+
+async function updateProjectMemberRole(memberID, role, context = createProjectRequestContext()) {
+  const token = state.token, actor = state.user?.id;
+  const isCurrent = () => context.isCurrent() && state.token === token && state.user?.id === actor;
+  if (!isCurrent() || !context.projectID || state.membersProjectID !== context.projectID
+    || !state.members.some(row => row.id === memberID && row.project_id === context.projectID)) return;
+  await api(`/api/v1/projects/${context.projectID}/members/${memberID}`, {
     method: "PATCH",
     body: { role },
   });
-  await loadMembers();
-  await loadProjects();
-  writeLog("成员角色已更新");
+  if (!isCurrent()) return;
+  await loadMembers({}, context);
+  if (!isCurrent()) return;
+  saveWorkspaceBootstrapCache();
+  showAppToast("项目角色已更新", "success");
 }
 
 async function removeProjectMember(memberID) {
-  if (!(await openMacConfirm({ title: "移除项目成员", message: "确认将该成员从当前项目中移除？", confirmText: "确认移除", tone: "danger" }))) {
-    return;
-  }
-  await api(`/api/v1/projects/${state.activeProjectId}/members/${memberID}`, {
-    method: "DELETE",
+  const context = createProjectRequestContext();
+  const actorID = state.user?.id;
+  const token = state.token;
+  const isCurrent = () => context.isCurrent() && state.user?.id === actorID && state.token === token;
+  const removableUser = () => {
+    if (!isCurrent() || !actorID || !Number.isSafeInteger(memberID) || memberID <= 0
+        || !context.projectID || Number(state.membersProjectID) !== context.projectID
+        || !canManageDirectoryMembers()) return;
+    const member = state.members?.find(item => Number(item.id) === memberID && Number(item.project_id) === context.projectID);
+    if (!member || Number(member.user_id) === Number(actorID)) return;
+    return state.users?.find(user => Number(user.id) === Number(member.user_id) && user.company_role !== "super_admin");
+  };
+  const target = removableUser();
+  if (!target) return;
+  const confirmed = await openMacConfirm({
+    title: "移除项目成员",
+    message: `确认将「${target.username}」从当前项目中移除？该用户仍可登录企业账号。`,
+    confirmText: "确认移除", tone: "danger",
   });
-  await loadMembers();
-  await loadProjects();
-  writeLog("成员已移除");
+  if (!confirmed || removableUser()?.id !== target.id) return;
+  try {
+    await api(`/api/v1/projects/${context.projectID}/members/${memberID}`, { method: "DELETE" });
+    if (!isCurrent()) return;
+    await loadMembers();
+    if (!isCurrent()) return;
+    await loadProjects();
+    if (isCurrent()) writeLog("成员已移除");
+  } catch (error) {
+    if (isCurrent()) showAppToast(error.message || "移除成员失败，请重试", "error");
+  }
 }
 
 async function deprecateTestCase(testCaseID) {
@@ -10477,7 +11476,7 @@ function renderTaskQuickCreateField(fieldKey) {
   }
   if (fieldKey === "task-list") {
     const list = state.taskLists.find(item => Number(item.id) === Number(taskQuickCreateDraft.taskListID));
-    return `<td class="task-quick-create-cell" data-task-field-key="task-list">${escapeHTML(list?.name || "未指定")}</td>`;
+    return `<td class="task-quick-create-cell" data-task-field-key="task-list">${renderTaskListBadge(list?.name || "未指定")}</td>`;
   }
   if (fieldKey === "assignee") {
     const value = globalTaskAssigneeIdentityMarkup({ assignee_id: taskQuickCreateDraft.assigneeID }, "task-list");
@@ -10490,7 +11489,7 @@ function renderTaskQuickCreateField(fieldKey) {
     const fieldName = isStartDate ? "start_date" : "due_date";
     const label = isStartDate ? "开始时间" : "截止时间";
     const selectedDate = taskQuickCreateDraft[draftKey];
-    const dateLabel = selectedDate ? `<span class="task-quick-create-date-label">${escapeHTML(selectedDate)}</span>` : "";
+    const dateLabel = selectedDate ? `<span class="task-quick-create-date-label" ${isStartDate ? "" : deadlineAttributes("task", taskQuickCreateDraft)}>${escapeHTML(selectedDate)}</span>` : "";
     return `
       <td class="task-quick-create-cell task-quick-create-date-cell" data-task-field-key="${fieldKey}">
         <button class="task-quick-create-date" type="button" data-global-date-trigger data-date-scope="quick-create" data-date-entity-type="task" data-date-entity-id="new" data-date-field-key="${fieldName}" aria-label="选择${label}" title="${escapeHTML(selectedDate || label)}">
@@ -10541,12 +11540,14 @@ function renderTaskQuickCreateRow(visibleFieldKeys) {
   }
   if (!taskQuickCreateDraft) taskQuickCreateDraft = createTaskQuickCreateDraft();
   syncTaskQuickCreateTitle();
+  const denied = !canProjectAction('task:create', taskQuickCreateDraft.projectID);
   elements.taskQuickCreateRows.innerHTML = `
-    <tr class="task-quick-create-row" aria-busy="${taskQuickCreateSubmitting}"${taskQuickCreateSubmitting ? ' inert' : ''}>
+    <tr class="task-quick-create-row" aria-busy="${taskQuickCreateSubmitting}"${taskQuickCreateSubmitting || denied ? ' inert' : ''}>
       ${taskTableColumnOrder(visibleFieldKeys).map(fieldKey => fieldKey === "title" ? `<td class="task-quick-create-title-cell">
         <input id="taskQuickCreateTitle" class="task-quick-create-title" type="text" maxlength="255" autocomplete="off" placeholder="${taskQuickCreateDraft.parentTaskID ? '输入子任务标题，回车创建' : '输入标题，回车确认'}" aria-label="${taskQuickCreateDraft.parentTaskID ? '子任务标题' : '任务标题'}" value="${escapeHTML(taskQuickCreateDraft.title)}" />
       </td>` : renderTaskQuickCreateField(fieldKey)).join("")}
-    </tr>${taskQuickCreateDraft.error ? `<tr class="task-quick-create-row"><td colspan="${visibleFieldKeys.length + 1}"><p role="alert">${escapeHTML(taskQuickCreateDraft.error)}</p></td></tr>` : ''}`;
+    </tr>${denied ? `<tr class="task-quick-create-row"><td colspan="${visibleFieldKeys.length + 1}"><span role="status">新建任务权限已收回，草稿已保留</span> <button type="button" class="link-button" data-discard-task-draft>取消新建</button></td></tr>`
+      : taskQuickCreateDraft.error ? `<tr class="task-quick-create-row"><td colspan="${visibleFieldKeys.length + 1}"><p role="alert">${escapeHTML(taskQuickCreateDraft.error)}</p></td></tr>` : ''}`;
   const {parentTaskID, inlineGroupID} = taskQuickCreateDraft;
   if (parentTaskID || inlineGroupID != null) {
     let anchor = parentTaskID
@@ -10559,6 +11560,7 @@ function renderTaskQuickCreateRow(visibleFieldKeys) {
       for (const row of Array.from(elements.taskQuickCreateRows.children)) {
         row.classList.add('task-group-inline-create');
         anchor.after(row);
+        if (parentTaskID) syncFieldValuePermissions(row);
         anchor = row;
       }
     } else {
@@ -10691,6 +11693,9 @@ async function submitTaskQuickCreate() {
   draft.error = "";
   let createdTask = null;
   try {
+    if (draft.parentTaskID && draft.dateEdited && !await verifyDeadlinePermission(
+      () => context.isCurrent() && draft === taskQuickCreateDraft && canProjectAction('task:create')
+    )) throw new Error('日期权限已变更，请确认子任务日期后重新提交');
     renderTaskQuickCreateRow(getTaskFieldOrder().filter((key) => taskFieldVisibility.has(key)));
     const result = await api(`/api/v1/projects/${projectID}/tasks`, {
       method: "POST",
@@ -10754,7 +11759,10 @@ function setTaskCreateDefaults(projectID) {
   const startTrigger = elements.taskForm.querySelector?.('[data-date-field-key="start_date"]');
   const dueTrigger = elements.taskForm.querySelector?.('[data-date-field-key="due_date"]');
   if (startTrigger) startTrigger.textContent = startDate;
-  if (dueTrigger) dueTrigger.textContent = dueDate;
+  if (dueTrigger) {
+    dueTrigger.textContent = dueDate;
+    dueTrigger.dataset.deadlineDate = dueDate;
+  }
   elements.taskForm.elements.priority.value = "P2";
   renderTaskUserPickerOptions(state.users);
   renderTaskListPickerOptions(state.taskLists);
@@ -11006,8 +12014,7 @@ function openProjectEditor(projectID) {
     writeLog("请选择一个项目后再编辑", true);
     return;
   }
-  state.activeProjectId = project.id;
-  setProjectIDDefaults(project.id);
+  // The edited row can belong to a different project than the open workspace.
   elements.projectEditForm.elements.project_id.value = project.id;
   elements.projectEditForm.elements.name.value = project.name || "";
   elements.projectEditForm.elements.code.value = project.code || "";
@@ -11019,7 +12026,30 @@ function openProjectEditor(projectID) {
     elements.projectEditImageInput.value = "";
   }
   renderProjectEditImage();
+  syncProjectEditPermission();
   $("#projectEditModal").hidden = false;
+}
+
+function syncProjectEditPermission() {
+  const button = elements.projectEditSaveButton;
+  const projectID = Number(elements.projectEditForm.elements.project_id.value);
+  if (!canProjectAction('project:update', projectID)) {
+    button.disabled = true;
+    button.dataset.disabledByPermission = 'true';
+    setProjectEditSaveFeedback('当前账号已无编辑项目权限');
+  } else if (button.dataset.disabledByPermission) {
+    button.disabled = false;
+    delete button.dataset.disabledByPermission;
+    setProjectEditSaveFeedback('');
+  }
+}
+
+function syncProjectDialogPermissions() {
+  if (elements.projectEditModal && !elements.projectEditModal.hidden) syncProjectEditPermission();
+  if (state.projectPendingDeleteID && !canProjectAction('project:delete', state.projectPendingDeleteID)) {
+    elements.projectDeleteModal.hidden = true;
+    state.projectPendingDeleteID = 0;
+  }
 }
 
 function setProjectEditSaveFeedback(message) {
@@ -11258,35 +12288,38 @@ async function loadTestCases(context = createProjectRequestContext()) {
     return;
   }
   const requestSequence = ++testCaseListRequestSequence;
+  const token = state.token;
+  const actorID = state.user?.id;
   const inGenerationOrReview = state.activeView === 'ai' || document.body.classList.contains('is-testcase-review');
   const result = await api(`/api/v1/projects/${projectID}/test-cases${inGenerationOrReview ? '' : queryString(state.filters.testCases)}`);
-  if (requestSequence !== testCaseListRequestSequence || !context.isCurrent()) {
+  if (requestSequence !== testCaseListRequestSequence || !context.isCurrent() || token !== state.token || state.user?.id !== actorID) {
     return;
   }
-  state.testCases = result.test_cases || [];
-  state.testCaseStepsByID = result.steps_by_test_case || {};
+  const {cases, steps} = visibleCaseList(result, actorID, projectID);
+  state.testCases = cases;
+  state.testCaseStepsByID = steps;
   if (state.testCaseDetail && !state.testCases.some((testCase) => testCase.id === state.testCaseDetail.test_case.id)) {
     state.testCaseDetail = null;
   }
   renderTestCases(state.testCases);
-  renderAIJobs();
   renderTraceLinks("test_case");
   renderComments("test_case");
 }
 
 async function loadAIJobs(context = createProjectRequestContext()) {
   const projectID = context.projectID;
-  if (!projectID || !context.isCurrent()) {
+  const token = state.token;
+  const actorID = state.user?.id;
+  if (!context.isCurrent()) return;
+  if (!projectID || !token || !actorID) {
     state.aiJobs = [];
-    renderAIJobs([]);
+    renderActiveCaseWorkspace();
     return;
   }
   const result = await api(`/api/v1/projects/${projectID}/ai/jobs`);
-  if (!context.isCurrent()) {
-    return;
-  }
-  state.aiJobs = result.jobs || [];
-  renderAIJobs(state.aiJobs);
+  if (!context.isCurrent() || token !== state.token || state.user?.id !== actorID) return;
+  state.aiJobs = (result.jobs || []).filter(job => ownsAIRecord(job, actorID, projectID));
+  renderActiveCaseWorkspace();
 }
 
 async function loadWorkItemDetail(
@@ -11300,6 +12333,7 @@ async function loadWorkItemDetail(
     bug: `/api/v1/bugs/${id}`,
     test_case: `/api/v1/test-cases/${id}`,
   }[targetType];
+  const token = state.token;
   const result = await api(path);
   const entity = targetType === "task"
     ? result.task
@@ -11333,6 +12367,7 @@ async function loadWorkItemDetail(
   }
   if (targetType === "task") {
     state.taskDetail = result;
+    if (typeof cacheWorkItemDetail === "function") cacheWorkItemDetail("task", result);
     // Selecting an item changes only the active row/card in the two lists.
     for (const [root, attribute] of [[elements.taskRows, 'data-task-id'], [elements.taskBoardColumns, 'data-board-task-id']]) {
       const selector = root === elements.taskRows ? 'tr' : 'article';
@@ -11343,9 +12378,11 @@ async function loadWorkItemDetail(
   }
   if (targetType === "bug") {
     state.bugDetail = result;
+    if (typeof cacheWorkItemDetail === "function") cacheWorkItemDetail("bug", result);
     renderBugs(state.bugs);
   }
   if (targetType === "test_case") {
+    if (state.token !== token || (isPrivateGeneratedCase(entity) && !ownsAIRecord(entity, state.user?.id, context.projectID))) return;
     state.testCaseDetail = result;
     renderTestCases(state.testCases);
     renderTraceLinks("test_case");
@@ -11580,7 +12617,6 @@ async function loadActivity(context = createProjectRequestContext()) {
   renderCenterNavigationCounts('task');
   renderCenterNavigationCounts('bug');
   renderActivity(state.activityLogs);
-  renderCaseLibraryWorkspace();
   if (['assigned', 'all'].includes(state.taskCenterFilter)) renderTasks(state.tasks);
   if (state.bugCenterFilter === 'assigned') renderBugs(state.bugs);
   if (state.activeView === "bugs" && state.bugCenterFilter === "activity") {
@@ -11646,17 +12682,68 @@ function loadActivityFeed(kind, options) {
 function loadTaskActivity(options = {}) { return loadActivityFeed('task', options); }
 function loadBugActivity(options = {}) { return loadActivityFeed('bug', options); }
 
+function closeRevokedProjectEditors() {
+  taskBulkController.clear();
+  bugBulkController.clear();
+  if (typeof aiCaseBulkController !== "undefined") aiCaseBulkController.close();
+  if (typeof reviewCaseBulkController !== "undefined") reviewCaseBulkController.close();
+  if (typeof libraryCaseBulkController !== "undefined") libraryCaseBulkController.close();
+  taskGlobalDatePanel?.close?.({restore:false});
+  taskGlobalDatePanelScope = "";
+  taskQuickCreateDraft = null;
+  taskQuickCreateOpen = false;
+  taskCreateDateSettings = {};
+  for (const form of [elements.taskForm, elements.bugForm]) {
+    if (!form) continue;
+    closeGlobalAssigneePickerForForm(form);
+    form.reset();
+  }
+  for (const modal of [elements.taskCreateModal, elements.bugCreateModal, elements.projectEditModal, elements.projectDeleteModal]) {
+    if (modal && !modal.hidden) hideModalOverlay(modal);
+  }
+  state.projectPendingDeleteID = 0;
+  for (const dialog of document.querySelectorAll('dialog[data-report-detail][open], dialog#projectMemberPicker[open], dialog.bug-list-video-dialog[open]')) {
+    dialog.close();
+  }
+}
+
+function handleProjectAccessLoss(projectID, revision) {
+  if (!projectID || projectID !== state.activeProjectId || revision !== state.projectContextRevision
+      || !state.user?.id || !currentBearer()) return;
+  // Only a confirmed membership loss reaches here. Invalidate the old context
+  // synchronously so concurrent denials and late reads cannot affect its successor.
+  const keys = [workspaceBootstrapCacheKey(), taskCenterBootstrapCacheKey()];
+  state.projectDirectoryRevision++;
+  requestCoordinator?.invalidate();
+  closeRevokedProjectEditors();
+  clearAccountWorkspace();
+  for (const key of keys) {
+    try { if (key) localStorage.removeItem(key); } catch { /* Optional cached rows. */ }
+  }
+  const current = accountRequestGuard();
+  void refreshAll({restoreLinks:false}).catch(error => {
+    if (current()) writeLog(error.message || "项目列表更新失败", true);
+  });
+}
+
 var centerActivityMonitor;
 function refreshCenterActivity() {
   const monitor = centerActivityMonitor ||= createActivityChangeMonitor({
     read: (context, cursor, signal) => readActivityChanges({ ...context, token: currentBearer() }, cursor, signal),
-    refresh: context => loadActivityFeed(context.kind, { force: true }),
-    onError: error => writeLog(error.message || '动态更新失败', true),
+    refresh: context => context.watchOnly ? undefined : loadActivityFeed(context.kind, { force: true }),
+    onError: (error, context) => {
+      if (error.projectAccessLost) handleProjectAccessLoss(context.projectID, context.revision);
+      else writeLog(error.message || '动态更新失败', true);
+    },
   });
-  const kind = state.activeView === 'tasks' ? 'task' : state.activeView === 'bugs' ? 'bug' : null;
-  const context = state.token && state.user && state.activeProjectId && !document.hidden && kind
-    ? { key: JSON.stringify([state.token, state.user.id, state.activeProjectId, state.projectContextRevision, kind]),
-      kind, token: state.token, projectID: Number(state.activeProjectId) } : null;
+  // The server also rechecks membership after every project mutation. Reuse
+  // that one connection outside the centers, without downloading their feeds.
+  const kind = state.activeView === 'bugs' ? 'bug' : 'task';
+  const watchOnly = document.hidden || !['tasks', 'bugs'].includes(state.activeView);
+  const revision = state.projectContextRevision;
+  const context = state.token && state.user && state.activeProjectId && !state.projectDirectoryPending
+    ? { key: JSON.stringify([state.token, state.user.id, state.activeProjectId, revision, kind, watchOnly]),
+      kind, watchOnly, revision, projectID: Number(state.activeProjectId) } : null;
   monitor.sync(context);
 }
 window.addEventListener('focus', refreshCenterActivity);
@@ -11675,20 +12762,62 @@ async function loadProjectStats(context = createProjectRequestContext()) {
   renderProjectStats(state.projectStats);
 }
 
+// An explicit refresh must not join a pending GET that started before the latest change.
+async function readWorkbench(path, isCurrent, clearDenied) {
+  try {
+    const result = await api(path, {cache:'no-store'});
+    return isCurrent() ? result : null;
+  } catch (error) {
+    if (!isCurrent()) return null;
+    if ([401, 403, 404].includes(error.status)) clearDenied();
+    throw error;
+  }
+}
+
 async function loadProjectReport(context = createProjectRequestContext()) {
-  const sequence = workbenchReportSequence = (workbenchReportSequence || 0) + 1;
-  const token = state.token;
   const projectID = context.projectID;
-  if (!projectID || !context.isCurrent()) {
-    return;
+  if (!projectID || !context.isCurrent() || !state.token || !state.user) return;
+  const scope = workbenchListScope();
+  if (workbenchReportRequest?.scope === scope) return workbenchReportRequest.promise;
+  const userID = state.user.id;
+  const token = state.token;
+  const request = {scope};
+  workbenchReportRequest = request;
+  const current = () => request === workbenchReportRequest && context.isCurrent()
+    && token === state.token && userID === state.user?.id;
+  state.projectReportError = "";
+  if (!state.projectReport) {
+    state.projectReport = readReportSnapshot(sessionStorage, userID, projectID);
+    renderProjectReport(state.projectReport);
   }
-  const result = await api(`/api/v1/projects/${projectID}/report`);
-  if (!context.isCurrent() || token !== state.token || sequence !== workbenchReportSequence) {
-    return;
-  }
-  state.projectReport = result.report || null;
-  state.projectReportByProjectID.set(projectID, state.projectReport);
-  renderProjectReport(state.projectReport);
+  request.promise = readWorkbench(`/api/v1/projects/${projectID}/report`, current, () => {
+    state.projectReport = null;
+    state.projectReportByProjectID.delete(projectID);
+    state.projectReportError = "当前项目的报表不可访问";
+    saveReportSnapshot(sessionStorage, userID, projectID, null);
+  }).then(result => {
+    if (!current()) return;
+    if (Number(result?.report?.project_id) !== projectID || !Array.isArray(result.report.sections)) {
+      throw new Error('未收到当前项目的完整报表');
+    }
+    state.projectReport = result.report;
+    if (scope === workbenchLists) {
+      if (hasReportData(result.report)) state.projectReportByProjectID.set(projectID, state.projectReport);
+      else state.projectReportByProjectID.delete(projectID);
+      saveReportSnapshot(sessionStorage, userID, projectID, result.report);
+    }
+    renderProjectReport(result.report);
+  }).catch(error => {
+    if (!current()) return;
+    if (!state.projectReport) {
+      state.projectReportError ||= "报表加载失败，请重试";
+      renderProjectReport(null);
+    }
+    throw error;
+  }).finally(() => {
+    if (workbenchReportRequest === request) workbenchReportRequest = null;
+  });
+  return request.promise;
 }
 
 async function loadWorkLogs(context = createProjectRequestContext(), options = {}) {
@@ -11706,49 +12835,115 @@ async function loadWorkLogs(context = createProjectRequestContext(), options = {
   renderWorkLogs(state.workLogs, state.workLogSummary);
 }
 
-async function loadMyWork(context = createProjectRequestContext()) {
-  const sequence = workbenchTodoSequence = (workbenchTodoSequence || 0) + 1;
+function resetMyWork() {
+  workbenchTodoRequest = null;
+  state.myWork = null;
+  state.myWorkError = "";
+  renderTodoDashboard(null);
+}
+
+async function loadMyWork(context = createProjectRequestContext(), {force = false} = {}) {
+  if (!context.isCurrent() || !state.token || !state.user) return;
+  // A click can arrive while the initial dashboard read is still pending.
+  // Never join a request from before a write, account change or project switch.
+  const scope = workbenchListScope();
+  if (!force && workbenchTodoRequest?.scope === scope) return workbenchTodoRequest.promise;
   const token = state.token;
+  const userID = state.user.id;
   const projectID = context.projectID;
-  if (!context.isCurrent()) {
-    return;
+  const request = {scope};
+  workbenchTodoRequest = request;
+  const current = () => request === workbenchTodoRequest && context.isCurrent()
+    && token === state.token && userID === state.user?.id;
+  if (!state.myWork || (!force && !hasTodoRows(state.myWork))) {
+    state.myWorkError = "";
+    state.myWork = readTodoSnapshot(sessionStorage, userID, projectID);
+    renderTodoDashboard(state.myWork);
   }
-  const result = await api(`/api/v1/dashboard/my-work${queryString({ project_id: projectID })}`);
-  if (!context.isCurrent() || token !== state.token || sequence !== workbenchTodoSequence) {
-    return;
-  }
-  state.myWork = result;
-  renderMyWork(result);
+  const query = queryString({project_id: projectID, view: projectID ? 'todo' : ''});
+  request.promise = readWorkbench(`/api/v1/dashboard/my-work${query}`, current, () => {
+    state.myWork = null;
+    state.myWorkError = "当前项目的待办不可访问";
+    saveTodoSnapshot(sessionStorage, userID, projectID, null);
+  }).then(result => {
+    if (!result || !current()) return;
+    state.myWork = result;
+    if (scope === workbenchLists) saveTodoSnapshot(sessionStorage, userID, projectID, result);
+    renderMyWork(result);
+  }).catch(error => {
+    if (!current()) return;
+    if (!state.myWork) {
+      state.myWorkError ||= "待办加载失败，请重试";
+      renderMyWork(null);
+    }
+    throw error;
+  }).finally(() => {
+    if (workbenchTodoRequest === request) workbenchTodoRequest = null;
+  });
+  return request.promise;
 }
 
 async function loadProjectActivityReferences(logs, projectID) {
-    const projectsFor = type => [...new Set(logs.filter(log => log.target_type === type).map(log => Number(log.project_id || projectID)).filter(id => id > 0))];
+    const actorID = state.user?.id;
+    const projectsFor = type => [...new Set(logs.filter(log => log.target_type === type && (type !== 'bug' || !log.target_title)).map(log => Number(log.project_id || projectID)).filter(id => id > 0))];
     const aiProjectIDs = projectsFor('ai_generation_job');
+    const readOwnJobs = id => {
+      const jobs = state.aiJobs.filter(job => ownsAIRecord(job, actorID, id));
+      const seen = new Set(jobs.map(job => Number(job.id)));
+      const missing = logs.some(log => log.target_type === 'ai_generation_job'
+        && Number(log.project_id || projectID) === id && !seen.has(Number(log.target_id)));
+      return missing ? api(`/api/v1/projects/${id}/ai/jobs`) : {jobs};
+    };
     const [bugsResult, aiResults] = await Promise.allSettled([
       Promise.allSettled(projectsFor('bug').map(id => api(`/api/v1/projects/${id}/bugs`))),
-      Promise.allSettled(aiProjectIDs.map(id => api(`/api/v1/projects/${id}/ai/jobs`))),
+      Promise.allSettled(aiProjectIDs.map(readOwnJobs)),
     ]);
     return {
       users: projectIdentityUsers(projectID)
         .map(({ id, display_name, username }) => ({ id, display_name, username })),
       bugs: (bugsResult.status === "fulfilled" ? bugsResult.value.flatMap(result => result.status === 'fulfilled' ? result.value.bugs || [] : []) : [])
         .map(({ id, bug_code }) => ({ id, bug_code })),
-      ai_jobs: aiResults.status === 'fulfilled' ? aiResults.value.flatMap(result => result.status === 'fulfilled' ? (result.value.jobs || []).map(aiActivityReference) : []) : [],
+      ai_jobs: aiResults.status === 'fulfilled' ? aiResults.value.flatMap((result, index) => result.status === 'fulfilled'
+        ? (result.value.jobs || []).filter(job => ownsAIRecord(job, actorID, aiProjectIDs[index])).map(aiActivityReference)
+        : []) : [],
     };
 }
 
-async function loadWorkbenchNotifications(context = createProjectRequestContext()) {
-  if (!context.isCurrent()) return;
-  const sequence = workbenchMessageSequence = (workbenchMessageSequence || 0) + 1;
+async function loadWorkbenchNotifications(context = createProjectRequestContext(), {force = false} = {}) {
+  if (!context.isCurrent() || !state.token || !state.user) return;
   if (!context.projectID) {
-    state.notifications = [];
-    renderNotifications(state.notifications);
+    state.notificationStatus = 'ready';
+    updateWorkbenchNotifications([]);
     return;
   }
+  const scope = workbenchListScope();
+  if (!force && workbenchMessageRequest?.scope === scope) return workbenchMessageRequest.promise;
   const token = state.token;
-  const result = await api(`/api/v1/notifications${queryString({project_id: context.projectID})}`);
-  if (!context.isCurrent() || token !== state.token || sequence !== workbenchMessageSequence) return;
-  state.notifications = result.notifications || [];
+  const request = {scope};
+  workbenchMessageRequest = request;
+  const current = () => request === workbenchMessageRequest && context.isCurrent() && token === state.token;
+  state.notificationStatus = 'loading';
+  if (isNotificationBellOpen()) renderNotificationBellList();
+  request.promise = readWorkbench(`/api/v1/notifications${queryString({project_id: context.projectID})}`,
+    current, () => { state.notifications = []; }).then(result => {
+    if (!current()) return;
+    if (!Array.isArray(result?.notifications)) throw new Error('通知数据不完整');
+    state.notificationStatus = 'ready';
+    updateWorkbenchNotifications(result.notifications);
+  }).catch(error => {
+    if (!current()) return;
+    state.notificationStatus = 'error';
+    syncNotificationBellBadge();
+    if (isNotificationBellOpen()) renderNotificationBellList();
+    throw error;
+  }).finally(() => {
+    if (workbenchMessageRequest === request) workbenchMessageRequest = null;
+  });
+  return request.promise;
+}
+
+function updateWorkbenchNotifications(notifications) {
+  state.notifications = notifications;
   renderNotifications(state.notifications);
   syncNotificationBellBadge();
   if (isNotificationBellOpen()) renderNotificationBellList();
@@ -11789,6 +12984,7 @@ function invalidateAPIReads(path) {
   (requestCoordinator ||= createRequestCoordinator()).invalidate();
   // Refreshing the same session changes the wire credential, not the project rows.
   if (path !== '/api/v1/auth/refresh') {
+    state.projectReportByProjectID.clear();
     workbenchLists = undefined;
     dashboardDataRevision = (dashboardDataRevision || 0) + 1;
   }
@@ -11812,16 +13008,14 @@ function acceptSessionRefresh(original, renewed) {
 function discardExpiredSession() {
   globalThis.document?.querySelector?.('dialog[data-report-detail][open]')?.close();
   if (typeof dismissDocumentOffice === "function") dismissDocumentOffice({clearDrafts:true});
-  clearWorkbenchCache();
+  attachmentThumbnailCache.clearAccount(state.user?.id);
   localStorage.removeItem("token");
   localStorage.removeItem("user");
   localStorage.removeItem("userAvatarDataURL");
   state.token = "";
   state.user = null;
   syncSessionActivity();
-  state.documentAttachments = null;
-  state.documentShareRestored = "";
-  if (typeof dismissDocumentListDialogs === "function") dismissDocumentListDialogs();
+  clearAccountWorkspace();
 }
 
 let rejectedBearer;
@@ -11853,6 +13047,12 @@ function api(path, options = {}) {
   const coordinator = requestCoordinator ||= createRequestCoordinator();
   const method = (options.method || 'GET').toUpperCase();
   if (method !== 'GET') {
+    // Opening the bell can mark many messages read. These acknowledgements
+    // change only the personal inbox, not project charts, history or reports.
+    if (method === 'POST' && /^\/api\/v1\/notifications\/\d+\/read$/.test(path)) {
+      workbenchMessageRequest = null;
+      return performAPIRequest(path, options);
+    }
     if (!path.startsWith('/api/v1/auth/')) clearDashboardSnapshots(sessionStorage);
     invalidateAPIReads(path);
     const finishAccessChange = beginAPISettingsAccessChange(path);
@@ -11894,6 +13094,7 @@ async function performAPIRequest(path, options = {}) {
 }
 
 async function performAPIRequestOnce(path, options = {}) {
+  const revision = state.projectContextRevision;
   const multipart=typeof FormData!=='undefined' && options.body instanceof FormData;
   const headers = multipart ? {} : {"Content-Type":"application/json"};
   if (options.userActivity) headers["X-Session-Activity"] = "1";
@@ -11918,6 +13119,13 @@ async function performAPIRequestOnce(path, options = {}) {
     }
   } else if (response.status !== 204) {
     data = await response.json();
+  }
+  // A foreground read or the notification poll can finish before the
+  // membership signal. Never retarget on a denied action or another project.
+  if (response.status === 403 && data?.error === "project membership required" && !options.skipAuth) {
+    const url = new URL(path, location.origin);
+    const projectID = Number(url.pathname.match(/^\/api\/v1\/projects\/(\d+)(?:\/|$)/)?.[1] || url.searchParams.get("project_id"));
+    handleProjectAccessLoss(projectID, revision);
   }
   writeLog(`${options.method || "GET"} ${path} · ${response.status}${response.ok ? "" : "\n" + (data?.message || data?.error || "请求失败")}`, !response.ok);
   if (!response.ok) {
@@ -12043,11 +13251,8 @@ function renderUser() {
     return;
   }
   const displayName = state.user.display_name || state.user.username || "用户";
-  const roleName = label(state.user.company_role);
   const initial = displayName.trim().slice(0, 1).toUpperCase() || "用";
-  if (elements.currentUser) {
-    elements.currentUser.textContent = `${displayName} / ${roleName}`;
-  }
+  renderCurrentRole();
   if (elements.userAvatarInitial) {
     elements.userAvatarInitial.textContent = initial;
   }
@@ -12057,16 +13262,20 @@ function renderUser() {
   if (elements.userMenuName) {
     elements.userMenuName.textContent = displayName;
   }
-  if (elements.userMenuRole) {
-    elements.userMenuRole.textContent = roleName;
-  }
-  if (elements.userMenuRoleDetail) {
-    elements.userMenuRoleDetail.textContent = roleName;
-  }
   renderAvatarImage(state.user.avatar_url || "");
   renderUserMenu();
-  if (elements.roleMetric) {
-    elements.roleMetric.textContent = roleName;
+}
+
+function renderCurrentRole() {
+  const {user, activeProjectId} = state;
+  if (!user) return;
+  const member = state.membersProjectID === activeProjectId && state.projectMemberUsersActorID === user.id
+    && state.members.find(row => row.project_id === activeProjectId && row.user_id === user.id);
+  const roleName = activeProjectId && !member && !['super_admin','admin'].includes(user.company_role)
+    ? '正在读取项目角色…' : label(projectPermissionRole(user, member));
+  if (elements.currentUser) elements.currentUser.textContent = `${user.display_name || user.username || "用户"} / ${roleName}`;
+  for (const node of [elements.userMenuRole, elements.userMenuRoleDetail, elements.roleMetric]) {
+    if (node) node.textContent = roleName;
   }
 }
 
@@ -12121,15 +13330,15 @@ function renderProjectReport(report) {
   const passRate = Number(safeReport.pass_rate || 0);
   const results = safeReport.sections?.find(section => section.key === "test_result");
   const hasResults = results?.items?.some(item => ["passed", "failed"].includes(item.key) && Number(item.count) > 0);
-  const metricValues = [
+  const metricValues = report ? [
     safeReport.total_work_items || 0,
     safeReport.open_work_items || 0,
     formatMinutes(summary.work_log_minutes_total || 0),
     summary.tasks_total || 0,
     summary.bugs_total || 0,
     summary.test_cases_total || 0,
-    (results && !hasResults) || !report ? "—" : `${passRate.toFixed(passRate % 1 === 0 ? 0 : 1)}%`,
-  ];
+    results && !hasResults ? "—" : `${passRate.toFixed(passRate % 1 === 0 ? 0 : 1)}%`,
+  ] : Array(7).fill("—");
   const metricTargets = [
     [
       elements.projectReportTotal,
@@ -12166,7 +13375,7 @@ function renderProjectReport(report) {
       options:config.options.map(option => ({...option, active:option.active !== false &&
         !(target === 'task' && removedTaskStatusChoices.has(option.id)) &&
         !(target === 'bug' && key === 'status' && option.id === 'ready_for_test')})),
-      aliases:target === 'task' ? retiredTaskStatusAliases : {},
+      aliases:target === 'task' ? {todo:'new', review:'fixed'} : {},
     };
   }
   const sections = configuredReportSections(safeReport, configurations);
@@ -12179,15 +13388,22 @@ function renderProjectReport(report) {
       const metrics = labels.map((label, index) => [label.textContent, metricValues[index]]);
       const csv = projectReportCSV(metrics, sections);
       saveDownload(new Blob([csv], {type:"text/csv;charset=utf-8"}), `项目报表-${report.project_id}.csv`);
+      flashButtonConfirmation(exportButton, { doneLabel: "已导出 ✓", holdMs: 1500 });
     };
   }
   const sectionHTML = sections.length
     ? sections.map(renderProjectReportSection).join("")
     : '';
   [elements.projectReportSections, $("#dashboardProjectReportSections")].forEach((element) => {
-    if (element) {
+    if (!element) return;
+    element.setAttribute('aria-busy', String(!report && !state.projectReportError && Boolean(state.activeProjectId)));
+    if (report) {
       element.innerHTML = sectionHTML;
+      return;
     }
+    const message = state.projectReportError || (state.activeProjectId ? "正在加载报表…" : "请选择项目");
+    element.innerHTML = `<div class="panel-meta" role="status">${escapeHTML(message)}${state.projectReportError ? ' <button type="button" class="ghost-button">重试</button>' : ''}</div>`;
+    element.querySelector("button")?.addEventListener("click", () => refreshActiveWorkbench(true));
   });
 }
 
@@ -12310,18 +13526,22 @@ function openUserEditModal(user) {
   if (elements.userCreateModal) elements.userCreateModal.hidden = false;
 }
 
-function projectManagedUsers(users) {
-  const memberIDs = new Set(Number(state.membersProjectID) === Number(state.activeProjectId)
-    ? (state.members || []).map(member => Number(member.user_id)) : []);
-  return users.filter(user => user.company_role === "super_admin" || memberIDs.has(Number(user.id)));
-}
-
 function renderUsers(users) {
   elements.syncAPISettings?.();
   const allUsers = [...users].sort((a, b) => Number(b.company_role === "super_admin") - Number(a.company_role === "super_admin"));
+  const projectID = Number(state.activeProjectId);
+  const memberships = new Map();
+  if (projectID > 0 && Number(state.membersProjectID) === projectID) {
+    for (const member of state.members || []) {
+      if (Number(member.project_id) === projectID && Number(member.id) > 0) {
+        memberships.set(Number(member.user_id), member);
+      }
+    }
+  }
   for (const container of [elements.userRows, document.getElementById("enterpriseUserRows")].filter(Boolean)) {
-    users = container.id === "enterpriseUserRows" ? allUsers : projectManagedUsers(allUsers);
-    const pageTarget = container.id === "enterpriseUserRows" ? "enterpriseUser" : "user";
+    const enterprise = container.id === "enterpriseUserRows";
+    users = enterprise ? allUsers : allUsers.filter(user => user.company_role === "super_admin" || memberships.has(Number(user.id)));
+    const pageTarget = enterprise ? "enterpriseUser" : "user";
     const pageUsers = typeof paginateWorkItems === "function"
       ? paginateWorkItems(users, {
           target: pageTarget,
@@ -12329,8 +13549,8 @@ function renderUsers(users) {
           key: `${pageTarget}-page-size`,
           workView: true,
           defaultSize: 30,
-          signature: container.id === "enterpriseUserRows" ? "enterprise" : String(state.activeProjectId || 0),
-          label: container.id === "enterpriseUserRows" ? "企业成员分页" : "项目成员分页",
+          signature: enterprise ? "enterprise" : String(state.activeProjectId || 0),
+          label: enterprise ? "企业成员分页" : "项目成员分页",
           render: () => renderUsers(state.users),
         })
       : users;
@@ -12339,10 +13559,23 @@ function renderUsers(users) {
       pageUsers
         .map((user) => {
           const isCurrentUser = state.user && Number(state.user.id) === Number(user.id);
+          const protectedUser = isCurrentUser || user.company_role === "super_admin";
+          const membership = memberships.get(Number(user.id));
+          const memberID = Number(membership?.id);
+          const displayRole = enterprise ? user.company_role : projectPermissionRole(user, membership);
+          const edit = enterprise
+            ? `<button class="link-button" type="button" data-user-edit="${user.id}" ${user.company_role === "super_admin" && !isCurrentUser ? "disabled" : ""}>编辑</button>`
+            : canEditDirectoryRole(user, membership)
+              ? `<button class="link-button" type="button" data-project-role-edit="${user.id}">编辑</button>` : "";
+          const removal = enterprise
+            ? `<button class="link-button danger-link" type="button" data-user-delete="${user.id}" ${protectedUser ? "disabled" : ""}>删除</button>`
+            : !protectedUser && memberID && canManageDirectoryMembers()
+              ? `<button class="link-button danger-link" type="button" data-remove-member="${memberID}">移除</button>`
+              : "";
           const actions = isAdmin
             ? `<div class="table-actions">
-                <button class="link-button" type="button" data-user-edit="${user.id}" ${user.company_role === "super_admin" && !isCurrentUser ? "disabled" : ""}>编辑</button>
-                <button class="link-button danger-link" type="button" data-user-delete="${user.id}" ${isCurrentUser || user.company_role === "super_admin" ? "disabled" : ""}>删除</button>
+                ${edit}
+                ${removal}
               </div>`
             : "";
           return `
@@ -12351,7 +13584,7 @@ function renderUsers(users) {
               <td>${escapeHTML(user.username)}</td>
               <td>${escapeHTML(user.display_name)}</td>
               <td>${escapeHTML(user.email)}</td>
-              <td><span class="status-pill" data-user-role="${escapeAttribute(user.company_role)}">${label(user.company_role)}</span></td>
+              <td><span class="status-pill" data-user-role="${escapeAttribute(displayRole)}">${label(displayRole)}</span></td>
               <td><span class="status-pill" data-user-status="${escapeAttribute(user.status)}">${userStatusLabel(user.status)}</span></td>
               <td>${actions}</td>
             </tr>
@@ -12364,11 +13597,24 @@ function renderUsers(users) {
         if (user) openUserEditModal(user);
       });
     });
-    $$("[data-user-delete]", container).forEach((button) => {
-      button.addEventListener("click", async () => {
-        await deleteUser(Number(button.dataset.userDelete));
+    if (enterprise) {
+      $$("[data-user-delete]", container).forEach((button) => {
+        button.addEventListener("click", () => deleteUser(Number(button.dataset.userDelete)));
       });
-    });
+    } else {
+      $$("[data-project-role-edit]", container).forEach(button => {
+        button.addEventListener("click", () => {
+          const id = Number(button.dataset.projectRoleEdit);
+          const user = state.users.find(candidate => candidate.id === id);
+          if (user && state.activeProjectId === projectID) openProjectRoleEditor(user, memberships.get(id));
+        });
+      });
+      $$("[data-remove-member]", container).forEach((button) => {
+        button.addEventListener("click", () => {
+          if (Number(state.activeProjectId) === projectID) return removeProjectMember(Number(button.dataset.removeMember));
+        });
+      });
+    }
   }
   users = allUsers;
   renderUserPickerOptions(users);
@@ -12387,6 +13633,7 @@ function userStatusLabel(status) {
 }
 
 function renderMembers(members) {
+  renderCurrentRole();
   if (!elements.memberRows) {
     return;
   }
@@ -12523,7 +13770,7 @@ function renderBugVersionPickerOptions(versions, target = null, projectID = stat
   pickers.filter(Boolean).forEach((picker) => {
     const previous = picker.value;
     const options = [...available];
-    picker.innerHTML = `<option value="0">未指定</option>${options.map(version => {
+    picker.innerHTML = `<option value="0">-空-</option>${options.map(version => {
       const color = bugVersionColor(version.name);
       return `<option value="${escapeAttribute(version.id)}" data-version-status="${escapeAttribute(version.status || '')}" ${version.hidden ? 'hidden disabled' : ''}${color ? ` style="background-color:${color};color:#fff"` : ''}>${escapeHTML(version.name || `版本 #${version.id}`)}</option>`;
     }).join('')}`;
@@ -12539,7 +13786,7 @@ function renderBugVersionPickerOptions(versions, target = null, projectID = stat
 
 async function loadBugVersionPickerWithDependencies(projectID, picker, dependencies) {
   const ownership = String(projectID || 0);
-  picker.innerHTML = '<option value="0">未指定</option>';
+  picker.innerHTML = '<option value="0">-空-</option>';
   picker.value = "0";
   picker.disabled = true;
   picker.dataset.bugVersionProject = ownership;
@@ -12674,15 +13921,16 @@ function renderWorkLogUserFilterOptions(users) {
   }
 }
 
-function renderDashboardMetrics(work) {
-  const safeWork = work || {};
+function renderDashboardMetrics(items) {
+  const counts = {task:0, bug:0, test_case:0};
+  for (const item of items) counts[item.kind]++;
   const setMetric = (id, value) => {
     const el = document.getElementById(id);
     if (el) el.textContent = String(value);
   };
-  setMetric("dashboardMetricTasks", Number(safeWork.assigned_task_count || 0));
-  setMetric("dashboardMetricBugs", Number(safeWork.assigned_bug_count || 0) + Number(safeWork.verify_bug_count || 0));
-  setMetric("dashboardMetricCases", Number(safeWork.assigned_test_case_count || 0));
+  setMetric("dashboardMetricTasks", counts.task);
+  setMetric("dashboardMetricBugs", counts.bug);
+  setMetric("dashboardMetricCases", counts.test_case);
   setMetric("dashboardMetricProjects", state.projects.length);
 }
 
@@ -12697,130 +13945,54 @@ function renderMyWork(work) {
   if (elements.testCaseCount) {
     elements.testCaseCount.textContent = String(safeWork.assigned_test_case_count ?? 0);
   }
-  const totalWork =
-    Number(safeWork.assigned_task_count || 0) +
-    Number(safeWork.assigned_bug_count || 0) +
-    Number(safeWork.verify_bug_count || 0) +
-    Number(safeWork.assigned_test_case_count || 0);
-  if (elements.dashboardWorkSummary) {
-    elements.dashboardWorkSummary.textContent = `${totalWork} 项待办`;
-  }
-  renderTodoDashboard(safeWork);
-  renderDashboardWorkList(elements.dashboardTaskList, safeWork.tasks || [], "task");
-  renderDashboardBugList(elements.dashboardBugList, safeWork.bugs || [], safeWork.verify_bugs || []);
-  renderDashboardWorkList(elements.dashboardTestCaseList, safeWork.test_cases || [], "test_case");
+  renderTodoDashboard(work);
   renderDashboardActivity(safeWork.activity_logs || []);
-  renderDashboardMetrics(safeWork);
+}
+
+function workbenchConfiguredStatusLabel(kind, value, row) {
+  return projectSystemFieldConfigs.get(`${row.project_id || state.activeProjectId}/${kind}/status`)
+    ?.options.find(option => option.id === value)?.label;
 }
 
 function renderTodoDashboard(work) {
   const root = document.getElementById("dashboardTodo");
   if (!root) return;
-  mountTodo(root, work, {
+  if (!work) {
+    showTodoPending(root, state.myWorkError, () => refreshActiveWorkbench(true));
+    return;
+  }
+  const items = mountTodo(root, {
+    ...work,
+    task_groups: work.task_groups ?? state.taskGroups,
+    bug_groups: work.bug_groups ?? state.bugGroups,
+  }, {
     escape: escapeHTML,
     paginate: paginateWorkItems,
-    status: (item) => item.kind === "task" ? taskStatusLabel(item.status) : label(item.status),
+    configuredLabel: workbenchConfiguredStatusLabel,
+    status: item => item.status === "pending_review" ? "待评审" : label(item.status),
     priority: taskPriorityLabel,
     displayID: item => item.kind === "bug" ? bugDetailDisplayNumber(item) : item.kind === "test_case" ? (item.case_code || item.id) : item.id,
     badge: (item, key) => {
       const value = item[key];
       if (value == null || value === "") return "—";
+      if (key === "status") {
+        if (!item.statusLabel) return "";
+        const option = configuredSystemField(item.kind, key, item.project_id || state.activeProjectId)
+          ?.options.find(option => option.id === value);
+        if (!option) return ""; // The todo renderer uses the resolved name and semantic color.
+        return `<span class="configured-field-badge" data-value="${escapeAttribute(value)}" style="--field-color:${configuredSystemOptionColor(key, option, item.kind)}">${escapeHTML(item.statusLabel)}</span>`;
+      }
       const configured = configuredFieldBadge(item.kind, key, value);
       if (configured) return configured;
       if (key === "priority") {
         const option = taskPriorityOptions.find(option => option.value === value);
         return option ? `<span class="task-priority-badge priority-${escapeAttribute(value.toLowerCase())}">${escapeHTML(option.label)}</span>` : escapeHTML(value);
       }
-      if (item.kind === "bug") return renderBugDetailSemanticTag("status", value);
-      const option = taskStatusOptions.find(option => option.value === (retiredTaskStatusAliases[value] || value));
-      return item.kind === "task" && option
-        ? `<span class="todo-status status-${escapeAttribute(option.tone)}">${escapeHTML(option.label)}</span>`
-        : escapeHTML(label(value));
+      return "";
     },
-    open: async (item) => {
-      state.activeProjectId = Number(item.project_id);
-      setProjectIDDefaults(state.activeProjectId);
-      setView({ task: "tasks", bug: "bugs", test_case: "testcases" }[item.kind]);
-      try {
-        await ({ task: loadTasks, bug: loadBugs, test_case: loadTestCases }[item.kind])();
-        await loadWorkItemDetail(item.kind, Number(item.id));
-      } catch (error) { writeLog(error.message, true); }
-    },
+    open: openTodoItem,
   });
-}
-
-function renderDashboardBugList(element, assignedBugs, verifyBugs) {
-  if (!element) {
-    return;
-  }
-  const sections = [
-    ["处理中的 BUG", assignedBugs],
-    ["待我验证", verifyBugs],
-  ].filter(([, items]) => items.length > 0);
-  element.innerHTML = sections.length
-    ? sections
-        .map(
-          ([title, items]) => `
-            <div class="work-subsection">
-              <span>${escapeHTML(title)}</span>
-              ${renderDashboardWorkItems(items, "bug")}
-            </div>
-          `,
-        )
-        .join("")
-    : '';
-  bindDashboardWorkItems(element);
-}
-
-function renderDashboardWorkList(element, items, targetType) {
-  if (!element) {
-    return;
-  }
-  element.innerHTML = items.length
-    ? renderDashboardWorkItems(items, targetType)
-    : '';
-  bindDashboardWorkItems(element);
-}
-
-function renderDashboardWorkItems(items, targetType) {
-  return items
-    .slice(0, 6)
-    .map((item) => {
-      const meta = targetType === "bug" ? `${label(item.status)} / ${label(item.severity)} / ${item.priority}` : `${label(item.status)} / ${item.priority}`;
-      return `
-        <button class="work-item" type="button" data-dashboard-work="${targetType}" data-work-id="${item.id}" data-project-id="${item.project_id}">
-          <span>${label(targetType)} #${item.id}</span>
-          <strong>${escapeHTML(item.title)}</strong>
-          <small>${escapeHTML(meta)}</small>
-        </button>
-      `;
-    })
-    .join("");
-}
-
-function bindDashboardWorkItems(element) {
-  $$("[data-dashboard-work]", element).forEach((button) => {
-    button.addEventListener("click", async () => {
-      const target = button.dataset.dashboardWork;
-      state.activeProjectId = Number(button.dataset.projectId);
-      setProjectIDDefaults(state.activeProjectId);
-      if (target === "task") {
-        setView("tasks");
-        await loadTasks();
-        await loadWorkItemDetail("task", Number(button.dataset.workId));
-      }
-      if (target === "bug") {
-        setView("bugs");
-        await loadBugs();
-        await loadWorkItemDetail("bug", Number(button.dataset.workId));
-      }
-      if (target === "test_case") {
-        setView("testcases");
-        await loadTestCases();
-        await loadWorkItemDetail("test_case", Number(button.dataset.workId));
-      }
-    });
-  });
+  renderDashboardMetrics(items);
 }
 
 function renderDashboardActivity(logs) {
@@ -13033,16 +14205,14 @@ function renderProjectGroupDetail(detail) {
       .join("") || emptyRow(5, summary ? "\u6682\u65e0\u5173\u8054\u9879\u76ee" : "\u8bf7\u5148\u9009\u62e9\u9879\u76ee\u96c6");
   $$("[data-project-id]", elements.projectGroupProjectRows).forEach((row) => {
     row.addEventListener("click", () => {
-      state.activeProjectId = Number(row.dataset.projectId);
-      setProjectIDDefaults(state.activeProjectId);
       setView("projects");
-      renderProjects(state.projects);
-      refreshProjectWork();
+      void switchActiveProject(Number(row.dataset.projectId), {backgroundRefresh:true});
     });
   });
 }
 
 function renderProjectRows(projects) {
+  syncProjectDialogPermissions();
   const projectList = Array.isArray(projects) ? projects : [];
   const table = elements.projectRows?.closest("table");
   const scope = state.projectScope || "all";
@@ -13199,6 +14369,12 @@ function renderProjectPickerOptions(projects) {
     .map((project) => `<option value="${project.id}">${escapeHTML(project.name)}</option>`)
     .join("");
   $$("select[data-project-picker], select[name='project_id'], input[name='project_id']").forEach((select) => {
+    // setProjectIDDefaults handles explicit context changes. Updating the list
+    // of choices should not retarget an existing draft.
+    if (select.tagName === "INPUT") {
+      if (!projects.length) select.value = "";
+      return;
+    }
     if (select.hasAttribute("data-allow-all-projects")) {
       const previous = select.value;
       select.innerHTML = `<option value="">全部项目</option>${options}`;
@@ -13213,8 +14389,10 @@ function renderProjectPickerOptions(projects) {
       select.value = "";
       return;
     }
+    const previous = select.value;
     select.innerHTML = options;
-    select.value = String(state.activeProjectId || "");
+    select.value = projects.some(project => String(project.id) === previous)
+      ? previous : String(state.activeProjectId || "");
   });
 }
 
@@ -13243,7 +14421,7 @@ function renderTaskLists(taskLists) {
     if (!children.has(parentID)) children.set(parentID, []);
     children.get(parentID).push(item);
   });
-  const ordered = [], visited = new Set();
+  const sections = [], visited = new Set();
   lists.forEach(item => {
     const id = Number(item.id);
     if (item === draft || state.taskListInitializedIDs.has(id)) return;
@@ -13253,7 +14431,9 @@ function renderTaskLists(taskLists) {
   function appendList(item, depth) {
     if (visited.has(Number(item.id))) return;
     visited.add(Number(item.id));
-    ordered.push({ ...item, depth });
+    const row = { ...item, depth };
+    if (depth === 0) sections.push({ parent: row, descendants: [] });
+    else sections.at(-1).descendants.push(row);
     (children.get(Number(item.id)) || []).forEach(child => {
       if (state.taskListCollapsedIDs.has(Number(item.id))) markHidden(child);
       else appendList(child, depth + 1);
@@ -13266,16 +14446,16 @@ function renderTaskLists(taskLists) {
   }
   (children.get(0) || []).forEach(item => appendList(item, 0));
   lists.forEach(item => appendList(item, 0));
-  elements.taskListItems.innerHTML = ordered
-    .map(
-      (item) => item.id === draft?.id ? pendingListRow(item, item.depth, escapeHTML) : `
+  function renderListRow(item) {
+    if (item.id === draft?.id) return pendingListRow(item, item.depth, escapeHTML);
+    return `
         <div class="task-list-item${Number(item.parent_id) ? " task-list-child" : " task-list-parent"}" data-task-list-row-id="${item.id}" data-depth="${item.depth}" style="--task-list-indent:${item.depth * 16}px">
           ${!Number(item.parent_id) || children.has(Number(item.id)) ? `<button class="task-list-toggle" type="button" data-task-list-toggle="${item.id}" aria-label="${state.taskListCollapsedIDs.has(Number(item.id)) ? "展开" : "收起"}${escapeAttribute(item.name)}" aria-expanded="${!state.taskListCollapsedIDs.has(Number(item.id))}">${renderTreeArrow()}</button>` : ""}
           ${Number(state.taskListEditingID) === Number(item.id)
             ? `<input class="task-list-rename-input" type="text" maxlength="128" value="${escapeAttribute(item.name)}" aria-label="任务清单名称" data-task-list-rename-input data-task-list-id="${item.id}" />`
             : `
               <button class="menu-item task-tree-item${Number(item.parent_id) > 0 && Number(state.taskCenterTaskListID) === Number(item.id) ? " active" : ""}" type="button" data-task-list-id="${item.id}" aria-current="${Number(item.parent_id) > 0 && Number(state.taskCenterTaskListID) === Number(item.id) ? "page" : "false"}" ${!Number(item.parent_id) ? `aria-expanded="${!state.taskListCollapsedIDs.has(Number(item.id))}"` : ""}>
-                ${Number(item.parent_id) ? '<svg class="task-list-child-icon" width="16" height="16" viewBox="0 0 20 20" fill="none" aria-hidden="true"><rect x="3" y="3" width="14" height="14" rx="2.5" stroke="currentColor" stroke-width="1.5"/><path d="m6.5 10 2.3 2.3 4.7-4.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>' : ""}
+                ${Number(item.parent_id) ? '<svg class="task-list-child-icon" width="16" height="16" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M7.2 17H5.3a1.8 1.8 0 0 1-1.8-1.8V4.8A1.8 1.8 0 0 1 5.3 3h7.4a1.8 1.8 0 0 1 1.8 1.8v4.8" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"/><path d="M7.4 6.2h3.2" stroke="currentColor" stroke-width="1.45" stroke-linecap="round"/><path d="m9.2 13.6 2.4 2.4 5.2-5.2" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"/></svg>' : ""}
                 <span class="task-list-label">${escapeHTML(item.name)}</span>
               </button>
             `}
@@ -13302,10 +14482,21 @@ function renderTaskLists(taskLists) {
               </div>
             `}
         </div>
-      `,
-    )
-    .join("");
+      `;
+  }
+  const positions = new Map($$("[data-task-list-children]", elements.taskListItems)
+    .map(group => [group.dataset.taskListChildren, group.scrollTop]));
+  elements.taskListItems.innerHTML = sections.map(({ parent, descendants }) => {
+    const header = renderListRow(parent);
+    if (!descendants.length) return header;
+    return `${header}<div class="task-list-children" data-task-list-children="${parent.id}"
+      role="group" aria-label="${escapeAttribute(parent.name)}的子清单">${descendants.map(renderListRow).join("")}</div>`;
+  }).join("");
   if (elements.taskListCreateRow && !elements.taskListCreateRow.hidden) positionTaskListCreateInput();
+  for (const group of $$("[data-task-list-children]", elements.taskListItems)) {
+    const top = positions.get(group.dataset.taskListChildren);
+    if (top) group.scrollTop = top;
+  }
 }
 
 function taskUserDisplayName(userID) {
@@ -13316,6 +14507,16 @@ function taskUserDisplayName(userID) {
 function formatTaskDate(value) {
   const date = String(value || "").trim();
   return date ? date.slice(0, 10) : "-";
+}
+
+function deadlineAttributes(kind, item, semantic) {
+  const value = item?.due_date || item?.dueDate;
+  if (!value) return "";
+  if (!semantic && item[kind + "_list_id"]) {
+    semantic = kind === "task" ? taskStatusOption(item.status, item)?.semantic : bugGroupOption(item, state.bugGroups)?.semantic;
+  }
+  if (completedStatus(kind, semantic ?? item.status)) return "";
+  return `data-deadline-date="${escapeAttribute(value)}"`;
 }
 
 function taskGroupValue(task, taskList) {
@@ -13498,6 +14699,7 @@ function mergeTaskIntoWorkspace(updatedTask) {
 }
 
 async function saveGlobalTaskAssignee(taskID, nextID) {
+  if (!canEditFieldValues() || !canProjectAction('task:assign')) return false;
   const id = Number(taskID);
   if (!Number.isSafeInteger(id) || id <= 0) return false;
   const canonicalTask = globalAssigneeTaskForTrigger(id, "task-list");
@@ -13538,7 +14740,8 @@ async function saveGlobalTaskAssignee(taskID, nextID) {
   return true;
 }
 
-async function saveGlobalBugAssignee(bugID, nextID) {
+async function saveGlobalBugAssignee(bugID, nextID, signal) {
+  if (!canEditFieldValues() || !canProjectAction('bug:assign')) return false;
   const id = Number(bugID);
   if (!Number.isSafeInteger(id) || id <= 0) return false;
   const canonicalBug = globalAssigneeBugForTrigger(id, "bug-list");
@@ -13554,10 +14757,15 @@ async function saveGlobalBugAssignee(bugID, nextID) {
   bugFieldWriteVersions.set(fieldVersionKey, fieldVersion);
   const sequence = (globalBugAssigneeSaveSequences.get(id) || 0) + 1;
   globalBugAssigneeSaveSequences.set(id, sequence);
-  const result = await enqueueBugMutation(id, () => api(`/api/v1/bugs/${id}/assignee`, {
-    method: "PATCH",
-    body: { assignee_id: assigneeID },
-  }));
+  const result = await enqueueBugMutation(id, () => {
+    if (signal?.aborted || !ownsProjectContext() || bugMutationContextEpoch !== mutationEpoch
+      || !canEditFieldValues() || !canProjectAction('bug:assign')) return false;
+    return api(`/api/v1/bugs/${id}/assignee`, {
+      method: "PATCH",
+      body: { assignee_id: assigneeID },
+    });
+  });
+  if (result === false) return false;
   if (bugMutationContextEpoch !== mutationEpoch) return false;
   if (globalBugAssigneeSaveSequences.get(id) !== sequence) return true;
   if (!ownsProjectContext()) return false;
@@ -13585,6 +14793,45 @@ async function saveGlobalBugAssignee(bugID, nextID) {
   return true;
 }
 
+function syncInlineEditorPermissions() {
+  const canAddSubtask = canProjectAction('task:create');
+  for (const button of elements.taskRows?.querySelectorAll('[data-add-subtask]') || []) {
+    button.hidden = !canAddSubtask;
+    button.disabled = !canAddSubtask;
+    button.style.display = canAddSubtask ? '' : 'none';
+  }
+  if (canEditFieldValues()) return;
+
+  // Invalidate pending cell switches. Text drafts are kept in their disabled inputs.
+  bugTableInlineIntent.version++;
+  taskTitleDetailTransition = null;
+  if (bugTableInlineEdit) bugTableInlineEdit.revoked = true;
+  if (taskTableInlineEdit) taskTableInlineEdit.revoked = true;
+  if (['status', 'priority'].includes(taskTableInlineEdit?.fieldKey)) {
+    const root = taskEditSession?.root;
+    if (root && (!root.isConnected || elements.taskRows?.contains(root))) endTaskEditSession();
+    // Another draft can keep the table mounted. Return just this cell to its normal trigger.
+    if (taskTitleInlineEdit || taskEditSession) {
+      const editor = elements.taskRows?.querySelector('.task-priority-editor, .task-status-editor');
+      const button = editor?.querySelector('.task-priority-current, .task-status-current');
+      if (button) {
+        button.className = 'task-table-inline-editable';
+        button.removeAttribute('aria-haspopup');
+        button.dataset.taskInlineField = taskTableInlineEdit.fieldKey;
+        button.dataset.taskId = String(taskTableInlineEdit.taskID);
+        editor.closest('td')?.classList.remove('is-editing');
+        editor.replaceWith(button);
+      }
+    }
+    taskTableInlineEdit = null;
+  }
+  if (bugTableInlineEdit?.fieldKey === 'platforms') {
+    const editor = elements.bugRows?.querySelector('[data-bug-table-platform-editor]');
+    if (editor) editor.open = false;
+    bugTableInlineEdit = null;
+  }
+}
+
 function beginTaskTitleInlineEdit(taskID) {
   const task = taskForInlineTitleEdit(taskID);
   if (!task) return;
@@ -13592,11 +14839,13 @@ function beginTaskTitleInlineEdit(taskID) {
   taskTitleInlineEdit = { taskID: Number(task.id), value: task.title || "", saving: false };
   renderTasks(state.tasks);
   requestAnimationFrame(() => {
+    if (taskTitleInlineEdit?.taskID !== Number(task.id)) return;
     const input = elements.taskRows?.querySelector(`[data-task-title-inline-input][data-task-id="${task.id}"]`);
     beginTaskEditSession(input, {
       commit: () => saveTaskTitleInlineEdit(input),
       cancel: cancelTaskTitleInlineEdit,
     });
+    if (!canEditFieldValues()) return;
     input?.focus();
     input?.select();
   });
@@ -13610,8 +14859,10 @@ function cancelTaskTitleInlineEdit() {
 }
 
 async function saveTaskTitleInlineEdit(input) {
+  if (!canEditFieldValues()) return false;
   const expectedEditSession = taskEditSession;
   const taskID = Number(input?.dataset.taskId || taskTitleInlineEdit?.taskID);
+  if (!input?.isConnected || taskTitleInlineEdit?.taskID !== taskID) return false;
   const task = taskForInlineTitleEdit(taskID);
   const title = String(input?.value ?? taskTitleInlineEdit?.value ?? "").trim();
   if (!task || !title || taskTitleInlineEdit?.saving) {
@@ -13624,6 +14875,7 @@ async function saveTaskTitleInlineEdit(input) {
     return true;
   }
   const savingEdit = { taskID, value: title, saving: true };
+  const projectRevision = state.projectContextRevision;
   taskTitleInlineEdit = savingEdit;
   input.disabled = true;
   try {
@@ -13631,6 +14883,7 @@ async function saveTaskTitleInlineEdit(input) {
       method: "PATCH",
       body: { title },
     });
+    if (state.projectContextRevision !== projectRevision) return false;
     const updatedTask = Number(result?.task?.id) === taskID
       ? result.task
       : { id: taskID, title };
@@ -13660,6 +14913,10 @@ async function saveTaskTitleInlineEdit(input) {
   } catch (error) {
     if (taskEditSession !== expectedEditSession || taskTitleInlineEdit !== savingEdit || !input?.isConnected) return false;
     taskTitleInlineEdit = { taskID, value: title, saving: false };
+    if (!canEditFieldValues()) {
+      input.dataset.fieldPermissionDisabled = 'locked';
+      return false;
+    }
     input.disabled = false;
     input.focus();
     writeLog(error.message || "任务标题保存失败", true);
@@ -13825,6 +15082,26 @@ function renderTaskTitleCell(task, treeContext = {}) {
     </td>`;
 }
 
+function taskListBadgeColor(name) {
+  const text = String(name || "").trim();
+  if (!text || text === "未指定" || text === "-" || text === "-空-") return "";
+  const option = configuredSystemField("task", "task-list")?.options.find(item => item.label === text);
+  if (option) return fieldColor(option.color);
+  const configured = systemFieldOverride("task-list", "task");
+  const index = configured?.options?.indexOf(text) ?? -1;
+  if (index >= 0 && configured.colors?.[index]) return fieldColor(configured.colors[index]);
+  return typeof bugVersionColor === "function" ? bugVersionColor(text) : "";
+}
+
+function renderTaskListBadge(name) {
+  const text = String(name || "").trim();
+  if (!text || text === "未指定" || text === "-" || text === "-空-") return escapeHTML(text || "未指定");
+  const color = taskListBadgeColor(text);
+  return color
+    ? `<span class="configured-field-badge task-list-field-badge" style="--field-color:${escapeAttribute(color)}">${escapeHTML(text)}</span>`
+    : `<span class="task-list-field-badge">${escapeHTML(text)}</span>`;
+}
+
 function renderTaskTableRow(task, visibleFieldKeys, treeContext = {}) {
   const taskList = state.taskLists.find((item) => Number(item.id) === Number(task.task_list_id));
   const statusOption = taskStatusOption(task.status, task);
@@ -13843,10 +15120,10 @@ function renderTaskTableRow(task, visibleFieldKeys, treeContext = {}) {
       const isEditing = Number(taskTableInlineEdit?.taskID) === Number(task.id) && taskTableInlineEdit?.fieldKey === fieldKey;
       const isEditable = taskTableInlineEditableKeys.has(fieldKey) || definition.editable === true;
       if (isEditing) return `<td class="task-table-inline-cell is-editing" data-task-field-key="${fieldKey}">${renderTaskTableInlineEditor(task, fieldKey, definition)}</td>`;
-      if (!isEditable) return `<td data-task-field-key="${fieldKey}">${memberDisplay || escapeHTML(String(value))}</td>`;
+      if (!isEditable) return `<td data-task-field-key="${fieldKey}" ${fieldKey === "due-at" ? deadlineAttributes("task", task, statusOption?.semantic) : ""}>${memberDisplay || (fieldKey === "task-list" ? renderTaskListBadge(value) : escapeHTML(String(value)))}</td>`;
       if (fieldKey === "start-at" || fieldKey === "due-at" || definition.customField?.type === "date") {
         const dateFieldKey = fieldKey === "start-at" ? "start_date" : fieldKey === "due-at" ? "due_date" : `custom:${definition.customField.id}`;
-        return `<td class="task-table-inline-cell" data-task-field-key="${fieldKey}"><button type="button" class="task-table-inline-editable" data-global-date-trigger data-date-scope="task-table" ${dateFieldKey === "due_date" ? `data-deadline-date="${escapeAttribute(task.due_date || "")}"` : ""} data-date-entity-type="task" data-date-entity-id="${task.id}" data-date-field-key="${escapeAttribute(dateFieldKey)}" aria-label="选择${escapeAttribute(definition.label || "日期")}">${value && value !== "-" && value !== "—" ? escapeHTML(String(value)) : emptyDateIcon()}</button></td>`;
+        return `<td class="task-table-inline-cell" data-task-field-key="${fieldKey}"><button type="button" class="task-table-inline-editable" data-global-date-trigger data-date-scope="task-table" ${dateFieldKey === "due_date" ? deadlineAttributes("task", task, statusOption?.semantic) : ""} data-date-entity-type="task" data-date-entity-id="${task.id}" data-date-field-key="${escapeAttribute(dateFieldKey)}" aria-label="选择${escapeAttribute(definition.label || "日期")}">${value && value !== "-" && value !== "—" ? escapeHTML(String(value)) : emptyDateIcon()}</button></td>`;
       }
       const priority = fieldKey === "priority" ? taskPriorityOption(task.priority) : null;
       const status = fieldKey === "status" ? statusOption : null;
@@ -13854,7 +15131,9 @@ function renderTaskTableRow(task, visibleFieldKeys, treeContext = {}) {
         ? `<span class="task-priority-badge priority-${priority.tone}" style="--field-color:${priority.color || ''}">${escapeHTML(priority.label)}</span>`
         : status
           ? `<span class="task-status-badge status-${status.tone}" style="--field-color:${status.color || ''}">${escapeHTML(status.label)}</span>`
-          : escapeHTML(String(value)));
+          : fieldKey === "task-list"
+            ? renderTaskListBadge(value)
+            : escapeHTML(String(value)));
       return `<td class="task-table-inline-cell" data-task-field-key="${fieldKey}"><button type="button" class="task-table-inline-editable" data-task-inline-field="${fieldKey}" data-task-id="${task.id}">${display}</button></td>`;
     })
     .join("");
@@ -13884,7 +15163,10 @@ function renderTaskAssignableListOptions(currentID) {
   const historical = selectedID && !lists.some(item => Number(item.id) === selectedID)
     ? `<option value="${selectedID}" selected hidden disabled>${escapeHTML(current?.name || String(selectedID))}</option>`
     : '';
-  return `<option value="0" ${selectedID ? '' : 'selected'}>-空-</option>${historical}${lists.map(item => `<option value="${item.id}" ${selectedID === Number(item.id) ? 'selected' : ''}>${escapeHTML(item.name)}</option>`).join('')}`;
+  return `<option value="0" ${selectedID ? '' : 'selected'}>-空-</option>${historical}${lists.map(item => {
+    const color = taskListBadgeColor(item.name);
+    return `<option value="${item.id}" ${selectedID === Number(item.id) ? 'selected' : ''}${color ? ` style="background-color:${escapeAttribute(color)};color:#fff"` : ''}>${escapeHTML(item.name)}</option>`;
+  }).join('')}`;
 }
 
 function renderTaskTableInlineEditor(task, fieldKey, definition) {
@@ -13893,7 +15175,7 @@ function renderTaskTableInlineEditor(task, fieldKey, definition) {
   if (fieldKey === "start-at" || fieldKey === "due-at") {
     const dateFieldKey = fieldKey === "start-at" ? "start_date" : "due_date";
     const label = dateFieldKey === "start_date" ? "选择开始时间" : "选择截止时间";
-    return `<button class="task-table-inline-editor" type="button" data-global-date-trigger data-date-scope="task-table" ${dateFieldKey === "due_date" ? `data-deadline-date="${escapeAttribute(task.due_date || "")}"` : ""} data-date-entity-type="task" data-date-entity-id="${task.id}" data-date-field-key="${dateFieldKey}" aria-label="${label}">${raw ? escapeHTML(String(raw)) : emptyDateIcon()}</button>`;
+    return `<button class="task-table-inline-editor" type="button" data-global-date-trigger data-date-scope="task-table" ${dateFieldKey === "due_date" ? deadlineAttributes("task", task) : ""} data-date-entity-type="task" data-date-entity-id="${task.id}" data-date-field-key="${dateFieldKey}" aria-label="${label}">${raw ? escapeHTML(String(raw)) : emptyDateIcon()}</button>`;
   }
   if (definition.customField?.type === "date") return `<button class="task-table-inline-editor" type="button" data-global-date-trigger data-date-scope="task-table" data-date-entity-type="task" data-date-entity-id="${task.id}" data-date-field-key="custom:${escapeAttribute(definition.customField.id)}" aria-label="选择${escapeAttribute(definition.label || "自定义日期")}">${raw ? escapeHTML(String(raw)) : emptyDateIcon()}</button>`;
   if (fieldKey === "status") {
@@ -13947,37 +15229,84 @@ function openWorkItemStatusEditor(target, item, anchor) {
   const members = globalAssigneeCandidatesForProject(item.project_id);
   if (assignee && !members.some(member => member.id === assignee)) members.push({id:assignee, name:taskUserDisplayName(assignee)});
   const path = '/api/v1/' + target + 's/' + item.id;
-  openStatusTransition({anchor, options, current, members, assignee, canAssign:canProjectAction(target + ':assign', item.project_id),
-    assigneePicker: globalAssigneePicker, renderAssignee: globalAssigneeIdentityMarkup,
-    async save(body) {
+  const pulseStatusRow = () => {
+    const sel = isTask ? `tr[data-task-id="${item.id}"] .task-status-badge, tr[data-task-id="${item.id}"] .status-pill` : `tr[data-bug-id="${item.id}"] .status-pill`;
+    const pill = document.querySelector(sel);
+    if (pill) {
+      pill.classList.remove('is-d3m-pill-pulse');
+      void pill.offsetWidth;
+      pill.classList.add('is-d3m-pill-pulse');
+      setTimeout(() => pill.classList.remove('is-d3m-pill-pulse'), 520);
+    }
+  };
+  const applyStatusChange = async (body, isAssignmentCurrent) => {
+    assertCurrent();
+    if ('assignee_id' in body && !canProjectAction(target + ':assign', item.project_id)) throw new Error('没有分配负责人的权限');
+    if (isTask) {
+      const endpoint = body.status?.startsWith('group:') && !('assignee_id' in body) ? '/status' : '/fields';
+      const result = await api(path + endpoint, {method:'PATCH', body});
       assertCurrent();
-      if ('assignee_id' in body && !canProjectAction(target + ':assign', item.project_id)) throw new Error('没有分配负责人的权限');
-      if (isTask) {
-        const endpoint = body.status?.startsWith('group:') && !('assignee_id' in body) ? '/status' : '/fields';
-        const result = await api(path + endpoint, {method:'PATCH', body});
-        assertCurrent();
-        boardStatusRevision.task++;
-        if (body.status) state.taskBoard = legacyBoardColumnsAfterMove('task', state.taskBoard, result.task, result.task.status);
-        mergeTaskIntoWorkspace(result.task);
-        if (body.status?.startsWith('group:')) revealTaskStatusGroup(result.task);
-        renderTasks(state.tasks);
-        if (Number(state.taskDetail?.task?.id) === Number(item.id)) renderTaskDetailDrawer();
-      } else {
-        const result = await enqueueBugMutation(item.id, () => {
-          assertCurrent();
-          return api(path + '/status', {method:'PATCH', body});
-        });
-        assertCurrent();
-        boardStatusRevision.bug++;
-        if (body.status) state.bugBoard = legacyBoardColumnsAfterMove('bug', state.bugBoard, result.bug, result.bug.status);
-        bugListWorkspace.reveal(result.bug);
-        commitBugListWrite(state.bugs.map(bug => Number(bug.id) === Number(item.id) ? {...bug,...result.bug} : bug));
-        renderBugs(state.bugs);
-        if (Number(state.bugDetail?.bug?.id) === Number(item.id)) {
-          state.bugDetail.bug = {...state.bugDetail.bug, ...result.bug};
-          renderBugDetailDrawer();
+      boardStatusRevision.task++;
+      if (body.status) state.taskBoard = legacyBoardColumnsAfterMove('task', state.taskBoard, result.task, result.task.status);
+      mergeTaskIntoWorkspace(result.task);
+      if (body.status?.startsWith('group:')) revealTaskStatusGroup(result.task);
+      renderTasks(state.tasks);
+      if (Number(state.taskDetail?.task?.id) === Number(item.id)) renderTaskDetailDrawer();
+      return true;
+    }
+    const result = await enqueueBugMutation(item.id, () => {
+      assertCurrent();
+      // A queued status edit can outlive the grant used to pick its owner.
+      if ('assignee_id' in body && (!isAssignmentCurrent() || !canProjectAction('bug:assign', item.project_id))) {
+        if (!body.status) return null;
+        return api(path + '/status', {method:'PATCH', body: {status: body.status}});
+      }
+      return api(path + '/status', {method:'PATCH', body});
+    });
+    assertCurrent();
+    if (!result) return false;
+    boardStatusRevision.bug++;
+    if (body.status) state.bugBoard = legacyBoardColumnsAfterMove('bug', state.bugBoard, result.bug, result.bug.status);
+    bugListWorkspace.reveal(result.bug);
+    commitBugListWrite(state.bugs.map(bug => Number(bug.id) === Number(item.id) ? {...bug,...result.bug} : bug));
+    renderBugs(state.bugs);
+    if (Number(state.bugDetail?.bug?.id) === Number(item.id)) {
+      state.bugDetail.bug = {...state.bugDetail.bug, ...result.bug};
+      renderBugDetailDrawer();
+    }
+    return true;
+  };
+  openStatusTransition({anchor, options, current, members, assignee,
+    readPermissions: () => ({
+      editable: context.isCurrent() && token === state.token && canEditFieldValues(item.project_id),
+      canAssign: canProjectAction(target + ':assign', item.project_id),
+    }),
+    assigneePicker: globalAssigneePicker, renderAssignee: globalAssigneeIdentityMarkup,
+    async save(body, isAssignmentCurrent, meta = {}) {
+      const ok = await applyStatusChange(body, isAssignmentCurrent);
+      if (!ok) return false;
+      if (body.status) {
+        pulseStatusRow();
+        if (!meta?.hasComment && !('assignee_id' in body)) {
+          const code = isTask ? String(item.id) : String(bugDetailDisplayNumber(item));
+          const nextOpt = options.find(o => o.value === body.status);
+          const prevOpt = options.find(o => o.value === current);
+          showAppToast(`已将 #${code} 状态更新为「${nextOpt?.label || body.status}」`, 'success', {
+            actionLabel: '撤销',
+            duration: 4000,
+            onAction: async () => {
+              try {
+                await applyStatusChange({ status: current }, () => false);
+                pulseStatusRow();
+                showAppToast(`已撤销，#${code} 已恢复至「${prevOpt?.label || current}」`);
+              } catch (err) {
+                showAppToast(err?.message || '撤销状态失败', true);
+              }
+            },
+          });
         }
       }
+      return true;
     },
     async postComment(content) {
       assertCurrent();
@@ -14060,10 +15389,12 @@ async function saveTaskTableInlineEdit(input) {
     return true;
   }
   const savingEdit = { ...taskTableInlineEdit, saving: true };
+  const projectRevision = state.projectContextRevision;
   taskTableInlineEdit = savingEdit;
   input.disabled = true;
   try {
     const result = await api(`/api/v1/tasks/${taskID}/${String(payload.status || "").startsWith("group:") ? "status" : "fields"}`, { method: "PATCH", body: payload });
+    if (state.projectContextRevision !== projectRevision) return false;
     const updatedTask = Number(result?.task?.id) === taskID
       ? result.task
       : { id: taskID, ...payload };
@@ -14103,6 +15434,10 @@ async function saveTaskTableInlineEdit(input) {
   } catch (error) {
     if (taskEditSession !== expectedEditSession || taskTableInlineEdit !== savingEdit || !input.isConnected) return false;
     taskTableInlineEdit = { ...taskTableInlineEdit, saving: false };
+    if (!canEditFieldValues()) {
+      input.dataset.fieldPermissionDisabled = 'locked';
+      return false;
+    }
     input.disabled = false;
     input.focus();
     writeLog(error.message || "任务字段保存失败", true);
@@ -14173,6 +15508,7 @@ function renderTaskCenterParentRows(parentTaskID, isExpanded) {
   const currentLabel = treeToggle.getAttribute("aria-label") || "子任务";
   treeToggle.setAttribute("aria-expanded", String(isExpanded));
   treeToggle.setAttribute("aria-label", `${isExpanded ? "收起" : "展开"}${currentLabel.replace(/^(?:展开|收起)/, "")}`);
+  lastRenderedTaskTableSignature = "";
   taskBulkController.syncTable(elements.taskTable);
   synchronizeBugTableRowLineExtensions(parentRow.closest("table"));
   return true;
@@ -14243,16 +15579,26 @@ async function toggleTaskCenterParent(parentTaskID) {
   return true;
 }
 
+let lastRenderedTaskTableSignature = "";
+let lastRenderedTaskHeadHTML = "";
+const trackedTableWrapScroll = new WeakMap();
+function trackTableWrapScroll(container) {
+  if (!container || trackedTableWrapScroll.has(container) || typeof container.addEventListener !== "function") return;
+  const stateObj = { left: 0, top: 0 };
+  trackedTableWrapScroll.set(container, stateObj);
+  container.addEventListener("scroll", () => {
+    stateObj.left = container.scrollLeft;
+    stateObj.top = container.scrollTop;
+  }, { passive: true });
+}
 function renderTaskTable(hierarchy) {
-  if (!elements.taskTableHead || !elements.taskRows) return;
-  const scrollContainer = elements.taskTable?.closest('.table-wrap');
-  const scrollPosition = scrollContainer ? {left:scrollContainer.scrollLeft, top:scrollContainer.scrollTop} : null;
+  if (!elements.taskTableHead || !elements.taskRows) return false;
   const visibleFieldKeys = getTaskFieldOrder().filter((fieldKey) => taskFieldVisibility.has(fieldKey));
   const nodesByTaskID = new Map(
     hierarchy.map((node) => [normalizeTaskCenterID(node?.task?.id), node]),
   );
   const taskGroups = groupTasksByTaskCenterMode(hierarchy.map((node) => node.task));
-  elements.taskTableHead.innerHTML = `
+  const nextHeadHTML = `
     <tr>
       ${taskTableColumnOrder(visibleFieldKeys)
         .map((fieldKey) => {
@@ -14263,7 +15609,7 @@ function renderTaskTable(hierarchy) {
         .join("")}
     </tr>
   `;
-  elements.taskRows.innerHTML =
+  const nextRowsHTML =
     renderTaskGroupRows(
       taskGroups,
       visibleFieldKeys,
@@ -14273,13 +15619,44 @@ function renderTaskTable(hierarchy) {
       },
       escapeHTML,
     ) || emptyRow(visibleFieldKeys.length + 1, "暂无任务");
+  const canCheckCache = typeof lastRenderedTaskTableSignature !== "undefined" && typeof canEditFieldValues === "function" && typeof canProjectAction === "function";
+  const permSignature = canCheckCache
+    ? `${canEditFieldValues() ? 1 : 0}:${canProjectAction("task:assign") ? 1 : 0}:${canProjectAction("policy:deadline") ? 1 : 0}:${canProjectAction("task:create") ? 1 : 0}`
+    : "";
+  const tableSignature = canCheckCache ? `${permSignature}\0${nextHeadHTML}\0${nextRowsHTML}` : "";
+  if (canCheckCache && elements.taskRows.childElementCount > 0 && lastRenderedTaskTableSignature === tableSignature) {
+    if (typeof taskBulkController !== "undefined") taskBulkController.syncTable(elements.taskTable);
+    initializeGlobalColumnResizers(elements.taskTable, { reuse: true });
+    return false;
+  }
+  const scrollContainer = elements.taskTable?.closest('.table-wrap');
+  let scrollPosition = null;
+  if (scrollContainer) {
+    if (typeof trackedTableWrapScroll !== "undefined") {
+      if (!trackedTableWrapScroll.has(scrollContainer)) trackTableWrapScroll(scrollContainer);
+      const tracked = trackedTableWrapScroll.get(scrollContainer);
+      scrollPosition = tracked ? { left: tracked.left, top: tracked.top } : null;
+    } else {
+      scrollPosition = { left: scrollContainer.scrollLeft, top: scrollContainer.scrollTop };
+    }
+  }
+  const canKeepTaskHead = typeof lastRenderedTaskHeadHTML !== "undefined"
+    && elements.taskTableHead.childElementCount > 0
+    && lastRenderedTaskHeadHTML === nextHeadHTML;
+  if (!canKeepTaskHead) {
+    elements.taskTableHead.innerHTML = nextHeadHTML;
+    if (typeof lastRenderedTaskHeadHTML !== "undefined") lastRenderedTaskHeadHTML = nextHeadHTML;
+  }
+  elements.taskRows.innerHTML = nextRowsHTML;
+  if (typeof lastRenderedTaskTableSignature !== "undefined") lastRenderedTaskTableSignature = tableSignature;
   if (typeof taskBulkController !== "undefined") taskBulkController.syncTable(elements.taskTable);
   renderTaskQuickCreateRow(visibleFieldKeys);
   initializeGlobalColumnResizers(elements.taskTable);
-  if (scrollPosition) {
+  if (scrollPosition && (scrollPosition.left || scrollPosition.top)) {
     scrollContainer.scrollLeft = scrollPosition.left;
     scrollContainer.scrollTop = scrollPosition.top;
   }
+  return true;
 }
 
 function globalColumnKeyForHeader(header, index) {
@@ -14332,18 +15709,31 @@ function synchronizeBugTableRowLineExtensions(table) {
   const horizontalScrollbarHeight = Math.max(0, tableWrap.offsetHeight - tableWrap.clientHeight - borderHeight);
   // No continuation is visible when the table already fills (or overflows) its wrapper.
   // Read all visible continuation geometry before creating nodes or changing styles.
-  const rowMeasurements = extensionWidth > 0 ? $$("tbody > tr", table).map(row => {
+  // Case rows extend their last cell so its hover transition and hit area stay continuous.
+  const caseRows = table.tBodies?.[0]?.id === "caseLibraryRows" ? table.tBodies[0] : null;
+  let cachedRegularBorder = null;
+  let cachedGroupBorder = null;
+  const rowMeasurements = extensionWidth > 0 && !caseRows ? $$("tbody > tr", table).map(row => {
     const rect = row.getBoundingClientRect();
-    const style = row.lastElementChild ? getComputedStyle(row.lastElementChild) : null;
+    const groupHeading = row.matches(".task-group-heading-row, .bug-group-row");
+    let border = groupHeading ? cachedGroupBorder : cachedRegularBorder;
+    if (border === null) {
+      const style = row.lastElementChild ? getComputedStyle(row.lastElementChild) : null;
+      border = style ? `${style.borderBottomWidth} ${style.borderBottomStyle} ${style.borderBottomColor}` : "";
+      if (groupHeading) cachedGroupBorder = border;
+      else cachedRegularBorder = border;
+    }
     return {
       top: Math.max(0, rect.top - tableRect.top),
       bottom: Math.min(rect.bottom - tableRect.top, tableRect.height),
-      groupHeading: row.matches(".task-group-heading-row, .bug-group-row"),
-      background: row.matches(":hover") && style ? style.backgroundColor : "transparent",
-      border: style ? `${style.borderBottomWidth} ${style.borderBottomStyle} ${style.borderBottomColor}` : "",
+      groupHeading,
+      hovered: !groupHeading && row.matches(":hover"),
+      selected: !groupHeading && row.matches(".is-bulk-selected"),
+      border,
     };
   }) : [];
 
+  if (caseRows) caseRows.style.setProperty("--case-row-extra-width", `${extensionWidth}px`);
   let layer = $(".bug-table-row-line-extensions", tableWrap);
   if (!layer) {
     layer = document.createElement("div");
@@ -14362,13 +15752,16 @@ function synchronizeBugTableRowLineExtensions(table) {
   layer.style.top = `${extensionTop}px`;
   layer.style.height = `${tableRect.height}px`;
   layer.style.bottom = "auto";
-  const lines = rowMeasurements.map(({top, bottom, groupHeading, background, border}) => {
+  const lines = rowMeasurements.map(({top, bottom, groupHeading, hovered, selected, border}) => {
     const line = document.createElement("span");
-    if (groupHeading) line.className = "group-heading-extension";
+    const classes = [];
+    if (groupHeading) classes.push("group-heading-extension");
+    if (hovered) classes.push("is-hover");
+    if (selected) classes.push("is-bulk-selected");
+    if (classes.length) line.className = classes.join(" ");
     line.style.top = `${top}px`;
     line.style.height = `${Math.max(0, bottom - top)}px`;
     line.style.boxSizing = "border-box";
-    line.style.backgroundColor = background;
     if (border) line.style.borderBottom = border;
     return line;
   });
@@ -14377,11 +15770,14 @@ function synchronizeBugTableRowLineExtensions(table) {
   if (!["bugTable", "taskTable"].includes(table.id) && !["projects", "ai-generated-cases"].includes(table.dataset.globalColumnResizeTable)) return;
   // Reserve native horizontal-scrollbar space in short flex-based tables.
   // Otherwise the scrollbar consumes row height and triggers vertical overflow.
-  tableWrap.style.height = `${Math.ceil(tableRect.height + horizontalScrollbarHeight + borderHeight)}px`;
+  const nextHeight = `${Math.ceil(tableRect.height + horizontalScrollbarHeight + borderHeight)}px`;
+  if (tableWrap.style.height !== nextHeight) tableWrap.style.height = nextHeight;
   // Only actual rows exceeding the available viewport warrant vertical scrolling.
   const availableHeight = Math.max(0, window.innerHeight - wrapRect.top - 16);
-  tableWrap.style.maxHeight = `${availableHeight}px`;
-  tableWrap.style.overflowY = table.dataset.globalColumnResizeTable === "ai-generated-cases" || tableRect.height + horizontalScrollbarHeight > availableHeight ? "auto" : "hidden";
+  const nextMaxHeight = `${availableHeight}px`;
+  if (tableWrap.style.maxHeight !== nextMaxHeight) tableWrap.style.maxHeight = nextMaxHeight;
+  const nextOverflowY = table.dataset.globalColumnResizeTable === "ai-generated-cases" || tableRect.height + horizontalScrollbarHeight > availableHeight ? "auto" : "hidden";
+  if (tableWrap.style.overflowY !== nextOverflowY) tableWrap.style.overflowY = nextOverflowY;
 }
 
 function setBugTableRowExtensionHover(row) {
@@ -14390,11 +15786,15 @@ function setBugTableRowExtensionHover(row) {
   if (!layer) return;
   const rows = $$("tbody > tr", table);
   const hoverIndex = row && !row.classList.contains("bug-group-row") ? rows.indexOf(row) : -1;
-  [...layer.children].forEach((span, index) => span.classList.toggle("is-hover", index === hoverIndex));
+  [...layer.children].forEach((span, index) => {
+    span.style.backgroundColor = "";
+    span.classList.toggle("is-hover", index === hoverIndex);
+  });
 }
 
 function synchronizeGlobalColumnResizeTableWidth(table, headers, widths) {
   if (!table) return;
+  const premeasuredAvailableWidth = arguments.length > 3 ? arguments[3] : null;
   const tableHeaders = headers || $$("thead th", table);
   const colgroupColumns = $$("colgroup > col", table);
   let totalWidth = tableHeaders.reduce((total, header, index) => {
@@ -14405,25 +15805,38 @@ function synchronizeGlobalColumnResizeTableWidth(table, headers, widths) {
       return total;
     }
     const columnKey = globalColumnKeyForHeader(header, index);
+    // Refit and live resizing may receive a saved layout from before action buttons were added.
+    const minimum = Number(header.dataset.globalColumnMinWidth);
+    if (minimum && widths.get(columnKey) < minimum) {
+      widths.set(columnKey, minimum);
+      header.style.width = `${minimum}px`;
+    }
     const width = Math.max(globalColumnResizeMinWidth, Number(widths?.get(columnKey)) || 0);
     if (colgroupColumns.length === tableHeaders.length) {
       colgroupColumns[index].style.width = `${width}px`;
     }
     return total + width;
   }, 0);
-  // Consume unused space in the final task column before introducing overflow.
-  // Keep saved widths intact so narrowing earlier columns restores that space.
-  if (table.id === "taskTable") {
-    const lastHeader = tableHeaders.filter((header) => !header.hidden).at(-1);
-    const availableWidth = table.closest(".table-wrap")?.clientWidth || 0;
-    if (lastHeader && availableWidth) {
-      const lastIndex = tableHeaders.indexOf(lastHeader);
-      const lastKey = globalColumnKeyForHeader(lastHeader, lastIndex);
-      const savedWidth = Math.max(globalColumnResizeMinWidth, Number(widths?.get(lastKey)) || 0);
-      const minimumWidth = Math.max(globalColumnResizeMinWidth, 120);
+  // Borrow space only for display. Keep the preferred width for a wider window.
+  // The remark column can be reordered or followed by execution fields.
+  const tableKey = table.dataset?.globalColumnResizeTable;
+  const isCaseLibrary = tableKey === 'case-library' || tableKey?.startsWith('case-library:');
+  if (table.id === "taskTable" || isCaseLibrary) {
+    const flexibleHeader = isCaseLibrary
+      ? tableHeaders.find(header => !header.hidden && header.dataset.globalColumnKey === 'remark')
+      : tableHeaders.filter(header => !header.hidden).at(-1);
+    const availableWidth = Number.isFinite(premeasuredAvailableWidth) && premeasuredAvailableWidth > 0
+      ? premeasuredAvailableWidth
+      : (table.closest(".table-wrap")?.clientWidth || 0);
+    if (flexibleHeader && availableWidth) {
+      const index = tableHeaders.indexOf(flexibleHeader);
+      const key = globalColumnKeyForHeader(flexibleHeader, index);
+      const savedWidth = Math.max(globalColumnResizeMinWidth, Number(widths?.get(key)) || 0);
+      const remarkMinimum = table.dataset?.hasCaseRemarks === 'false' ? 88 : 160;
+      const minimumWidth = isCaseLibrary ? Math.max(remarkMinimum, widths.get('remark-min') || 0) : 120;
       const reduction = Math.min(Math.max(0, totalWidth - availableWidth), Math.max(0, savedWidth - minimumWidth));
-      lastHeader.style.width = `${savedWidth - reduction}px`;
-      if (colgroupColumns.length === tableHeaders.length) colgroupColumns[lastIndex].style.width = `${savedWidth - reduction}px`;
+      flexibleHeader.style.width = `${savedWidth - reduction}px`;
+      if (colgroupColumns.length === tableHeaders.length) colgroupColumns[index].style.width = flexibleHeader.style.width;
       totalWidth -= reduction;
     }
   }
@@ -14476,7 +15889,10 @@ function initializeGlobalColumnResizers(root = document, { reuse = false } = {})
     cache.delete(table);
     table.style.width = "";
 
-    const widths = globalColumnWidthsForTable(tableKey);
+    const isCaseLibrary = tableKey === 'case-library' || tableKey.startsWith('case-library:');
+    const savedWidths = globalColumnWidthsForTable(tableKey);
+    // A measurement belongs to this render, not to the user's saved layout.
+    const widths = new Map(savedWidths);
     const colgroupColumns = $$("colgroup > col", table);
     // An empty review row spans every column; measuring it can over-allocate
     // the checkbox column. Seed a fitting layout only before user widths exist.
@@ -14486,10 +15902,15 @@ function initializeGlobalColumnResizers(root = document, { reuse = false } = {})
     }
     headers.forEach((header, index) => {
       const columnKey = globalColumnKeyForHeader(header, index);
+      const minimum = Number(header.dataset.globalColumnMinWidth);
+      if (minimum) widths.set(columnKey, Math.max(minimum, widths.get(columnKey) || 0));
       const savedWidth = widths.get(columnKey);
       header.dataset.globalColumnKey = columnKey;
       $$(".global-column-resize-handle", header).forEach((handle) => handle.remove());
-      if (!Number.isFinite(savedWidth)) {
+      if (isCaseLibrary && Number.isFinite(savedWidth)) {
+        // Reserve this tab's saved columns before measuring its remaining fields.
+        header.style.width = `${savedWidth}px`;
+      } else if (!Number.isFinite(savedWidth)) {
         header.style.width = "";
         if (colgroupColumns.length === headers.length) {
           colgroupColumns[index].style.width = "";
@@ -14510,16 +15931,23 @@ function initializeGlobalColumnResizers(root = document, { reuse = false } = {})
         const columnKey = globalColumnKeyForHeader(header, index);
         if (excludedColumns.has(columnKey)) return;
         let maxNeeded = 0;
+        let colPadX = null;
+        const seenBadges = new Set();
         for (const row of rows) {
           if (row.cells.length !== headers.length) continue;
           const cell = row.cells[index];
           if (!cell) continue;
           const badge = cell.querySelector(badgeSelector);
           if (!badge) continue;
-          const cellStyle = getComputedStyle(cell);
-          const padX = (parseFloat(cellStyle.paddingLeft) || 0) + (parseFloat(cellStyle.paddingRight) || 0);
+          const badgeSig = `${badge.className}\0${badge.textContent}`;
+          if (seenBadges.has(badgeSig)) continue;
+          seenBadges.add(badgeSig);
+          if (colPadX === null) {
+            const cellStyle = getComputedStyle(cell);
+            colPadX = (parseFloat(cellStyle.paddingLeft) || 0) + (parseFloat(cellStyle.paddingRight) || 0);
+          }
           const badgeWidth = Math.max(badge.scrollWidth || 0, Math.ceil(badge.getBoundingClientRect().width || 0));
-          if (badgeWidth > 0) maxNeeded = Math.max(maxNeeded, Math.ceil(badgeWidth + padX + 8));
+          if (badgeWidth > 0) maxNeeded = Math.max(maxNeeded, Math.ceil(badgeWidth + colPadX + 8));
         }
         if (maxNeeded > 0) badgeAutoFitWidths.set(columnKey, Math.min(260, maxNeeded));
       });
@@ -14542,11 +15970,82 @@ function initializeGlobalColumnResizers(root = document, { reuse = false } = {})
     });
 
     const visibleHeaders = headers.filter((header) => !header.hidden);
-    // Remove scrollbar/rounding drift from previously measured full-width layouts.
     const availableWidth = table.closest(".table-wrap")?.clientWidth || 0;
+    // Normalize pre-v261 persisted widths whose fixed trailing action/checkbox column
+    // was saved oversized or left an empty corridor to the right of the table.
+    const trailingCompactTargets = {
+      "case-review-v3": 114,
+      "projects": 114,
+      "system-users": 114,
+      "enterprise-users": 114,
+      "system-members": 80,
+      "permission-list": 108,
+      "notification-approval": 116,
+      "project-approvals": 114,
+      "project-groups": 80,
+      "test-cases": 114,
+      "test-runs": 152,
+      "test-run-results": 96,
+    };
+    const trailingTargetWidth = trailingCompactTargets[tableKey];
+    const trailingStorageKey = trailingTargetWidth && typeof globalColumnWidthsStorageKey === "function"
+      ? globalColumnWidthsStorageKey(tableKey)
+      : "";
+    const trailingSyncKey = trailingStorageKey ? `global-table-trailing-sync:v1:${trailingStorageKey}` : "";
+    if (trailingTargetWidth && trailingSyncKey && availableWidth > 0 && typeof localStorage !== "undefined") {
+      let trailingSynced = true;
+      try {
+        trailingSynced = localStorage.getItem(trailingSyncKey) === "1";
+      } catch {
+        trailingSynced = true;
+      }
+      if (!trailingSynced) {
+        if (savedWidths.size > 0 && visibleHeaders.length > 0) {
+          const trailingHeader = visibleHeaders.at(-1);
+          const trailingKey = trailingHeader?.dataset.globalColumnKey;
+          const currentTrailing = trailingKey ? widths.get(trailingKey) : 0;
+          let trailingNormalized = false;
+          if (trailingKey && currentTrailing > trailingTargetWidth) {
+            widths.set(trailingKey, trailingTargetWidth);
+            trailingHeader.style.width = `${trailingTargetWidth}px`;
+            trailingNormalized = true;
+          }
+          const syncedTotal = visibleHeaders.reduce((sum, header) => sum + (widths.get(header.dataset.globalColumnKey) || 0), 0);
+          const shortfall = availableWidth - syncedTotal;
+          if (shortfall > 0 && visibleHeaders.length > 1) {
+            const nonTrailing = visibleHeaders.slice(0, -1);
+            const recipient = nonTrailing.reduce(
+              (best, header) => (!best || (widths.get(header.dataset.globalColumnKey) || 0) > (widths.get(best.dataset.globalColumnKey) || 0) ? header : best),
+              null,
+            );
+            if (recipient) {
+              const recipientKey = recipient.dataset.globalColumnKey;
+              const nextWidth = Math.max(globalColumnResizeMinWidth, (widths.get(recipientKey) || 0) + shortfall);
+              widths.set(recipientKey, nextWidth);
+              recipient.style.width = `${nextWidth}px`;
+              trailingNormalized = true;
+            }
+          }
+          if (trailingNormalized) {
+            visibleHeaders.forEach((header) => {
+              const key = header.dataset.globalColumnKey;
+              const nextWidth = widths.get(key);
+              if (key && Number.isFinite(nextWidth)) savedWidths.set(key, nextWidth);
+            });
+            if (typeof saveGlobalColumnWidths === "function") saveGlobalColumnWidths(tableKey);
+          }
+        }
+        try {
+          localStorage.setItem(trailingSyncKey, "1");
+        } catch {
+          // Storage failure must not interrupt table layout.
+        }
+      }
+    }
+    // Remove scrollbar/rounding drift from previously measured full-width layouts.
     const measuredTotal = visibleHeaders.reduce((sum, header) => sum + (widths.get(header.dataset.globalColumnKey) || 0), 0);
     const excess = measuredTotal - availableWidth;
-    if (tableKey !== 'case-library' && !tableKey.startsWith('case-library:') && availableWidth && excess > 0 && excess <= 32) {
+    if (!isCaseLibrary && availableWidth && excess > 0 && excess <= 32) {
       const flexible = visibleHeaders.reduce((best, header) => !best || widths.get(header.dataset.globalColumnKey) > widths.get(best.dataset.globalColumnKey) ? header : best, null);
       if (flexible) {
         const key = flexible.dataset.globalColumnKey;
@@ -14577,7 +16076,7 @@ function initializeGlobalColumnResizers(root = document, { reuse = false } = {})
       handle.setAttribute("aria-label", `调整${lastHeader.textContent.trim()}列宽；使用左右方向键调整`);
       lastHeader.append(handle);
     }
-    synchronizeGlobalColumnResizeTableWidth(table, headers, widths);
+    synchronizeGlobalColumnResizeTableWidth(table, headers, widths, availableWidth);
     ensureGlobalColumnResizeGuide(table);
     cache.set(table, { tableKey, width: wrapper?.clientWidth, viewportHeight: window.innerHeight, headers });
   });
@@ -14596,7 +16095,11 @@ function refitGlobalColumnResizers() {
     if (table.getBoundingClientRect().width <= 0) return;
 
     const widths = globalColumnWidthsForTable(tableKey);
-    // Viewport changes must not rewrite user column widths. The wrapper scrolls.
+    if (headers.some((header, index) => !header.hidden && !widths.has(globalColumnKeyForHeader(header, index)))) {
+      initializeGlobalColumnResizers(table, { reuse: true });
+      return;
+    }
+    // Reapply preferred widths before fitting to the current viewport.
     headers.forEach((header, index) => {
       if (header.hidden) return;
       const key = globalColumnKeyForHeader(header, index);
@@ -14615,6 +16118,17 @@ on(window, "resize", () => {
   }, 300);
 });
 
+// Freeze the table's visible widths only on its first deliberate adjustment.
+function captureCaseLibraryWidths(tableKey, headers, widths, columnKey) {
+  const isCaseLibrary = tableKey === 'case-library' || tableKey.startsWith('case-library:');
+  // A direct resize of remarks takes priority until another column is adjusted.
+  if (isCaseLibrary && columnKey !== 'remark') widths.delete('remark-min');
+  for (const header of headers) {
+    const key = header.dataset.globalColumnKey;
+    if (!header.hidden && key && !widths.has(key)) widths.set(key, Math.round(header.getBoundingClientRect().width));
+  }
+}
+
 function adjustGlobalColumnResizeWithKeyboard(event, handle) {
   if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
   const header = handle.closest("th");
@@ -14627,10 +16141,8 @@ function adjustGlobalColumnResizeWithKeyboard(event, handle) {
 
   event.preventDefault();
   const widths = globalColumnWidthsForTable(tableKey);
-  const currentWidth = Math.max(
-    globalColumnResizeMinWidth,
-    widths.get(columnKey) || Math.round(resizedHeader.getBoundingClientRect().width),
-  );
+  captureCaseLibraryWidths(tableKey, headers, widths, columnKey);
+  const currentWidth = columnResizeStartWidth(resizedHeader, widths.get(columnKey));
   const increment = event.shiftKey
     ? globalColumnResizeKeyboardLargeStep
     : globalColumnResizeKeyboardStep;
@@ -14640,8 +16152,19 @@ function adjustGlobalColumnResizeWithKeyboard(event, handle) {
   );
   resizedHeader.style.width = `${width}px`;
   widths.set(columnKey, width);
+  if (isCaseRemarkHeader(resizedHeader)) widths.set('remark-min', width);
   synchronizeGlobalColumnResizeTableWidth(table, headers, widths);
   saveGlobalColumnWidths(tableKey);
+}
+
+function isCaseRemarkHeader(header) {
+  return header.dataset.globalColumnKey === 'remark' && header.hasAttribute('data-case-column');
+}
+
+function columnResizeStartWidth(header, preferredWidth) {
+  // Start at the visible edge even when the remark is temporarily narrower.
+  const useRenderedWidth = !preferredWidth || isCaseRemarkHeader(header);
+  return Math.max(globalColumnResizeMinWidth, Number(header.dataset.globalColumnMinWidth) || 0, useRenderedWidth ? Math.round(header.getBoundingClientRect().width) : preferredWidth);
 }
 
 function startGlobalColumnResize(event, handle) {
@@ -14658,11 +16181,7 @@ function startGlobalColumnResize(event, handle) {
 
   event.preventDefault();
   event.stopPropagation();
-  const startWidth = Math.max(
-    globalColumnResizeMinWidth,
-    widths.get(columnKey) || Math.round(resizedHeader.getBoundingClientRect().width),
-  );
-  widths.set(columnKey, startWidth);
+  const startWidth = columnResizeStartWidth(resizedHeader, widths.get(columnKey));
   activeGlobalColumnResize = {
     header: resizedHeader,
     table,
@@ -14688,6 +16207,8 @@ function updateGlobalColumnResize(event) {
     return;
   }
   if (!activeGlobalColumnResize.isDragging) {
+    const { table, tableKey, widths, columnKey } = activeGlobalColumnResize;
+    captureCaseLibraryWidths(tableKey, $$("thead th", table), widths, columnKey);
     activeGlobalColumnResize.isDragging = true;
     activeGlobalColumnResize.handle.classList.add("is-dragging");
     activeGlobalColumnResize.guide.classList.add("is-visible");
@@ -14699,6 +16220,7 @@ function updateGlobalColumnResize(event) {
   );
   activeGlobalColumnResize.header.style.width = `${width}px`;
   activeGlobalColumnResize.widths.set(activeGlobalColumnResize.columnKey, width);
+  if (isCaseRemarkHeader(activeGlobalColumnResize.header)) activeGlobalColumnResize.widths.set('remark-min', width);
   synchronizeGlobalColumnResizeTableWidth(
     activeGlobalColumnResize.table,
     $$("thead th", activeGlobalColumnResize.table),
@@ -14719,6 +16241,7 @@ function finishGlobalColumnResize(event) {
   }
   handle.classList.remove("is-dragging");
   guide.classList.remove("is-visible");
+  guide.style.left = "";
   document.body.classList.remove("is-global-column-resizing");
   activeGlobalColumnResize = null;
   if (isDragging) saveGlobalColumnWidths(tableKey);
@@ -15119,11 +16642,11 @@ function renderTasks(tasks) {
   );
   const defaultStatusOrder = state.taskCenterFilter === 'all' && !state.taskCenterTaskListID && state.taskSortMode === 'manual';
   const sortRootsByStatus = defaultStatusOrder || state.taskSortMode === 'status:asc' || state.taskSortMode === 'status:desc';
-  // In board mode, a matching descendant is represented by its project root,
-  // even when a navigation or status filter excludes the parent itself.
-  const hierarchyItems = workDisplayModes.task === 'board'
+  // A parent in another list must not reappear as a selectable row (or a
+  // foreign group heading) after just one branch of the tree has moved.
+  const hierarchyItems = filterTasksBySelectedTaskList(workDisplayModes.task === 'board'
     ? tasks.filter(task => Number(task.project_id) === Number(state.activeProjectId))
-    : taskItems;
+    : taskItems);
   const orderedTasks = sortRootsByStatus ? hierarchyItems : sortTasksByTaskCenterMode(hierarchyItems);
   const hierarchy = buildTaskCenterHierarchy(orderedTasks, matchedTaskIDs, taskCenterVisibleNodes);
   if (sortRootsByStatus) {
@@ -15141,8 +16664,8 @@ function renderTasks(tasks) {
     signature:JSON.stringify([state.taskCenterFilter, state.taskCenterTaskListID, state.taskStatusScope, state.taskFilterConditions, state.taskSortMode, state.taskInlineSearch || '', hierarchy.map(node => node.task.id)]),
     render:() => renderTasks(state.tasks),
   });
-  renderTaskTable(pageHierarchy);
-  syncFieldValuePermissions();
+  const didRewriteTaskTable = renderTaskTable(pageHierarchy);
+  if (didRewriteTaskTable !== false) syncFieldValuePermissions(elements.taskTable);
   if (typeof syncWorkDisplayPane === "function") syncWorkDisplayPane("task", hierarchy);
 }
 
@@ -15474,7 +16997,7 @@ function renderBugFixedFieldCell(key, row, bug, dependencies = {}) {
       ? mediaItems.map(attachment => attachmentMediaKind(attachment) === "video"
         ? `<span class="bug-list-attachment-thumb bug-list-video-thumb" title="${escapeValue(attachment.file_name || '视频')}"><img data-bug-video-thumbnail="${escapeValue(attachment.id)}" alt="视频封面" hidden />${playIcon}<span class="sr-only">视频</span></span>`
         : `<span class="bug-list-attachment-thumb"><span aria-hidden="true">图片</span><img data-bug-attachment-thumbnail="${escapeValue(attachment.id)}" alt="${alt}" hidden /></span>`).join("")
-      : (row.attachments.length ? `<span class="bug-list-file-name">${escapeText(String(row.attachments[0]?.file_name || "附件"))}</span>` : '<span class="bug-list-attachment-empty">-</span>');
+      : (row.attachments.length ? `<span class="bug-list-file-name">${escapeText(String(row.attachments[0]?.file_name || "附件"))}</span>` : '<span class="bug-list-attachment-empty">—</span>');
     const cards = attachmentItems.map((attachment) => {
       const attachmentID = escapeValue(attachment?.id || "");
       const fileName = String(attachment?.file_name || "附件");
@@ -15494,14 +17017,16 @@ function renderBugFixedFieldCell(key, row, bug, dependencies = {}) {
     return cell(`<button class="bug-list-attachment-cell-trigger" type="button" data-bug-attachment-cell-trigger data-bug-id="${bugID}" aria-haspopup="dialog" aria-expanded="${isOpen}" ${isBusy ? 'disabled aria-busy="true"' : ""}><span class="bug-list-attachment-strip">${strip}</span></button>${popover}`, `bug-attachment-summary-cell${isOpen ? " is-attachment-open" : ""}`);
   }
   if (key === "type") {
-    return editable(`<span class="bug-field-badge bug-field-badge--type"${fieldStyle(key,bug.type)} data-value="${escapeValue(row.type)}">${escapeText(fieldLabel(key,bug.type,row.type))}</span>`, "编辑缺陷类型");
+    const typeLabel = fieldLabel(key, bug.type, row.type);
+    const isEmptyType = !bug.type || typeLabel === "-";
+    return editable(`<span class="bug-field-badge bug-field-badge--type"${fieldStyle(key,bug.type)} data-value="${escapeValue(row.type)}">${escapeText(isEmptyType ? "—" : typeLabel)}</span>`, "编辑缺陷类型");
   }
   if (key === "reproducible") {
     return editable(`<span class="bug-field-badge bug-field-badge--reproducible bug-field-badge--${row.reproducible === "是" ? "yes" : "no"}"${fieldStyle(key,String(bug.is_reproducible === true))} data-value="${escapeValue(row.reproducible)}">${escapeText(fieldLabel(key,String(bug.is_reproducible === true),row.reproducible))}</span>`, "编辑是否必现");
   }
   if (key === "platforms") {
     const list = (bug.platforms || []).filter(Boolean);
-    if (!list.length) return editable(`<span class="bug-platform-tags">${escapeText(row.platforms)}</span>`, "编辑缺陷平台");
+    if (!list.length) return editable(`<span class="bug-platform-tags qf-empty-dash">—</span>`, "编辑缺陷平台");
     const joined = list.map(value => fieldLabel(key, value)).join("/");
     return editable(`<span class="bug-platform-tags"><span class="bug-field-badge bug-field-badge--platform"${fieldStyle(key, list[0])} data-value="${escapeValue(list[0])}">${escapeText(joined)}</span></span>`, "编辑缺陷平台");
   }
@@ -15519,9 +17044,10 @@ function renderBugFixedFieldCell(key, row, bug, dependencies = {}) {
     return editable(markup, "编辑发现版本");
   }
   if (key === "start-at" || key === "due-at") {
-    if (!isEditableBug) return cell(escapeText(row[key]));
+    const deadline = key === "due-at" ? deadlineAttributes("bug", bug, dependencies.statusOption?.(bug)?.semantic) : "";
+    if (!isEditableBug) return cell(escapeText(row[key]), "", deadline ? " " + deadline : "");
     const field = key === "due-at" ? "due_date" : "start_date";
-    return cell(`<button class="bug-table-inline-editable" type="button" data-global-date-trigger data-date-scope="bug-table" ${field === "due_date" ? `data-deadline-date="${escapeValue(bug[field] || "")}"` : ""} data-date-entity-type="bug" data-date-entity-id="${bugID}" data-date-field-key="${field}" aria-label="${key === "due-at" ? "选择截止时间" : "选择开始时间"}">${bug[field] ? escapeText(row[key]) : emptyDateIcon()}</button>`, "bug-table-inline-cell");
+    return cell(`<button class="bug-table-inline-editable" type="button" data-global-date-trigger data-date-scope="bug-table" ${deadline} data-date-entity-type="bug" data-date-entity-id="${bugID}" data-date-field-key="${field}" aria-label="${key === "due-at" ? "选择截止时间" : "选择开始时间"}">${bug[field] ? escapeText(row[key]) : emptyDateIcon()}</button>`, "bug-table-inline-cell");
   }
   if (key === "creator") {
     return cell(renderMember?.(row.creator) || escapeText(row.creator || "-"), "bug-table-member-cell");
@@ -15833,7 +17359,10 @@ function bugVersionSelectOptions(bug, projectVersions = state.versions || []) {
   const configuredNames = linked.length ? linked.flatMap(field => field.options || [])
     : config ? activeFieldOptions(config).map(option => option.label)
     : Array.isArray(override?.options) ? override.options : null;
-  const versions = configuredNames === null ? [...projectVersions] : [];
+  // Exclude only the initial schema's demo record from implicit bug options.
+  // Explicitly configured names and previously saved selections still resolve below.
+  const versions = configuredNames === null ? projectVersions.filter(v =>
+    !(v.project_id === 1 && v.id === 1 && v.name === 'v0.1' && v.description === '本地阶段 1')) : [];
   for (const rawName of configuredNames || []) {
     const name = String(rawName).trim();
     if (name && !versions.some(version => version.name === name)) {
@@ -15963,8 +17492,10 @@ function startBugTableInlineEdit(trigger) {
   if (fieldKey === 'status') return openWorkItemStatusEditor('bug', state.bugs.find(bug => Number(bug.id) === bugID), trigger);
   if (!Number.isSafeInteger(bugID) || bugID <= 0 || !["name", "type", "severity", "reproducible", "priority", "platforms", "status", "version"].includes(fieldKey)) return;
   bugTableInlineEdit = { bugID, fieldKey, saving: false };
+  const openedEdit = bugTableInlineEdit;
   renderBugs(state.bugs);
   requestAnimationFrame(() => {
+    if (bugTableInlineEdit !== openedEdit || openedEdit.revoked || !canEditFieldValues()) return;
     const input = elements.bugRows?.querySelector(`[data-bug-inline-input][data-bug-id="${bugID}"][data-bug-field-key="${fieldKey}"]`);
     if (fieldKey === "platforms") {
       const editor = input?.closest("[data-bug-table-platform-editor]");
@@ -15988,7 +17519,7 @@ function startBugTableInlineEdit(trigger) {
 
 function syncBugPlatformInlineEditor(editor) {
   const input = editor?.querySelector("[data-bug-inline-input]");
-  if (!input) return;
+  if (!input || input.disabled) return;
   const selected = new Set(
     Array.from(editor.querySelectorAll("[data-bug-platform-option]:checked"), option => option.value),
   );
@@ -16017,7 +17548,9 @@ function positionBugTablePlatformMenu() {
 
 async function saveBugTableInlineEdit(input) {
   if (!canEditFieldValues()) return false;
-  if (!input || bugTableInlineEdit?.saving) return false;
+  if (!input?.isConnected || !bugTableInlineEdit || bugTableInlineEdit.saving
+    || Number(input.dataset.bugId) !== bugTableInlineEdit.bugID
+    || input.dataset.bugFieldKey !== bugTableInlineEdit.fieldKey) return false;
   if (input.checkValidity && !input.checkValidity()) { input.reportValidity?.(); return false; }
   input.closest?.("td")?.querySelector(".bug-inline-save-error")?.remove();
   const bugID = Number(input.dataset.bugId);
@@ -16050,16 +17583,20 @@ async function saveBugTableInlineEdit(input) {
   const fieldVersion = ++bugFieldWriteSequence;
   bugFieldWriteVersions.set(fieldVersionKey, fieldVersion);
   const savingEdit = { bugID, fieldKey, saving: true, promise: null };
+  const canDispatch = () => !savingEdit.revoked && bugMutationContextEpoch === mutationEpoch && canEditFieldValues();
   bugTableInlineEdit = savingEdit;
   input.disabled = true;
   savingEdit.promise = (async () => {
     try {
       if (fieldKey === "version" && String(input.value).startsWith('configured:')) {
-        body.found_version_id = await resolveBugVersionSelection(String(input.value), Number(bug.project_id || state.activeProjectId), () => bugMutationContextEpoch === mutationEpoch);
+        body.found_version_id = await resolveBugVersionSelection(String(input.value), Number(bug.project_id || state.activeProjectId), canDispatch);
       }
-      const result = await enqueueBugMutation(bugID, () => fieldKey === "status"
-        ? api(`/api/v1/bugs/${bugID}/status`, { method: "PATCH", body: { status: input.value } })
-        : api(`/api/v1/bugs/${bugID}`, { method: "PATCH", body }));
+      const result = await enqueueBugMutation(bugID, () => {
+        if (!canDispatch()) throw new Error('项目或编辑权限已变更');
+        return fieldKey === "status"
+          ? api(`/api/v1/bugs/${bugID}/status`, { method: "PATCH", body: { status: input.value } })
+          : api(`/api/v1/bugs/${bugID}`, { method: "PATCH", body });
+      });
       if (bugMutationContextEpoch !== mutationEpoch) {
         if (bugTableInlineEdit === savingEdit) bugTableInlineEdit = null;
         renderBugs(state.bugs);
@@ -16090,7 +17627,12 @@ async function saveBugTableInlineEdit(input) {
       }
       if (bugTableInlineEdit === savingEdit && input.isConnected) {
         bugTableInlineEdit = { bugID, fieldKey, saving: false };
+        if (!canEditFieldValues()) {
+          input.dataset.fieldPermissionDisabled = 'locked';
+          return false;
+        }
         input.disabled = false;
+        if (savingEdit.revoked) return false;
         input.setAttribute("aria-invalid", "true");
         const platformEditor = input.closest?.("[data-bug-table-platform-editor]");
         if (platformEditor) platformEditor.open = false;
@@ -16243,7 +17785,7 @@ function renderBugs(bugs) {
   renderSavedViewsBar('bug');
   const bugKeyword = String(state.bugInlineSearch || '').trim();
   const filteredBugs = filterBugsByCenterConditions(scopedBugs, state.bugFilterConditions)
-    .filter(item => matchesWorkItemKeyword(item, bugKeyword, { resolveUser: taskUserDisplayName, displayID: bugDetailDisplayNumber, resolveLabel: label }));
+    .filter(item => matchesWorkItemKeyword(item, bugKeyword, { resolveUser: taskUserDisplayName, displayID: bugDetailDisplayNumber, resolveLabel: label, resolveSeverity: bugSeverityLabel }));
   const statusOrderedBugs = state.bugCenterFilter === 'all' && !state.bugCenterListID && state.bugSortMode === 'manual'
     ? sortWorkItemsByStatus(filteredBugs, state.bugGroups, 'bug') : filteredBugs;
   const sortedBugs = sortBugsByCenterMode(statusOrderedBugs, state.bugSortMode);
@@ -16263,12 +17805,25 @@ function renderBugs(bugs) {
   const rowsMarkup = bugListWorkspace.rows(pageBugs,visibleColumnCount,renderBugRow) ?? (filteredBugs.length
     ? groupedBugs.map((group) => `${group.label ? `<tr class="bug-group-row"><th colspan="${visibleColumnCount}">${escapeHTML(group.label)}<span>${group.bugs.length}</span></th></tr>` : ""}${group.bugs.map(renderBugRow).join("")}`).join("")
     : emptyRow(visibleColumnCount, "暂无 BUG"));
-  elements.bugRows.innerHTML = rowsMarkup;
-  if (typeof bugBulkController !== "undefined") bugBulkController.syncTable(elements.bugTable);
-  applyBugColumnOrder(getBugColumnOrder());
-  syncFieldValuePermissions();
-  applyBugColumnVisibility();
-  initializeGlobalColumnResizers(elements.bugTable);
+  const canCheckBugCache = typeof lastRenderedBugTableSignature !== "undefined" && typeof canEditFieldValues === "function" && typeof canProjectAction === "function";
+  const bugPermSig = canCheckBugCache
+    ? `${canEditFieldValues() ? 1 : 0}:${canProjectAction("bug:assign") ? 1 : 0}:${canProjectAction("policy:deadline") ? 1 : 0}`
+    : "";
+  const bugTableSignature = canCheckBugCache
+    ? `${bugPermSig}\0${getBugColumnOrder().join(",")}\0${[...bugColumnVisibility].sort().join(",")}\0${rowsMarkup}`
+    : "";
+  if (canCheckBugCache && elements.bugRows.childElementCount > 0 && lastRenderedBugTableSignature === bugTableSignature) {
+    if (typeof bugBulkController !== "undefined") bugBulkController.syncTable(elements.bugTable);
+    initializeGlobalColumnResizers(elements.bugTable, { reuse: true });
+  } else {
+    elements.bugRows.innerHTML = rowsMarkup;
+    if (typeof lastRenderedBugTableSignature !== "undefined") lastRenderedBugTableSignature = bugTableSignature;
+    if (typeof bugBulkController !== "undefined") bugBulkController.syncTable(elements.bugTable);
+    applyBugColumnOrder(getBugColumnOrder());
+    syncFieldValuePermissions(elements.bugTable);
+    applyBugColumnVisibility();
+    initializeGlobalColumnResizers(elements.bugTable);
+  }
   if (typeof syncWorkDisplayPane === "function") syncWorkDisplayPane("bug", sortedBugs);
   // Only hydrate thumbnails actually rendered in visible columns on this page.
   const attachmentPreviewIDs = state.activeView === "bugs"
@@ -16555,7 +18110,7 @@ on(elements.bugRows, "pointerout", (event) => {
 
 on(elements.bugRows, "focusout", (event) => {
   const input = event.target.closest("[data-bug-inline-input]");
-  if (!input || !elements.bugRows?.contains(input)) return;
+  if (!input || input.disabled || !elements.bugRows?.contains(input)) return;
   requestAnimationFrame(() => {
     if (document.activeElement === input || bugTableInlineEdit?.saving || !input.isConnected) return;
     const wrapper = input.closest(".compact-dropdown");
@@ -16589,14 +18144,25 @@ on(elements.bugActivityTimeline, "click", (event) => {
   });
 });
 
+// All three views read the same state and render on entry. Only rebuild the
+// visible table on data changes, leaving the other views' pagination alone.
+function renderActiveCaseWorkspace() {
+  if (state.activeView === 'ai') renderAIJobs();
+  else if (document.body.classList.contains('is-testcase-review')) renderCaseReviewWorkspace();
+  else if (state.activeView === 'testcases') renderCaseLibraryWorkspace();
+}
+
 function renderTestCases(testCases) {
-  renderCaseLibraryWorkspace();
+  if (!testCases.length) {
+    // Also clear hidden rows when logging out or resetting the project.
+    for (const id of ['caseLibraryRows', 'caseReviewRows', 'aiJobRows']) document.getElementById(id)?.replaceChildren();
+  }
+  renderActiveCaseWorkspace();
   if (elements.testCaseCount && !state.projectStats) {
     elements.testCaseCount.textContent = String(testCases.length);
   }
-	if (!elements.testCaseRows) {
-		return;
-	}
+  // The modern theme hides the legacy, unpaginated table permanently.
+  if (!elements.testCaseRows || document.body.classList.contains('ui-a-theme')) return;
   elements.testCaseRows.innerHTML =
     testCases
       .map(
@@ -16680,7 +18246,7 @@ function renderAIJobs() {
   if (!elements.aiJobRows) {
     return;
   }
-  const generatedCases = state.testCases.filter((testCase) => testCase.source === "ai" && (!testCase.status || testCase.status === "draft"));
+  const generatedCases = state.testCases.filter(item => isMyGeneratedDraft(item, state.user?.id, state.activeProjectId));
   const table = elements.aiJobRows.closest("table");
   const page = paginateCaseItems(generatedCases, 'caseGeneration', `${state.user?.id}:${state.activeProjectId}`, '', table, renderAIJobs);
   const renderSteps = (testCaseID, field) => {
@@ -16705,7 +18271,7 @@ function renderAIJobs() {
           </tr>
         `,
       )
-      .join("") || emptyRow(9, "暂无 AI 生成用例");
+      .join("") || `<tr><td colspan="9" class="empty-cell qf-empty-table-cell"><div class="qf-empty-state"><span class="qf-empty-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m4 20 10.5-10.5 3 3L7 23l-3-3Z"/><path d="m17 2 1.2 3.8L22 7l-3.8 1.2L17 12l-1.2-3.8L12 7l3.8-1.2L17 2Z"/></svg></span><strong class="qf-empty-title">准备生成结构化测试用例</strong><p class="qf-empty-desc">在左侧填写功能名称并上传需求文档（支持 .docx / .xlsx / .md / .pdf）或粘贴策划案链接，点击「生成用例」即可输出草稿并一键移入用例评审。</p></div></td></tr>`;
 
   bindCaseSelection(table, `${state.user?.id}:${state.activeProjectId}`, {
     allIds: generatedCases.map((testCase) => Number(testCase.id)),
@@ -16713,17 +18279,23 @@ function renderAIJobs() {
     selectAllSelector: "[data-ai-select-all]",
     idAttr: "aiCaseSelect",
     summaryEl: document.getElementById("aiSelectionSummary"),
-    onChange: ({ allSelected }) => {
-      const deleteButton = document.getElementById("deleteAICases");
-      if (deleteButton) {
-        deleteButton.hidden = !allSelected || configuredProjectPolicy("policy:testcase-manage") === false;
+    onChange: ({ selectedIds, allSelected }) => {
+      if (table) {
+        table.querySelectorAll("[data-ai-case-select]").forEach((input) => {
+          input.closest("tr")?.classList.toggle("is-bulk-selected", input.checked);
+        });
       }
+      const deleteButton = document.getElementById("deleteAICases");
+      const moveButton = document.getElementById("moveAICases");
+      const summaryEl = document.getElementById("aiSelectionSummary");
+      if (deleteButton) deleteButton.hidden = true;
+      if (moveButton) moveButton.hidden = true;
+      if (summaryEl && allSelected) summaryEl.hidden = true;
+      aiCaseBulkController.sync({ count: selectedIds.length, allSelected });
     },
   });
   // Row content can grow after async loading; discard the old wrapper height.
   if (table) initializeGlobalColumnResizers(table);
-  renderCaseReviewWorkspace();
-  renderCaseLibraryWorkspace();
 }
 
 function renderTestRuns(testRuns) {
@@ -16948,11 +18520,22 @@ function projectActivityDisplay(log, references = {}) {
     return {actor, ...aiActivityDisplay(log, job)};
   }
   const typeName = { task: "任务", bug: "缺陷", document: "文档", test_case: "用例", project: "项目", module: "模块", version: "版本", test_run: "测试执行", test_run_result: "执行结果" }[log.target_type] || label(log.target_type);
-  const bug = (references.bugs || []).find(item => Number(item.id) === Number(log.target_id));
+  const bug = !log.target_title && log.target_type === 'bug' &&
+    (references.bugs || []).find(item => Number(item.id) === Number(log.target_id));
   const title = log.target_title || (log.target_type === "bug"
     ? (bug ? `${typeName} #${bugDetailDisplayNumber(bug)}` : `${typeName}（记录 #${log.target_id}）`)
     : `${typeName} #${log.target_id}`);
   if (['task', 'bug'].includes(log.target_type)) {
+    if (log.action === 'status_changed') {
+      // Translate defaults for the recorded transition, never substitute the item's current status.
+      const eventLabel = (value, recorded) => {
+        if (!value || String(value).startsWith('group:')) return recorded;
+        const label = recorded && recorded !== value ? recorded : references.statusLabel?.(value, log);
+        return workbenchStatusLabel(value, label);
+      };
+      log = {...log, old_value_label:eventLabel(log.old_value, log.old_value_label),
+        new_value_label:eventLabel(log.new_value, log.new_value_label)};
+    }
     return {actor, title, description:workItemActivityDescription(log, references)};
   }
   let description;
@@ -17068,14 +18651,21 @@ function refreshMessageAvatars() {
 }
 
 function renderNotifications(notifications, refreshHistory = false) {
-  if (state.activeView !== 'dashboard' || document.querySelector('#dashboardGridContainer')?.dataset.activeDashboardWidget !== 'notifications') return;
+  const preload = refreshHistory === 'preload';
+  if (state.activeView !== 'dashboard' || (!preload && document.querySelector('#dashboardGridContainer')?.dataset.activeDashboardWidget !== 'notifications')) return;
   const activity = document.getElementById('instrumentActivity');
   if (activity) {
+    if (preload && activity.projectHistory) return;
     activity.hidden = false;
     if (!activity.projectHistory) activity.projectHistory = mountProjectActivityHistory(activity, {
-      getContext: () => ({key: JSON.stringify([state.user?.id, state.activeProjectId, state.projectContextRevision, requestCoordinator?.revision || 0]), projectID: Number(state.activeProjectId) || 0, valid: Boolean(state.token && state.user && Number(state.activeProjectId) > 0)}),
+      getContext: () => ({
+        key: workbenchIdentity(), revision: dashboardDataRevision || 0,
+        projectID: Number(state.activeProjectId) || 0,
+        valid: Boolean(state.token && state.user && Number(state.activeProjectId) > 0),
+      }),
       readPage: async (filters, context) => {
-        const result = await api(`/api/v1/dashboard/activity${queryString({project_id:context.projectID,...filters})}`);
+        const result = await api(`/api/v1/dashboard/activity${queryString({project_id:context.projectID,...filters})}`, {cache:"no-store"});
+        if (context.key !== workbenchIdentity() || context.revision !== (dashboardDataRevision || 0)) return result;
         const references = await loadProjectActivityReferences(result.activity_logs || [], context.projectID);
         return {...result, references};
       },
@@ -17083,7 +18673,7 @@ function renderNotifications(notifications, refreshHistory = false) {
       bindLinks: bindProjectActivityLinks,
       cleanup: clearTaskActivityImagePreviews,
     });
-    activity.projectHistory.ensure(refreshHistory);
+    activity.projectHistory.ensure(preload ? false : refreshHistory);
   }
   if (elements.dashboardNotificationList) elements.dashboardNotificationList.hidden = true;
 }
@@ -17105,6 +18695,7 @@ function syncAIGenerationProjectContext(projectID) {
   const previousProjectID = form.dataset.projectContext || "";
   if (!nextProjectID || previousProjectID !== nextProjectID) {
     form.elements.feature_name.value = "";
+    if (form.elements.source_url) form.elements.source_url.value = "";
     const fileInput = form.elements.source_file;
     if (fileInput?.files?.length) {
       fileInput.value = "";
@@ -17125,12 +18716,9 @@ function syncAIGenerationProjectContext(projectID) {
 
 function setProjectIDDefaults(projectID) {
   $$("select[data-project-picker], select[name='project_id'], input[name='project_id']").forEach((input) => {
-    if (input.hasAttribute("data-allow-all-projects")) {
+    if (input.hasAttribute("data-allow-all-projects") || input.form === elements.projectEditForm) {
       return;
     }
-    input.value = String(projectID);
-  });
-  $$("input[name='project_id']").forEach((input) => {
     input.value = String(projectID);
   });
   syncAIGenerationProjectContext(projectID);
@@ -17187,6 +18775,22 @@ function writeLog(message, isError = false) {
 let appToastHideTimer = null;
 let appToastRevision = 0;
 
+function dismissAppToast(dependencies = {}) {
+  const documentRef = dependencies.documentRef || document;
+  const root = dependencies.root || documentRef.body;
+  const cancelTimer = dependencies.clearTimeoutFn || clearTimeout;
+  if (appToastHideTimer !== null) {
+    cancelTimer(appToastHideTimer);
+    appToastHideTimer = null;
+  }
+  appToastRevision++;
+  const toast = root?.querySelector(":scope > [data-app-toast]");
+  if (!toast) return;
+  toast.hidePopover?.();
+  toast.hidden = true;
+  toast.classList?.remove("is-actionable");
+}
+
 function showAppToast(message, kind = "success", dependencies = {}) {
   const documentRef = dependencies.documentRef || document;
   const root = dependencies.root || documentRef.body;
@@ -17204,20 +18808,39 @@ function showAppToast(message, kind = "success", dependencies = {}) {
   const revision = ++appToastRevision;
   const tone = kind === true ? "error" : kind || "success";
   const isError = tone === "error" || tone === "failure";
+  const hasAction = Boolean(dependencies.actionLabel && typeof dependencies.onAction === "function");
   toast.dataset.tone = tone;
-  toast.className = isError ? "toast error" : "toast";
+  toast.className = isError ? "toast error" : (hasAction ? "toast is-actionable" : "toast");
   toast.setAttribute("role", isError ? "alert" : "status");
   toast.setAttribute("aria-live", isError ? "assertive" : "polite");
   toast.setAttribute("aria-atomic", "true");
-  toast.textContent = String(message || "");
+  toast.textContent = "";
+  if (hasAction) {
+    const msgSpan = documentRef.createElement("span");
+    msgSpan.className = "toast-message";
+    msgSpan.textContent = String(message || "");
+    const actionBtn = documentRef.createElement("button");
+    actionBtn.type = "button";
+    actionBtn.className = "toast-action-btn";
+    actionBtn.dataset.toastAction = "";
+    actionBtn.textContent = String(dependencies.actionLabel);
+    actionBtn.addEventListener("click", () => {
+      dismissAppToast({ documentRef, root, clearTimeoutFn: cancelTimer });
+      void dependencies.onAction();
+    }, { once: true });
+    toast.append(msgSpan, actionBtn);
+  } else {
+    toast.textContent = String(message || "");
+  }
   toast.hidden = false;
   toast.showPopover?.();
   appToastHideTimer = scheduleTimer(() => {
     if (revision !== appToastRevision || root.querySelector(":scope > [data-app-toast]") !== toast) return;
     toast.hidePopover?.();
     toast.hidden = true;
+    toast.classList?.remove("is-actionable");
     appToastHideTimer = null;
-  }, Number(dependencies.duration || 5000));
+  }, Number(dependencies.duration || (hasAction ? 4000 : 5000)));
   return toast;
 }
 
@@ -17429,13 +19052,16 @@ async function openTraceTarget(targetType, id, filters = {}) {
     await loadWorkItemDetail("test_case", id);
   }
   if (targetType === "ai_generation_job") {
+    const context = createProjectRequestContext();
+    const token = state.token;
     const result = await api(`/api/v1/ai/jobs/${id}`);
-    state.aiJob = result.job;
+    if (token !== state.token || !context.isCurrent() || !ownsAIRecord(result.job, state.user?.id, result.job?.project_id)) return;
     state.activeProjectId = result.job.project_id || state.activeProjectId;
+    state.aiJob = result.job;
     setProjectIDDefaults(state.activeProjectId);
     setView("ai");
     await loadAIJobs();
-    selectAIJob(id);
+    if (token === state.token && Number(state.activeProjectId) === Number(result.job.project_id)) selectAIJob(id);
   }
 }
 
@@ -17701,7 +19327,9 @@ function renderTaskDetailCommentInlineMarkdown(value) {
 }
 
 function renderTaskDetailCommentMarkdown(content) {
-  const lines = String(content ?? "").replace(/\r\n?/g, "\n").split("\n");
+  const raw = String(content ?? "");
+  if (!raw.trim()) return "";
+  const lines = raw.replace(/\r\n?/g, "\n").split("\n");
   const fragments = [];
   let listType = "";
   const closeList = () => {
@@ -17803,6 +19431,8 @@ let bugDetailMediaPreviewTrigger = null;
 let bugDetailMediaPreviewRequest = 0;
 let bugDetailCommentToolPanel = "";
 let bugDetailCommentComposerExpanded = false;
+let bugDetailFeedTab = "all";
+let bugDetailFeedBugID = 0;
 let bugDetailCommentAttachmentDraft = [];
 let bugDetailCommentAttachmentSequence = 0;
 let bugDetailCommentDraftRevision = 0;
@@ -17969,8 +19599,11 @@ function renderBugDetailAttachmentFailure(failure) {
 }
 
 function bugDetailAttachmentByID(attachmentID) {
-  return (state.bugDetail?.attachments || state.bugDetail?.bug?.attachments || [])
-    .find(item => Number(item.id) === Number(attachmentID));
+  const id = Number(attachmentID);
+  return (state.bugDetail?.attachments || state.bugDetail?.bug?.attachments || []).find(item => Number(item.id) === id)
+    || (state.bugDetail?.comments || [])
+      .flatMap(comment => Array.isArray(comment?.attachments) ? comment.attachments : [])
+      .find(item => Number(item.id) === id);
 }
 
 function loadAttachmentMedia(attachment, cache) {
@@ -18046,8 +19679,11 @@ function pruneTaskDetailAttachmentMediaURLs(attachments) {
 }
 
 function taskDetailAttachmentByID(attachmentID) {
-  return (state.taskDetail?.attachments || [])
-    .find(item => Number(item.id) === Number(attachmentID));
+  const id = Number(attachmentID);
+  return (state.taskDetail?.attachments || []).find(item => Number(item.id) === id)
+    || (state.taskDetail?.comments || [])
+      .flatMap(comment => Array.isArray(comment?.attachments) ? comment.attachments : [])
+      .find(item => Number(item.id) === id);
 }
 
 async function hydrateTaskDetailAttachmentMediaPreviews(root = taskDetailDrawer) {
@@ -18106,7 +19742,10 @@ function syncTaskDetailAttachmentPreviewOwner(taskID, attachments = state.taskDe
     changed = true;
   }
   taskDetailAttachmentMediaTaskID = nextTaskID;
-  const currentIDs = new Set((attachments || []).map(attachment => Number(attachment?.id)));
+  const currentIDs = new Set([
+    ...(attachments || []),
+    ...((state.taskDetail?.comments || []).flatMap(comment => Array.isArray(comment?.attachments) ? comment.attachments : [])),
+  ].map(attachment => Number(attachment?.id)));
   if (
     taskDetailMediaPreviewTaskID === nextTaskID
     && taskDetailMediaPreviewAttachmentID
@@ -18327,8 +19966,9 @@ function renderBugDetailFieldValue(bug, field, { readOnly = false } = {}) {
   if (configuredMarkup && field !== "platforms") markup = configuredMarkup;
   const groupStatus=field==='status'&&bugGroupOption(bug,state.bugGroups);
   if(groupStatus)markup=`<span class="configured-field-badge status-${escapeAttribute(groupStatus.tone || 'new')}" data-value="${escapeAttribute(groupStatus.semantic || bug.status || '')}" style="--field-color:${escapeAttribute(groupStatus.color)}">${escapeHTML(groupStatus.label)}</span>`;
-  if (readOnly) return `<span class="bug-detail-field-value is-read-only" data-bug-detail-readonly="${escapeAttribute(field)}">${markup}</span>`;
-  if (["start_date", "due_date", "closed_at"].includes(field)) return `<button type="button" class="bug-detail-field-value" data-global-date-trigger data-date-scope="bug-detail" data-date-entity-type="bug" data-date-entity-id="${escapeAttribute(bug.id)}" data-date-field-key="${field}" aria-label="${field === "closed_at" ? "选择完成时间" : field === "due_date" ? "选择截止时间" : "选择开始时间"}">${bug[field] ? markup : emptyDateIcon()}</button>`;
+  const deadline = field === "due_date" ? deadlineAttributes("bug", bug) : "";
+  if (readOnly) return `<span class="bug-detail-field-value is-read-only" data-bug-detail-readonly="${escapeAttribute(field)}" ${deadline}>${markup}</span>`;
+  if (["start_date", "due_date", "closed_at"].includes(field)) return `<button type="button" class="bug-detail-field-value" data-global-date-trigger data-date-scope="bug-detail" ${deadline} data-date-entity-type="bug" data-date-entity-id="${escapeAttribute(bug.id)}" data-date-field-key="${field}" aria-label="${field === "closed_at" ? "选择完成时间" : field === "due_date" ? "选择截止时间" : "选择开始时间"}">${bug[field] ? markup : emptyDateIcon()}</button>`;
   const saving = typeof bugDetailSavingFields !== "undefined" && bugDetailSavingFields.has(field);
   return `<button type="button" class="bug-detail-field-value${saving ? " is-saving" : ""}" data-bug-detail-edit="${escapeAttribute(field)}" ${saving ? 'disabled aria-busy="true"' : ""}>${markup}</button>`;
 }
@@ -18380,7 +20020,7 @@ function renderBugDetailEditor(bug, field) {
   if (field === "description" || field === "reproduce_steps") return renderBugDetailRichEditor(bug, field);
   if (field === "start_date" || field === "due_date") {
     const value = String(bug[field] || "");
-    return `<button type="button" class="bug-detail-date-editor" ${attributes} data-global-date-trigger data-date-scope="bug-detail" data-date-entity-type="bug" data-date-entity-id="${escapeAttribute(bug.id)}" data-date-field-key="${field}">${value ? escapeHTML(value) : emptyDateIcon()}</button>`;
+    return `<button type="button" class="bug-detail-date-editor" ${attributes} data-global-date-trigger data-date-scope="bug-detail" ${field === "due_date" ? deadlineAttributes("bug", bug) : ""} data-date-entity-type="bug" data-date-entity-id="${escapeAttribute(bug.id)}" data-date-field-key="${field}">${value ? escapeHTML(value) : emptyDateIcon()}</button>`;
   }
   if (field === "project_id") {
     return `<select ${attributes}>${bugDetailSelectOptions(state.projects.map(project => project.id), bug.project_id, id => state.projects.find(project => Number(project.id) === Number(id))?.name || `项目 #${id}`)}</select>`;
@@ -18433,6 +20073,7 @@ function mountWorkItemFollowerPanel(kind, item, container) {
     const detail=kind==='task'?state.taskDetail:state.bugDetail;
     if (Number(detail?.[kind]?.id)!==Number(item.id)) return;
     detail[kind].follower_ids=ids;
+    if (typeof cacheWorkItemDetail === "function") cacheWorkItemDetail(kind, detail);
     const list=kind==='task'?'tasks':'bugs';
     state[list]=state[list].map(row=>Number(row.id)===Number(item.id)?{...row,follower_ids:ids}:row);
     if(kind==='task') { saveTaskCenterBootstrapCache(); renderTasks(state.tasks); }
@@ -18461,7 +20102,9 @@ function renderBugDetailDrawer(detail = state.bugDetail) {
   const comments = Array.isArray(detail?.comments) ? detail.comments : [];
   const commentComposerExpanded = typeof bugDetailCommentComposerExpanded !== "undefined" && bugDetailCommentComposerExpanded;
   const commentAttachmentDraft = typeof bugDetailCommentAttachmentDraft !== "undefined" ? bugDetailCommentAttachmentDraft : [];
-  const commentListMarkup = typeof renderBugDetailComment === "function" ? renderBugCommentThreads(comments) : "";
+  const commentListMarkup = typeof renderBugDetailComment === "function"
+    ? renderBugCommentThreads(comments, { hiddenCount: Math.max(0, comments.filter(item => !item.parent_id).length - 5) })
+    : "";
   const commentDraftMarkup = typeof renderBugDetailCommentAttachmentDraft === "function" ? renderBugDetailCommentAttachmentDraft() : "";
   const commentToolsMarkup = typeof renderBugDetailCommentTools === "function" ? renderBugDetailCommentTools() : "";
   const attachmentBusy = typeof bugDetailAttachmentBusy === "string" ? bugDetailAttachmentBusy : "";
@@ -18475,13 +20118,40 @@ function renderBugDetailDrawer(detail = state.bugDetail) {
     ? rawDescriptionValue
     : (typeof buildBugStructuredDescriptionHTML === "function" ? buildBugStructuredDescriptionHTML(bug) : rawDescriptionValue);
   const commentsExpanded = elements.bugDetailDrawerBody.querySelector('[data-bug-comment-section]')?.dataset.expanded === 'true';
+  if (typeof bugDetailFeedBugID !== "undefined" && Number(bugDetailFeedBugID) !== Number(bug.id)) {
+    bugDetailFeedBugID = Number(bug.id);
+    if (typeof bugDetailFeedTab !== "undefined") bugDetailFeedTab = "all";
+  }
+  const activeFeedTab = typeof bugDetailFeedTab !== "undefined" ? bugDetailFeedTab : "all";
+  const feedHeaderMarkup = typeof renderDetailFeedTabs === "function"
+    ? renderDetailFeedTabs("bug", activeFeedTab)
+    : "<h3>动态</h3>";
+  const feedBodyMarkup = typeof renderWorkItemDetailFeed === "function"
+    ? renderWorkItemDetailFeed("bug", {
+      item: bug,
+      comments,
+      attachments,
+      activityLogs: detail?.activity_logs,
+      tab: activeFeedTab,
+      expanded: commentsExpanded,
+    })
+    : `${comments.filter(item => !item.parent_id).length > 5 && typeof renderDetailEarlierCommentsToggle === "function" ? renderDetailEarlierCommentsToggle("bug", comments.filter(item => !item.parent_id).length - 5, { tab: "all", expanded: commentsExpanded }) : ""}<div class="task-detail-comment-list bug-detail-comment-list">${commentListMarkup}</div>`;
   const previousAttachmentSection = elements.bugDetailDrawerBody.querySelector('[data-bug-attachment-section]');
   const attachmentsExpanded = previousAttachmentSection?.dataset.bugId === String(bug.id)
     && previousAttachmentSection?.dataset.expanded === 'true';
+  const commentPlaceholder = typeof detailCommentPlaceholder === "function" ? detailCommentPlaceholder() : "请输入评论，Enter 发送 / Ctrl + Enter 换行";
+  const commentSubmitMarkup = typeof renderDetailCommentSubmitSplit === "function"
+    ? renderDetailCommentSubmitSplit("bug", typeof bugDetailCommentToolPanel !== "undefined" && bugDetailCommentToolPanel === "send-mode")
+    : '<button class="task-detail-comment-submit" type="submit" aria-label="回复" disabled><span class="detail-comment-submit-label">回复</span></button>';
   elements.bugDetailDrawerBody.innerHTML = `
     <section class="bug-detail-content-column">
-    <section class="bug-detail-main" aria-label="缺陷内容" data-bug-detail-loaded data-description-empty="${!bugRichTextToPlainText(descriptionValue).trim()}">
+      <div class="bug-detail-title-row">
       ${bugDetailEditingField === "title" && canRenderEditor ? renderBugDetailEditor(bug, "title") : `<button type="button" class="bug-detail-title${typeof bugDetailSavingFields !== "undefined" && bugDetailSavingFields.has("title") ? " is-saving" : ""}" data-bug-detail-edit="title" ${typeof bugDetailSavingFields !== "undefined" && bugDetailSavingFields.has("title") ? 'disabled aria-busy="true"' : ""}>${escapeHTML(bug.title || "未命名缺陷")}</button>`}
+        <button type="button" class="detail-more" data-bug-detail-more aria-label="更多缺陷操作" title="更多缺陷操作" aria-controls="bugContextMenu" aria-haspopup="menu" aria-expanded="false">
+          <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" fill="currentColor"><circle cx="3" cy="9" r="1.5"/><circle cx="9" cy="9" r="1.5"/><circle cx="15" cy="9" r="1.5"/></svg>
+        </button>
+      </div>
+    <section class="bug-detail-main" aria-label="缺陷内容" data-bug-detail-loaded data-description-empty="${!bugRichTextToPlainText(descriptionValue).trim()}">
       <div class="bug-create-field-row bug-create-rich-row bug-create-main-rich bug-detail-main-rich" data-bug-detail-main-editor data-bug-create-field="description">
         <label id="bugDetailDescriptionLabel" class="sr-only">描述</label>
         <div class="bug-rich-text bug-detail-rich-editor" data-bug-detail-rich-editor="description" data-bug-rich-text-editor data-bug-rich-text-label="描述">
@@ -18490,7 +20160,7 @@ function renderBugDetailDrawer(detail = state.bugDetail) {
           <textarea data-bug-detail-rich-input hidden>${escapeHTML(descriptionValue)}</textarea>
         </div>
       </div>
-      <section class="bug-detail-side-attachment-section" data-bug-attachment-section data-bug-id="${bug.id}" data-expanded="${attachmentsExpanded}" aria-label="附件">
+      <section class="bug-detail-side-attachment-section" data-bug-attachment-section data-bug-id="${bug.id}" data-expanded="${attachmentsExpanded}" aria-label="附件" hidden>
         <div class="bug-detail-side-attachment-heading">
           <span class="bug-detail-row-label">附件</span>
           <button type="button" class="bug-detail-add-attachment" data-bug-detail-add-attachment aria-label="添加附件" ${attachmentBusy ? 'disabled aria-busy="true"' : ""}>${attachmentBusy === "upload" ? "…" : "+"}</button>
@@ -18501,11 +20171,11 @@ function renderBugDetailDrawer(detail = state.bugDetail) {
         <div class="bug-detail-attachments" aria-live="polite">${attachments.map(renderBugDetailAttachment).join("")}</div>
         ${attachments.length > 5 ? `<button type="button" class="bug-detail-attachment-toggle" data-bug-attachment-toggle aria-expanded="${attachmentsExpanded}">${attachmentsExpanded ? "收起" : "展开更多"}</button>` : ""}
       </section>
-      <section class="task-detail-comments bug-detail-comments" aria-label="评论" data-bug-comment-section data-expanded="${commentsExpanded}">
-        <h3>评论</h3>
-        <div class="task-detail-comment-list bug-detail-comment-list">${commentListMarkup}</div>${comments.filter(item => !item.parent_id).length > 3 ? `<button type="button" class="bug-detail-attachment-toggle" data-bug-comment-toggle aria-expanded="${commentsExpanded}">${commentsExpanded ? "收起" : "展开更多"}</button>` : ""}
-      </section>
       <section class="detail-followers" data-detail-followers aria-label="关注者"></section>
+      <section class="task-detail-comments bug-detail-comments" aria-label="动态" data-bug-comment-section data-feed-tab="${escapeHTML(activeFeedTab)}" data-expanded="${commentsExpanded}">
+        ${feedHeaderMarkup}
+        ${feedBodyMarkup}
+      </section>
     </section>
       <section class="task-detail-comment-bottom bug-detail-comment-bottom">
         <span class="bug-comment-avatar bug-comment-composer-avatar" ${memberAvatarAttributes(state.user)} aria-label="当前账号头像">${state.user?.avatar_url ? `<img src="${escapeAttribute(renderedImageSource(state.user.avatar_url))}" alt="" />` : escapeHTML((state.user?.display_name || state.user?.username || "我").slice(0, 2))}</span>
@@ -18513,9 +20183,9 @@ function renderBugDetailDrawer(detail = state.bugDetail) {
           <input type="file" data-bug-detail-comment-file-input multiple hidden />
           <input type="file" data-bug-detail-comment-image-input accept="image/*" multiple hidden />
           ${commentDraftMarkup}
-          <textarea name="content" rows="${commentComposerExpanded ? 3 : 1}" maxlength="5000" placeholder="输入评论" aria-label="评论内容"></textarea>
+          <textarea name="content" rows="${commentComposerExpanded ? 3 : 2}" maxlength="5000" placeholder="${escapeHTML(commentPlaceholder)}" aria-label="评论内容"></textarea>
           ${commentToolsMarkup}
-          <button class="task-detail-comment-submit" type="submit" aria-label="发送评论" disabled><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m4 3.5 11.75 6.5L4 16.5v-5.05L10.1 10 4 8.55Z"/></svg></button>
+          ${commentSubmitMarkup}
         </form>
       </section>
     </section>
@@ -18535,6 +20205,9 @@ function renderBugDetailDrawer(detail = state.bugDetail) {
   if (typeof hydrateBugDetailCommentImagePreviews === "function") void hydrateBugDetailCommentImagePreviews();
   if (typeof renderBugDetailCommentComposerControls === "function") renderBugDetailCommentComposerControls();
   syncFieldValuePermissions(elements.bugDetailDrawer);
+  if (typeof detailRenderFingerprint === "function") {
+    lastRenderedBugDetailFingerprint = detailRenderFingerprint("bug", detail);
+  }
 }
 
 function bugDetailAttachmentCanStart() {
@@ -18928,9 +20601,13 @@ async function saveBugDetailField(field, value, dependencies = {}) {
         && ownsCoordinator()
         && ownsFieldQueue()) {
         try {
-          const result = await enqueueBugMutation(queuedIntent.bugID, () => queuedField === "status"
-            ? request(`/api/v1/bugs/${queuedIntent.bugID}/status`, { method: "PATCH", body: { status: queuedIntent.body.status } })
-            : request(`/api/v1/bugs/${queuedIntent.bugID}`, { method: "PATCH", body: queuedIntent.body }));
+          const result = await enqueueBugMutation(queuedIntent.bugID, () => {
+            // A different write may have held this queue while the member's role changed.
+            if (queuedIntent.mutationEpoch !== bugMutationContextEpoch || !canEditFieldValues()) throw new Error('项目或编辑权限已变更');
+            return queuedField === "status"
+              ? request(`/api/v1/bugs/${queuedIntent.bugID}/status`, { method: "PATCH", body: { status: queuedIntent.body.status } })
+              : request(`/api/v1/bugs/${queuedIntent.bugID}`, { method: "PATCH", body: queuedIntent.body });
+          });
           const returnedBug = result?.bug || queuedIntent.body;
           if (queuedIntent.mutationEpoch !== bugMutationContextEpoch) {
             saved = false;
@@ -18995,7 +20672,7 @@ async function saveBugDetailField(field, value, dependencies = {}) {
           const ownsActiveRequest = queuedIntent.mutationEpoch === bugMutationContextEpoch
             && ownsSession && ownsCoordinator() && ownsFieldQueue();
           if (ownsActiveRequest && ownsLatestValue) {
-            console.error("缺陷字段保存失败", error);
+            if (canEditFieldValues()) console.error("缺陷字段保存失败", error);
             state.bugDetail = { ...state.bugDetail, bug: { ...state.bugDetail.bug, [queuedField]: structuredClone(queuedSaveState.confirmedDetailValue) } };
             if (!bugDetailEditingField && bugDetailEditorVersion === queuedIntent.editorVersion) bugDetailEditingField = queuedField;
             if (!bugDetailEditingField || bugDetailEditingField === queuedField) renderBugDetailDrawer(state.bugDetail);
@@ -19079,6 +20756,7 @@ function trackBugDetailPendingCommit(promise, draft = null) {
 }
 
 function commitBugDetailDraft(field, value, dependencies = {}) {
+  if (!canEditFieldValues()) return Promise.resolve(false);
   const isClosing = dependencies.isClosing
     || (typeof bugDetailCloseIsLocked === "function" ? bugDetailCloseIsLocked : () => false);
   if (!dependencies.allowWhileClosing && isClosing()) return Promise.resolve(false);
@@ -19095,6 +20773,8 @@ function commitBugDetailDraft(field, value, dependencies = {}) {
 }
 
 function handleBugDetailFocusout(event, dependencies = {}) {
+  // Locking a focused editor also fires focusout. Retain its draft in place.
+  if (!canEditFieldValues()) return false;
   if (event.relatedTarget?.closest?.("[data-bug-rich-text-font-size-menu], [data-bug-rich-text-font-menu], [data-bug-rich-text-paragraph-menu]")) return false;
   const descriptionHost = event?.target?.closest?.("[data-bug-detail-main-editor]");
   if (descriptionHost?.matches?.("[data-bug-detail-main-editor]") && !descriptionHost.contains(event.relatedTarget)) {
@@ -19259,6 +20939,16 @@ async function commitBugDetailEditor(dependencies = {}) {
   const field = bugDetailEditingField || (descriptionChanged ? "description" : "");
   const editor = elements.bugDetailDrawer?.querySelector("[data-bug-detail-editor]");
   if (!field) return true;
+  if (!canEditFieldValues()) {
+    if (!dependencies.allowWhileClosing) return false;
+    if (!descriptionChanged && (!editor || readBugDetailEditorValue(editor) === currentBug?.[field])) return true;
+    return openMacConfirm({
+      title: "放弃未保存的修改？",
+      message: "编辑权限已收回，当前修改无法保存。取消后可在权限恢复时继续编辑。",
+      confirmText: "放弃修改",
+      tone: "danger",
+    });
+  }
   if (field === "description" && descriptionChanged) {
     return commitBugDetailDraft(field, bugDetailDescriptionDraft.value, dependencies);
   }
@@ -19293,11 +20983,13 @@ async function openBugDatePanel(trigger) {
     return false;
   }
   const sequence = ++bugDatePanelSequence;
+  const accessRevision = () => field === "closed_at" ? state.fieldDateAccessRevision : state.dateAccessRevision;
+  const dateAccess = accessRevision();
   const context = createProjectRequestContext();
   const projectRevision = Number(state.projectContextRevision || 0);
   const epoch = bugMutationContextEpoch;
   const detailSession = bugDetailSessionVersion;
-  const isCurrent = () => sequence === bugDatePanelSequence && context.isCurrent()
+  const isCurrent = () => sequence === bugDatePanelSequence && dateAccess === accessRevision() && context.isCurrent()
     && epoch === bugMutationContextEpoch
     && (!isDetail || (detailSession === bugDetailSessionVersion && Number(state.bugDetail?.bug?.id) === bugID));
   if (Number(bug.project_id) !== Number(context.projectID)) return false;
@@ -19414,6 +21106,7 @@ function closeBugDetailDrawer({ restoreFocus = true } = {}) {
     elements.bugDetailBackdrop.hidden = true;
     elements.bugDetailBackdrop.setAttribute("aria-hidden", "true");
   }
+  if (typeof lastRenderedBugDetailFingerprint !== "undefined") lastRenderedBugDetailFingerprint = "";
 
   const target = bugDetailReturnFocus;
   const id = bugDetailReturnFocusID;
@@ -19597,10 +21290,70 @@ async function handleBugDetailDocumentKeydown(event, dependencies = {}) {
   }
   if (event?.defaultPrevented || event?.key !== "Escape" || !drawer?.classList.contains("is-open")
     || event?.target?.closest?.("#bugAttachmentDeleteDialog")) return false;
+  // A pointer-opened dropdown handles Escape later on document and restores focus.
+  if (drawer.querySelector?.('.compact-dropdown__trigger[aria-expanded="true"]')) return false;
   event.preventDefault();
   event.stopPropagation();
   const close = dependencies.close || requestBugDetailClose;
   return close();
+}
+
+let lastRenderedBugTableSignature = "";
+const workItemDetailCache = new Map();
+let lastRenderedTaskDetailFingerprint = "";
+let lastRenderedBugDetailFingerprint = "";
+
+function clearWorkItemPerfCaches() {
+  workItemDetailCache.clear();
+  lastRenderedTaskTableSignature = "";
+  lastRenderedTaskHeadHTML = "";
+  lastRenderedBugTableSignature = "";
+  lastRenderedTaskDetailFingerprint = "";
+  lastRenderedBugDetailFingerprint = "";
+}
+
+function workItemDetailCacheKey(kind, id, projectID = state.activeProjectId) {
+  const pid = Number(projectID || 0);
+  const safeID = Number(id || 0);
+  if (!pid || !safeID) return "";
+  return `${pid}:${kind}:${safeID}`;
+}
+
+function cacheWorkItemDetail(kind, detail) {
+  const entity = kind === "bug" ? detail?.bug : detail?.task;
+  const key = workItemDetailCacheKey(kind, entity?.id, entity?.project_id || state.activeProjectId);
+  if (!key) return;
+  if (workItemDetailCache.has(key)) workItemDetailCache.delete(key);
+  workItemDetailCache.set(key, { ts: Date.now(), detail });
+  if (workItemDetailCache.size > 40) {
+    const oldestKey = workItemDetailCache.keys().next().value;
+    if (oldestKey) workItemDetailCache.delete(oldestKey);
+  }
+}
+
+function getCachedWorkItemDetail(kind, id, projectID = state.activeProjectId) {
+  const key = workItemDetailCacheKey(kind, id, projectID);
+  if (!key) return null;
+  const entry = workItemDetailCache.get(key);
+  if (!entry) return null;
+  workItemDetailCache.delete(key);
+  workItemDetailCache.set(key, entry);
+  return entry.detail;
+}
+
+function detailRenderFingerprint(kind, detail) {
+  try {
+    const entity = kind === "bug" ? detail?.bug : detail?.task;
+    return JSON.stringify({
+      entity: entity || null,
+      subtasks: kind === "task" ? (detail?.subtasks || []) : undefined,
+      comments: detail?.comments || [],
+      attachments: detail?.attachments || [],
+      activity_logs: detail?.activity_logs || [],
+    });
+  } catch {
+    return "";
+  }
 }
 
 async function openBugDetailByID(bugID, trigger, dependencies = {}) {
@@ -19620,14 +21373,23 @@ async function openBugDetailByID(bugID, trigger, dependencies = {}) {
   const cachedBug = Array.isArray(state.bugs)
     ? state.bugs.find((bug) => Number(bug.id) === id)
     : null;
-  const previousDetail = Number(state.bugDetail?.bug?.id) === id ? state.bugDetail : null;
+  const cachedFull = typeof getCachedWorkItemDetail === "function"
+    ? getCachedWorkItemDetail("bug", id, projectID)
+    : null;
+  const previousDetail = Number(state.bugDetail?.bug?.id) === id
+    ? state.bugDetail
+    : (Number(cachedFull?.bug?.id) === id ? cachedFull : null);
   const cachedDetail = cachedBug ? {
-    bug: cachedBug,
+    ...(previousDetail || {}),
+    bug: previousDetail?.bug ? { ...previousDetail.bug, ...cachedBug } : cachedBug,
     attachments: Array.isArray(previousDetail?.attachments)
       ? previousDetail.attachments
       : (Array.isArray(cachedBug.attachments) ? cachedBug.attachments : []),
     comments: Array.isArray(previousDetail?.comments) ? previousDetail.comments : [],
-  } : null;
+  } : (previousDetail || null);
+  const initialFingerprint = cachedDetail && typeof detailRenderFingerprint === "function"
+    ? detailRenderFingerprint("bug", cachedDetail)
+    : "";
   if (cachedDetail) {
     state.bugDetail = cachedDetail;
     openBugDetailDrawer(cachedDetail, trigger);
@@ -19645,8 +21407,22 @@ async function openBugDetailByID(bugID, trigger, dependencies = {}) {
       || Number(bug?.id) !== id
       || Number(bug?.project_id) !== projectID
     ) return false;
+    if (typeof cacheWorkItemDetail === "function") cacheWorkItemDetail("bug", result);
+    // A save can already have superseded the initial cached view.
+    if (cachedDetail && state.bugDetail !== cachedDetail) return true;
     state.bugDetail = result;
     if (cachedDetail) {
+      // A late initial read must not replace the editor (or its selection).
+      // The next normal render will include the refreshed metadata.
+      if (bugDetailEditingField || bugDetailDescriptionDraft?.bugID === id
+        || globalAssigneePicker.activeTrigger()?.dataset.assigneeScope === 'bug-detail') return true;
+      if (
+        initialFingerprint
+        && typeof detailRenderFingerprint === "function"
+        && detailRenderFingerprint("bug", result) === initialFingerprint
+        && typeof lastRenderedBugDetailFingerprint !== "undefined"
+        && lastRenderedBugDetailFingerprint === initialFingerprint
+      ) return true;
       renderBugDetailDrawer(result);
     } else {
       openBugDetailDrawer(result, trigger);
@@ -20073,17 +21849,28 @@ async function restoreBugDetailFromShareLink({ force = false } = {}) {
 }
 
 function taskContextMenuItems() {
-  return $$('[data-task-context-action]', elements.taskContextMenu);
+  return workItemContextActions('task', taskContextTaskID, elements.taskContextMenu);
 }
 
 function bugContextMenuItems() {
-  return $$('[data-bug-context-action]', elements.bugContextMenu);
+  return workItemContextActions('bug', bugContextBugID, elements.bugContextMenu);
+}
+
+function workItemContextActions(kind, id, menu) {
+  const actions = $$(`[data-${kind}-context-action]`, menu);
+  return actions.filter(button => {
+    if (button.getAttribute(`data-${kind}-context-action`) === 'delete') {
+      button.hidden = button.disabled = !canDeleteWorkItem(kind, id);
+    }
+    return !button.hidden && !button.disabled;
+  });
 }
 
 function closeBugContextMenu({ restoreFocus = true } = {}) {
   const menu = elements.bugContextMenu;
   if (!menu) return;
   const returnFocus = bugContextReturnFocus;
+  if (returnFocus?.hasAttribute?.('data-bug-detail-more')) returnFocus.setAttribute('aria-expanded', 'false');
   menu.hidden = true;
   menu.style.left = "";
   menu.style.top = "";
@@ -20105,6 +21892,7 @@ function openBugContextMenu(trigger, clientX, clientY) {
   closeTaskContextMenu({ restoreFocus: false });
   bugContextBugID = bugID;
   bugContextReturnFocus = trigger;
+  const firstAction = bugContextMenuItems()[0];
   menu.hidden = false;
   menu.style.left = "0px";
   menu.style.top = "0px";
@@ -20114,13 +21902,15 @@ function openBugContextMenu(trigger, clientX, clientY) {
     ? trigger.getBoundingClientRect()
     : { right: clientX, top: clientY };
   const cellTriggered = typeof trigger.matches === "function" && trigger.matches("td[data-bug-context-id]");
-  const anchorX = cellTriggered && Number.isFinite(clientX) ? clientX : rect.right + gap;
-  const anchorY = cellTriggered && Number.isFinite(clientY) ? clientY : rect.top;
+  const detailMenu = trigger.hasAttribute?.('data-bug-detail-more');
+  const anchorX = detailMenu ? rect.right - menu.offsetWidth : cellTriggered && Number.isFinite(clientX) ? clientX : rect.right + gap;
+  const anchorY = detailMenu ? rect.bottom + gap : cellTriggered && Number.isFinite(clientY) ? clientY : rect.top;
+  if (detailMenu) trigger.setAttribute('aria-expanded', 'true');
   const maxLeft = Math.max(margin, window.innerWidth - menu.offsetWidth - margin);
   const maxTop = Math.max(margin, window.innerHeight - menu.offsetHeight - margin);
   menu.style.left = `${Math.max(margin, Math.min(anchorX, maxLeft))}px`;
   menu.style.top = `${Math.max(margin, Math.min(anchorY, maxTop))}px`;
-  bugContextMenuItems()[0]?.focus();
+  firstAction?.focus();
 }
 
 async function shareBugContextLink(bugID) {
@@ -20135,6 +21925,7 @@ function closeTaskContextMenu({ restoreFocus = true } = {}) {
   menu.style.left = "";
   menu.style.top = "";
   const returnFocus = taskContextReturnFocus;
+  if (returnFocus?.hasAttribute?.('data-task-detail-more')) returnFocus.setAttribute('aria-expanded', 'false');
   taskContextTaskID = 0;
   taskContextReturnFocus = null;
   if (restoreFocus && returnFocus?.isConnected) {
@@ -20143,6 +21934,7 @@ function closeTaskContextMenu({ restoreFocus = true } = {}) {
 }
 
 function closeTaskContextMenuFromEscape() {
+  if (taskContextReturnFocus?.hasAttribute?.('data-task-detail-more')) return closeTaskContextMenu();
   const hasOpenTaskDetail = Boolean(taskDetailDrawer && !taskDetailDrawer.hidden);
   closeTaskContextMenu({ restoreFocus: !hasOpenTaskDetail });
   if (hasOpenTaskDetail) closeTaskDetailDrawer();
@@ -20156,7 +21948,12 @@ function openTaskContextMenu(trigger, clientX, clientY) {
   closeBugContextMenu({ restoreFocus: false });
   taskContextTaskID = taskID;
   taskContextReturnFocus = trigger;
+  const firstAction = taskContextMenuItems()[0];
   menu.hidden = false;
+  if (trigger.hasAttribute?.('data-task-detail-more')) {
+    trigger.setAttribute('aria-expanded', 'true');
+    clientX = trigger.getBoundingClientRect().right - menu.offsetWidth;
+  }
   menu.style.left = "0px";
   menu.style.top = "0px";
   const margin = 8;
@@ -20164,7 +21961,7 @@ function openTaskContextMenu(trigger, clientX, clientY) {
   const maxTop = Math.max(margin, window.innerHeight - menu.offsetHeight - margin);
   menu.style.left = `${Math.max(margin, Math.min(clientX, maxLeft))}px`;
   menu.style.top = `${Math.max(margin, Math.min(clientY, maxTop))}px`;
-  taskContextMenuItems()[0]?.focus();
+  firstAction?.focus();
 }
 
 async function shareTaskContextLink(taskID) {
@@ -20205,7 +22002,7 @@ function renderTaskDetailFollowerPicker(task) {
   const followerIDs = new Set(taskDetailFollowerIDs(task));
   const automaticFollowerIDs = new Set([task.created_by].map(Number).filter(Boolean));
   const users = taskDetailSelectableUsers();
-  return `<div class="task-detail-follower-picker" data-task-detail-follower-picker><input type="search" data-task-detail-follower-search placeholder="添加关注人" aria-label="搜索关注人" autocomplete="off" /><div class="task-detail-follower-picker-options" role="listbox" aria-label="关注人列表">${users.map((user) => { const name = taskDetailValue(user.display_name || user.username); const selected = followerIDs.has(Number(user.id)); const automatic = automaticFollowerIDs.has(Number(user.id)); const external = user.company_role === "guest" ? '<span class="task-detail-follower-external-badge">外部</span>' : ""; const check = selected ? '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8 3.2 3.2L13 4.5" /></svg>' : ""; return `<button type="button" class="task-detail-follower-picker-option${selected ? " is-selected" : ""}" data-task-detail-follower-option data-user-id="${user.id}" role="option" aria-selected="${selected}"${automatic ? ' data-task-detail-automatic-follower aria-label="创建者会自动关注"' : ""}>${taskDetailFollowerPickerAvatar(user, name)}<span class="task-detail-follower-picker-name">${escapeHTML(name)}${external}</span><b class="task-detail-follower-picker-check" aria-hidden="true">${check}</b></button>`; }).join("")}</div></div>`;
+  return `<div class="task-detail-follower-picker" data-task-detail-follower-picker><input type="search" data-task-detail-follower-search placeholder="添加关注人" aria-label="搜索关注人" autocomplete="off" /><div class="task-detail-follower-picker-options" role="listbox" aria-label="关注人列表">${users.map((user) => { const name = taskDetailValue(user.display_name || user.username); const selected = followerIDs.has(Number(user.id)); const automatic = automaticFollowerIDs.has(Number(user.id)); const external = user.projectRole === "guest" ? '<span class="task-detail-follower-external-badge">外部</span>' : ""; const check = selected ? '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8 3.2 3.2L13 4.5" /></svg>' : ""; return `<button type="button" class="task-detail-follower-picker-option${selected ? " is-selected" : ""}" data-task-detail-follower-option data-user-id="${user.id}" role="option" aria-selected="${selected}"${automatic ? ' data-task-detail-automatic-follower aria-label="创建者会自动关注"' : ""}>${taskDetailFollowerPickerAvatar(user, name)}<span class="task-detail-follower-picker-name">${escapeHTML(name)}${external}</span><b class="task-detail-follower-picker-check" aria-hidden="true">${check}</b></button>`; }).join("")}</div></div>`;
 }
 
 function taskDetailAssigneeValue(task) {
@@ -20219,8 +22016,11 @@ function taskDetailAssigneeValue(task) {
 }
 
 function taskDetailSelectableUsers() {
-  const memberIDs = new Set(state.members.map((member) => Number(member.user_id)));
-  return projectIdentityUsers().filter((user) => user.status === "active" && memberIDs.has(Number(user.id)));
+  const memberships = new Map(state.members
+    .filter(member => Number(member.project_id || state.membersProjectID) === Number(state.activeProjectId))
+    .map(member => [Number(member.user_id), member]));
+  return projectIdentityUsers().filter(user => user.status === "active" && memberships.has(Number(user.id)))
+    .map(user => ({...user, projectRole: projectPermissionRole(user, memberships.get(Number(user.id)))}));
 }
 
 function taskDetailCommentAuthor(comment) {
@@ -20231,16 +22031,66 @@ function taskDetailCommentAuthor(comment) {
 
 function renderTaskDetailCommentAttachments(comment) {
   const attachments = Array.isArray(comment?.attachments) ? comment.attachments : [];
+  const formatBytes = (raw) => {
+    const bytes = Number(raw);
+    if (!Number.isFinite(bytes) || bytes <= 0) return "";
+    if (bytes >= 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024 * 1024)).toFixed(1)} GB`;
+    if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+    if (bytes >= 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${Math.round(bytes)} B`;
+  };
+  const fileIconSvg = (kind, lowerName) => {
+    if (kind === "video") {
+      return '<svg class="detail-comment-card-icon detail-comment-card-icon--video" viewBox="0 0 44 44" aria-hidden="true"><rect x="1" y="1" width="42" height="42" rx="8" fill="#5E6AD2"/><circle cx="22" cy="22" r="11" fill="rgba(255,255,255,0.22)"/><path d="M19 16.6l9.6 5.4-9.6 5.4V16.6Z" fill="#ffffff"/></svg>';
+    }
+    if (kind === "image") {
+      return '<svg class="detail-comment-card-icon detail-comment-thumb-fallback" viewBox="0 0 44 44" aria-hidden="true"><rect x="1" y="1" width="42" height="42" rx="8" fill="#E8EEF6"/><circle cx="15.5" cy="15.5" r="3.5" fill="#94A3B8"/><path d="M7 34l9.5-10.5 6.5 6.5 5-5.5L37 34H7Z" fill="#64748B"/></svg>';
+    }
+    if (kind === "sheet") {
+      return '<svg class="detail-comment-card-icon" viewBox="0 0 40 44" aria-hidden="true"><path d="M5 2h20l10 10v27a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3V5a3 3 0 0 1 3-3Z" fill="#21A366"/><path d="M25 2v7a3 3 0 0 0 3 3h7L25 2Z" fill="#76CFA4"/><path d="M13 20.5h3.1l3.9 5.5 3.9-5.5H27l-5.3 7.2 5.6 7.8h-3.1l-4.2-5.9-4.2 5.9h-3.1l5.6-7.8-5.3-7.2Z" fill="#ffffff"/></svg>';
+    }
+    if (kind === "pdf") {
+      return '<svg class="detail-comment-card-icon" viewBox="0 0 40 44" aria-hidden="true"><path d="M5 2h20l10 10v27a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3V5a3 3 0 0 1 3-3Z" fill="#E5484D"/><path d="M25 2v7a3 3 0 0 0 3 3h7L25 2Z" fill="#F29B9E"/><text x="19.5" y="31.5" text-anchor="middle" fill="#ffffff" font-size="10.5" font-weight="700" font-family="system-ui,sans-serif">PDF</text></svg>';
+    }
+    if (kind === "ppt") {
+      return '<svg class="detail-comment-card-icon" viewBox="0 0 40 44" aria-hidden="true"><path d="M5 2h20l10 10v27a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3V5a3 3 0 0 1 3-3Z" fill="#F26B27"/><path d="M25 2v7a3 3 0 0 0 3 3h7L25 2Z" fill="#F8AD86"/><path d="M14 20.5h6.5c3.2 0 5.3 1.8 5.3 4.6 0 2.9-2.1 4.7-5.3 4.7h-3.6v4.7H14v-14Zm2.9 2.4v4.5h3.2c1.6 0 2.6-.8 2.6-2.2 0-1.4-1-2.3-2.6-2.3h-3.2Z" fill="#ffffff"/></svg>';
+    }
+    if (/\.(?:md|markdown)$/.test(lowerName)) {
+      return '<svg class="detail-comment-card-icon" viewBox="0 0 40 44" aria-hidden="true"><path d="M5 2h20l10 10v27a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3V5a3 3 0 0 1 3-3Z" fill="#7A7E86"/><path d="M25 2v7a3 3 0 0 0 3 3h7L25 2Z" fill="#A5AAB2"/><path d="M8.5 32.5V21.5h2.5l3 4.4 3-4.4h2.5v11h-2.4v-6.7l-3.1 4.4-3.1-4.4v6.7H8.5Zm16.4-11h2.4v6.7l1.9-1.9 1.6 1.6-4.7 4.7-4.7-4.7 1.6-1.6 1.9 1.9v-6.7Z" fill="#ffffff"/></svg>';
+    }
+    if (kind === "doc" && /\.(?:doc|docx|odt|rtf|wps)$/.test(lowerName)) {
+      return '<svg class="detail-comment-card-icon" viewBox="0 0 40 44" aria-hidden="true"><path d="M5 2h20l10 10v27a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3V5a3 3 0 0 1 3-3Z" fill="#3370FF"/><path d="M25 2v7a3 3 0 0 0 3 3h7L25 2Z" fill="#8BB0FF"/><path d="M9.8 20.5h2.9l2.4 10.2 2.9-10.2h2.7l2.9 10.2 2.4-10.2h2.9l-3.8 14h-2.9l-2.9-9.8-2.9 9.8h-2.9l-3.7-14Z" fill="#ffffff"/></svg>';
+    }
+    return '<svg class="detail-comment-card-icon" viewBox="0 0 40 44" aria-hidden="true"><path d="M5 2h20l10 10v27a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3V5a3 3 0 0 1 3-3Z" fill="#7A7E86"/><path d="M25 2v7a3 3 0 0 0 3 3h7L25 2Z" fill="#A5AAB2"/><rect x="10" y="20" width="18" height="2.4" rx="1.2" fill="#ffffff"/><rect x="10" y="25.5" width="18" height="2.4" rx="1.2" fill="#ffffff"/><rect x="10" y="31" width="12" height="2.4" rx="1.2" fill="#ffffff"/></svg>';
+  };
   const markup = attachments.map((attachment) => {
     const attachmentID = Number(attachment?.id);
     if (!Number.isSafeInteger(attachmentID) || attachmentID <= 0) return "";
     const fileName = String(attachment?.file_name || "").trim() || "附件";
+    const lowerName = fileName.toLowerCase();
     const contentType = String(attachment?.content_type || "").toLowerCase();
-    const attributes = `type="button" class="task-detail-comment-attachment-download" data-task-detail-comment-attachment-download data-attachment-id="${attachmentID}" data-attachment-name="${escapeAttribute(fileName)}"`;
-    if (contentType.startsWith("image/")) {
-      return `<div class="task-detail-comment-attachment task-detail-comment-image-attachment" data-task-detail-comment-attachment><button ${attributes}><img class="task-detail-comment-image-preview" data-task-detail-comment-image-preview data-attachment-id="${attachmentID}" alt="${escapeAttribute(fileName)}" hidden /><span>${escapeHTML(fileName)}</span></button></div>`;
-    }
-    return `<div class="task-detail-comment-attachment task-detail-comment-file-attachment" data-task-detail-comment-attachment><button ${attributes}>${escapeHTML(fileName)}</button></div>`;
+    const fileKind = contentType.startsWith("image/") || /\.(?:avif|bmp|gif|jpe?g|png|svg|webp)$/.test(lowerName)
+      ? "image"
+      : (contentType.startsWith("video/") || /\.(?:avi|m4v|mkv|mov|mp4|mpeg|mpg|ogv|webm)$/.test(lowerName)
+        ? "video"
+        : (/\.(?:csv|et|ods|xls|xlsx)$/.test(lowerName) || contentType.includes("spreadsheet") || contentType.includes("excel")
+          ? "sheet"
+          : (contentType === "application/pdf" || /\.pdf$/.test(lowerName)
+            ? "pdf"
+            : (/\.(?:doc|docx|md|markdown|odt|rtf|txt|wps)$/.test(lowerName) || contentType.startsWith("text/") || contentType.includes("word")
+              ? "doc"
+              : (/\.(?:dps|key|ppt|pptx)$/.test(lowerName) || contentType.includes("presentation")
+                ? "ppt"
+                : "file")))));
+    const sizeText = formatBytes(attachment?.file_size ?? attachment?.size ?? 0);
+    const kindClass = fileKind === "image" ? "task-detail-comment-image-attachment" : "task-detail-comment-file-attachment";
+    const thumbInner = fileKind === "image"
+      ? `<img class="task-detail-comment-image-preview" data-task-detail-comment-image-preview data-attachment-id="${attachmentID}" alt="${escapeAttribute(fileName)}" hidden />${fileIconSvg("image", lowerName)}`
+      : fileIconSvg(fileKind, lowerName);
+    const downloadAttrs = `type="button" class="task-detail-comment-attachment-download" data-task-detail-comment-attachment-download data-attachment-id="${attachmentID}" data-attachment-name="${escapeAttribute(fileName)}" data-file-kind="${fileKind}" title="${escapeAttribute(fileName)}"`;
+    const previewBtn = `<button type="button" class="detail-comment-attachment-preview-btn" data-task-detail-comment-attachment-preview data-attachment-id="${attachmentID}" aria-label="预览 ${escapeAttribute(fileName)}" title="预览">预览</button>`;
+    const downloadActionBtn = `<button type="button" class="detail-comment-attachment-preview-btn" data-task-detail-comment-attachment-download data-attachment-id="${attachmentID}" data-attachment-name="${escapeAttribute(fileName)}" aria-label="下载 ${escapeAttribute(fileName)}" title="下载">下载</button>`;
+    return `<div class="task-detail-comment-attachment ${kindClass}" data-task-detail-comment-attachment data-file-kind="${fileKind}"><button type="button" class="detail-comment-card-thumb" data-task-detail-comment-attachment-preview data-attachment-id="${attachmentID}" data-file-kind="${fileKind}" aria-label="预览 ${escapeAttribute(fileName)}" title="预览">${thumbInner}</button><span class="detail-comment-card-meta"><button ${downloadAttrs}>${escapeHTML(fileName)}</button>${sizeText ? `<span class="detail-comment-card-size">${escapeHTML(sizeText)}</span>` : ""}</span><span class="detail-comment-card-actions">${previewBtn}${downloadActionBtn}</span></div>`;
   }).join("");
   return markup ? `<div class="task-detail-comment-attachments">${markup}</div>` : "";
 }
@@ -20311,6 +22161,128 @@ function hydrateTaskDetailCommentImagePreviews(root = taskDetailDrawer) {
   });
 }
 
+const DETAIL_COMMENT_SEND_MODE_KEY = "qforge_detail_comment_send_mode";
+let detailCommentSendMode = (() => {
+  try {
+    return localStorage.getItem(DETAIL_COMMENT_SEND_MODE_KEY) === "ctrl-enter" ? "ctrl-enter" : "enter";
+  } catch {
+    return "enter";
+  }
+})();
+
+function detailCommentPlaceholder(mode = detailCommentSendMode) {
+  return mode === "ctrl-enter"
+    ? "请输入评论，Ctrl + Enter 发送 / Enter 换行"
+    : "请输入评论，Enter 发送 / Ctrl + Enter 换行";
+}
+
+function setDetailCommentSendMode(mode) {
+  detailCommentSendMode = mode === "ctrl-enter" ? "ctrl-enter" : "enter";
+  try { localStorage.setItem(DETAIL_COMMENT_SEND_MODE_KEY, detailCommentSendMode); } catch {}
+  const placeholder = detailCommentPlaceholder(detailCommentSendMode);
+  document.querySelectorAll('[data-task-detail-comment-form] textarea[name="content"], [data-bug-detail-comment-form] textarea[name="content"]')
+    .forEach((textarea) => { textarea.placeholder = placeholder; });
+}
+
+function detailCommentFileCategory(fileName, contentType = "") {
+  const lowerName = String(fileName || "").trim().toLowerCase();
+  const mime = String(contentType || "").trim().toLowerCase();
+  if (mime.startsWith("image/") || /\.(?:avif|bmp|gif|jpe?g|png|svg|webp)$/.test(lowerName)) {
+    return { kind: "image", badge: "图片" };
+  }
+  if (mime.startsWith("video/") || /\.(?:avi|m4v|mkv|mov|mp4|mpeg|mpg|ogv|webm)$/.test(lowerName)) {
+    return { kind: "video", badge: "视频" };
+  }
+  if (/\.(?:csv|et|ods|xls|xlsx)$/.test(lowerName) || mime.includes("spreadsheet") || mime.includes("excel")) {
+    return { kind: "sheet", badge: "表格" };
+  }
+  if (mime === "application/pdf" || /\.pdf$/.test(lowerName)) {
+    return { kind: "pdf", badge: "PDF" };
+  }
+  if (/\.(?:doc|docx|md|odt|rtf|txt|wps)$/.test(lowerName) || mime.startsWith("text/") || mime.includes("word")) {
+    return { kind: "doc", badge: "文档" };
+  }
+  if (/\.(?:dps|key|ppt|pptx)$/.test(lowerName) || mime.includes("presentation")) {
+    return { kind: "ppt", badge: "演示" };
+  }
+  if (/\.(?:7z|gz|rar|tar|zip)$/.test(lowerName)) {
+    return { kind: "archive", badge: "压缩包" };
+  }
+  return { kind: "file", badge: "附件" };
+}
+
+function formatDetailCommentFileSize(size) {
+  const bytes = Number(size);
+  if (!Number.isFinite(bytes) || bytes < 0) return "";
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(bytes < 10240 ? 1 : 0)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function renderDetailCommentSubmitSplit(scope, menuOpen = false) {
+  const modeAttr = `data-${scope}-detail-comment-send-mode`;
+  const toggleAttr = `data-${scope}-detail-comment-send-menu-toggle`;
+  const menuAttr = `data-${scope}-detail-comment-send-menu`;
+  const checkSvg = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8.2 3.1 3.1L13 4.5" /></svg>';
+  const menuMarkup = menuOpen ? `<div class="detail-comment-send-menu" ${menuAttr} role="menu" aria-label="选择发送快捷键">
+    <button type="button" class="detail-comment-send-option${detailCommentSendMode === "enter" ? " is-selected" : ""}" role="menuitemradio" aria-checked="${detailCommentSendMode === "enter"}" ${modeAttr}="enter"><span>Enter 发送<small>Ctrl + Enter 换行</small></span><span class="detail-comment-send-check" aria-hidden="true">${detailCommentSendMode === "enter" ? checkSvg : ""}</span></button>
+    <button type="button" class="detail-comment-send-option${detailCommentSendMode === "ctrl-enter" ? " is-selected" : ""}" role="menuitemradio" aria-checked="${detailCommentSendMode === "ctrl-enter"}" ${modeAttr}="ctrl-enter"><span>Ctrl + Enter 发送<small>Enter 换行</small></span><span class="detail-comment-send-check" aria-hidden="true">${detailCommentSendMode === "ctrl-enter" ? checkSvg : ""}</span></button>
+  </div>` : "";
+  return `<span class="detail-comment-submit-group" data-${scope}-detail-comment-submit-group><button class="task-detail-comment-submit" type="submit" aria-label="回复" disabled><span class="detail-comment-submit-label">回复</span></button><button class="detail-comment-submit-caret" type="button" ${toggleAttr} aria-label="切换发送快捷键" title="切换发送快捷键" aria-haspopup="menu" aria-expanded="${menuOpen}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4.5 6.25 3.5 3.5 3.5-3.5" /></svg></button>${menuMarkup}</span>`;
+}
+
+function handleDetailCommentKeydown(event, scope) {
+  const input = event.target?.closest?.(`[data-${scope}-detail-comment-form] textarea[name="content"]`);
+  if (!input) return false;
+  if (event.key === "Escape") {
+    const hasPanel = scope === "bug" ? Boolean(bugDetailCommentToolPanel) : Boolean(taskDetailCommentToolPanel);
+    if (hasPanel) {
+      event.preventDefault();
+      event.stopPropagation();
+      if (scope === "bug") {
+        bugDetailCommentToolPanel = "";
+        renderBugDetailCommentComposerControls();
+      } else {
+        taskDetailCommentToolPanel = "";
+        renderTaskDetailCommentComposerControls();
+      }
+      return true;
+    }
+    return false;
+  }
+  if (event.key !== "Enter" || event.isComposing || event.keyCode === 229) return false;
+  const hasModifier = event.ctrlKey || event.metaKey;
+  const form = input.form || input.closest(`[data-${scope}-detail-comment-form]`);
+  const draft = scope === "bug" ? bugDetailCommentAttachmentDraft : taskDetailCommentAttachmentDraft;
+  if (detailCommentSendMode === "enter") {
+    if (hasModifier) {
+      event.preventDefault();
+      insertDetailCommentText(input, "\n");
+      if (scope === "bug") updateBugDetailCommentSubmitState(form);
+      else updateTaskDetailCommentSubmitState(form);
+      return true;
+    }
+    if (!event.shiftKey && !event.altKey) {
+      event.preventDefault();
+      if (canSubmitTaskDetailComment(input.value, draft)) {
+        if (typeof form?.requestSubmit === "function") form.requestSubmit();
+        else form?.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
+      }
+      return true;
+    }
+    return false;
+  }
+  if (hasModifier) {
+    event.preventDefault();
+    if (canSubmitTaskDetailComment(input.value, draft)) {
+      if (typeof form?.requestSubmit === "function") form.requestSubmit();
+      else form?.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
+    }
+    return true;
+  }
+  return false;
+}
+
 function renderTaskDetailCommentTools(expanded = taskDetailCommentComposerExpanded, panel = taskDetailCommentToolPanel) {
   const textActive = expanded && !panel;
   const formatToggleMarkup = `<button class="task-detail-comment-tool task-detail-comment-tool-text${textActive ? " is-active" : ""}" type="button" data-task-detail-comment-tool="text" data-task-detail-tooltip="显示格式工具栏" title="显示格式工具栏" aria-label="显示格式工具栏" aria-pressed="${textActive}">Aa</button>`;
@@ -20318,7 +22290,7 @@ function renderTaskDetailCommentTools(expanded = taskDetailCommentComposerExpand
     <button class="task-detail-comment-tool${panel === "emoji" ? " is-active" : ""}" aria-pressed="${panel === "emoji"}" type="button" data-task-detail-comment-tool="emoji" data-task-detail-tooltip="表情" title="表情" aria-label="添加表情"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.25"/><circle cx="7.4" cy="8" r=".7" fill="currentColor" stroke="none"/><circle cx="12.6" cy="8" r=".7" fill="currentColor" stroke="none"/><path d="M6.75 12c.8 1.05 1.9 1.58 3.25 1.58S12.45 13.05 13.25 12"/></svg></button>
     <button class="task-detail-comment-tool task-detail-comment-tool-at${panel === "mention" ? " is-active" : ""}" aria-pressed="${panel === "mention"}" type="button" data-task-detail-comment-tool="mention" data-task-detail-tooltip="提及成员" title="提及成员" aria-label="提及成员">@</button>
     <button class="task-detail-comment-tool" aria-pressed="${panel === "image"}" type="button" data-task-detail-comment-tool="image" data-task-detail-tooltip="图片" title="图片" aria-label="添加图片"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3.25" y="4" width="13.5" height="12" rx="1.5"/><circle cx="7.25" cy="8" r="1"/><path d="m4.5 14 3.65-3.4 2.25 2 1.7-1.55 3.4 2.95"/></svg></button>
-    <button class="task-detail-comment-tool" aria-pressed="${panel === "attachment"}" type="button" data-task-detail-comment-tool="attachment" data-task-detail-tooltip="添加附件" title="添加附件" aria-label="添加附件"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m7.2 10.95 4.72-4.72a2.35 2.35 0 0 1 3.32 3.32l-5.78 5.78a3.55 3.55 0 0 1-5.02-5.02l5.2-5.2"/></svg></button>
+    <button class="task-detail-comment-tool" aria-pressed="${panel === "attachment"}" type="button" data-task-detail-comment-tool="attachment" data-task-detail-tooltip="添加附件" title="添加附件（支持视频、文档、表格、图片等）" aria-label="添加附件（支持视频、文档、表格、图片等）"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m7.2 10.95 4.72-4.72a2.35 2.35 0 0 1 3.32 3.32l-5.78 5.78a3.55 3.55 0 0 1-5.02-5.02l5.2-5.2"/></svg></button>
     <span class="task-detail-comment-tools-divider" aria-hidden="true"></span>`;
   const toolbarMarkup = `${formatToggleMarkup}${commentToolMarkup}`;
   return `<span class="task-detail-comment-tools" data-task-detail-comment-tools>${toolbarMarkup}</span>`;
@@ -20451,10 +22423,12 @@ function renderTaskDetailCommentAttachmentDraft() {
   if (!taskDetailCommentAttachmentDraft.length) return "";
   return `<div class="task-detail-comment-attachment-draft" data-task-detail-comment-attachment-draft aria-label="待发送附件">${taskDetailCommentAttachmentDraft.map((item) => {
     const fileName = String(item.file?.name || "附件");
+    const category = detailCommentFileCategory(fileName, item.file?.type);
+    const sizeText = formatDetailCommentFileSize(item.file?.size);
     const preview = item.previewURL
-      ? `<span class="task-detail-comment-attachment-preview"><img src="${escapeAttribute(item.previewURL)}" alt="${escapeAttribute(fileName)}" /></span>`
-      : `<span class="task-detail-comment-attachment-file">${escapeHTML(fileName)}</span>`;
-    return `<span class="task-detail-comment-attachment-item">${preview}<button class="task-detail-comment-attachment-remove" type="button" data-task-detail-comment-attachment-remove="${escapeAttribute(item.id)}" aria-label="移除附件 ${escapeAttribute(fileName)}">×</button></span>`;
+      ? `<span class="task-detail-comment-attachment-preview"><img src="${escapeAttribute(item.previewURL)}" alt="${escapeAttribute(fileName)}" /></span><span class="detail-comment-attachment-meta"><span class="task-detail-comment-attachment-file" title="${escapeAttribute(fileName)}">${escapeHTML(fileName)}</span>${sizeText ? `<small class="detail-comment-attachment-size">${escapeHTML(sizeText)}</small>` : ""}</span>`
+      : `<span class="detail-comment-attachment-badge" data-file-kind="${category.kind}">${escapeHTML(category.badge)}</span><span class="detail-comment-attachment-meta"><span class="task-detail-comment-attachment-file" title="${escapeAttribute(fileName)}">${escapeHTML(fileName)}</span>${sizeText ? `<small class="detail-comment-attachment-size">${escapeHTML(sizeText)}</small>` : ""}</span>`;
+    return `<span class="task-detail-comment-attachment-item" data-file-kind="${category.kind}">${preview}<button class="task-detail-comment-attachment-remove" type="button" data-task-detail-comment-attachment-remove="${escapeAttribute(item.id)}" aria-label="移除附件 ${escapeAttribute(fileName)}">×</button></span>`;
   }).join("")}</div>`;
 }
 
@@ -20485,7 +22459,10 @@ function renderTaskDetailCommentComposerControls() {
   const composerState = captureTaskDetailCommentComposerState(form);
   form.classList.toggle("is-expanded", taskDetailCommentComposerExpanded);
   const input = form.querySelector('textarea[name="content"]');
-  if (input) input.rows = taskDetailCommentComposerExpanded ? 3 : 1;
+  if (input) {
+    input.rows = taskDetailCommentComposerExpanded ? 3 : 1;
+    input.placeholder = detailCommentPlaceholder();
+  }
   if (!form.querySelector("[data-task-detail-comment-file-input]")) {
     form.insertAdjacentHTML("afterbegin", '<input type="file" data-task-detail-comment-file-input multiple hidden /><input type="file" data-task-detail-comment-image-input accept="image/*" multiple hidden />');
   }
@@ -20495,6 +22472,8 @@ function renderTaskDetailCommentComposerControls() {
   if (attachmentDraftMarkup) input?.insertAdjacentHTML("beforebegin", attachmentDraftMarkup);
   const toolbar = form.querySelector("[data-task-detail-comment-tools]");
   if (toolbar) toolbar.outerHTML = renderTaskDetailCommentTools();
+  const submitGroup = form.querySelector("[data-task-detail-comment-submit-group]");
+  if (submitGroup) submitGroup.outerHTML = renderDetailCommentSubmitSplit("task", taskDetailCommentToolPanel === "send-mode");
   form.querySelector("[data-task-detail-comment-format-toolbar]")?.remove();
   if (taskDetailCommentComposerExpanded) {
     form.insertAdjacentHTML("beforeend", renderTaskDetailCommentFormatToolbar());
@@ -20613,10 +22592,14 @@ function renderBugDetailComment(comment) {
   const parent = (state.bugDetail?.comments || []).find(item => Number(item.id) === Number(comment.parent_id));
   const paths = {reply:'M4 4h16v12H9l-5 4V4Z M8 9h1m3 0h1m3 0h1', edit:'m4 16 12-12 4 4-12 12H4v-4Z', delete:'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 10v7M14 10v7'};
   const action = (key,label) => `<button type="button" data-bug-comment-action="${key}" data-comment-id="${comment.id}" aria-label="${label}" title="${label}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${paths[key]}"/></svg></button>`;
-  return `<article class="bug-comment-card" data-bug-comment-id="${comment.id}"><span class="bug-comment-avatar" ${memberAvatarAttributes(user||{id:comment.author_id})}>${avatar}</span><div class="bug-comment-body"><header class="bug-comment-heading"><strong>${escapeHTML(author)}</strong><span class="bug-comment-meta"><span class="bug-comment-actions">${action('reply','回复')}${editable ? action('edit','编辑')+action('delete','删除') : ''}</span><time>${escapeHTML(formatDateTime(comment.created_at))}</time></span></header><div class="task-detail-comment-content">${parent ? `<span class="bug-comment-reply-to">回复${escapeHTML(taskDetailCommentAuthor(parent))}：</span>` : ''}${renderTaskDetailCommentMarkdown(String(comment.content || ''))}</div>${renderBugDetailCommentAttachments(comment)}<div data-bug-comment-editor-host></div></div></article>`;
+  const hasText = String(comment.content || "").trim().length > 0;
+  const contentMarkup = (parent || hasText)
+    ? `<div class="task-detail-comment-content">${parent ? `<span class="bug-comment-reply-to">回复${escapeHTML(taskDetailCommentAuthor(parent))}：</span>` : ''}${hasText ? renderTaskDetailCommentMarkdown(String(comment.content || '')) : ''}</div>`
+    : '';
+  return `<article class="bug-comment-card" data-bug-comment-id="${comment.id}"><span class="bug-comment-avatar" ${memberAvatarAttributes(user||{id:comment.author_id})}>${avatar}</span><div class="bug-comment-body"><header class="bug-comment-heading"><strong>${escapeHTML(author)}</strong><span class="bug-comment-meta"><span class="bug-comment-actions">${action('reply','回复')}${editable ? action('edit','编辑')+action('delete','删除') : ''}</span><time>${escapeHTML(formatDateTime(comment.created_at))}</time></span></header>${contentMarkup}${renderBugDetailCommentAttachments(comment)}<div data-bug-comment-editor-host></div></div></article>`;
 }
 
-function renderBugCommentThreads(comments) {
+function renderBugCommentThreads(comments, { hiddenCount = 0 } = {}) {
   const ids = new Set(comments.map(item => Number(item.id)));
   const render = (item, seen = new Set()) => {
     if (seen.has(item.id)) return '';
@@ -20624,7 +22607,8 @@ function renderBugCommentThreads(comments) {
     const replies = comments.filter(child => Number(child.parent_id) === Number(item.id));
     return `${renderBugDetailComment(item)}${replies.length ? `<div class="bug-comment-replies">${replies.map(child => render(child,next)).join('')}</div>` : ''}`;
   };
-  return comments.filter(item => !item.parent_id || !ids.has(Number(item.parent_id))).map(item => `<div class="bug-comment-thread">${render(item)}</div>`).join('');
+  const roots = comments.filter(item => !item.parent_id || !ids.has(Number(item.parent_id)));
+  return roots.map((item, idx) => `<div class="bug-comment-thread"${idx < hiddenCount ? ' data-detail-feed-earlier="true"' : ''}>${render(item)}</div>`).join('');
 }
 
 async function handleBugCommentAction(button) {
@@ -20675,10 +22659,14 @@ function renderTaskDetailCommentCard(comment) {
   const parent = (state.taskDetail?.comments || []).find(item => Number(item.id) === Number(comment.parent_id));
   const paths = {reply:'M4 4h16v12H9l-5 4V4Z M8 9h1m3 0h1m3 0h1', edit:'m4 16 12-12 4 4-12 12H4v-4Z', delete:'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 10v7M14 10v7'};
   const action = (key,label) => `<button type="button" data-task-comment-action="${key}" data-comment-id="${comment.id}" aria-label="${label}" title="${label}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${paths[key]}"/></svg></button>`;
-  return `<article class="bug-comment-card" data-task-comment-id="${comment.id}"><span class="bug-comment-avatar" ${memberAvatarAttributes(user||{id:comment.author_id})}>${avatar}</span><div class="bug-comment-body"><header class="bug-comment-heading"><strong>${escapeHTML(author)}</strong><span class="bug-comment-meta"><span class="bug-comment-actions">${action('reply','回复')}${editable ? action('edit','编辑')+action('delete','删除') : ''}</span><time>${escapeHTML(formatDateTime(comment.created_at))}</time></span></header><div class="task-detail-comment-content">${parent ? `<span class="bug-comment-reply-to">回复${escapeHTML(taskDetailCommentAuthor(parent))}：</span>` : ''}${renderTaskDetailCommentMarkdown(String(comment.content || ''))}</div>${renderTaskDetailCommentAttachments(comment)}<div data-task-comment-editor-host></div></div></article>`;
+  const hasText = String(comment.content || "").trim().length > 0;
+  const contentMarkup = (parent || hasText)
+    ? `<div class="task-detail-comment-content">${parent ? `<span class="bug-comment-reply-to">回复${escapeHTML(taskDetailCommentAuthor(parent))}：</span>` : ''}${hasText ? renderTaskDetailCommentMarkdown(String(comment.content || '')) : ''}</div>`
+    : '';
+  return `<article class="bug-comment-card" data-task-comment-id="${comment.id}"><span class="bug-comment-avatar" ${memberAvatarAttributes(user||{id:comment.author_id})}>${avatar}</span><div class="bug-comment-body"><header class="bug-comment-heading"><strong>${escapeHTML(author)}</strong><span class="bug-comment-meta"><span class="bug-comment-actions">${action('reply','回复')}${editable ? action('edit','编辑')+action('delete','删除') : ''}</span><time>${escapeHTML(formatDateTime(comment.created_at))}</time></span></header>${contentMarkup}${renderTaskDetailCommentAttachments(comment)}<div data-task-comment-editor-host></div></div></article>`;
 }
 
-function renderTaskCommentThreads(comments) {
+function renderTaskCommentThreads(comments, { hiddenCount = 0 } = {}) {
   const ids = new Set(comments.map(item => Number(item.id)));
   const render = (item, seen = new Set()) => {
     if (seen.has(item.id)) return '';
@@ -20686,7 +22674,8 @@ function renderTaskCommentThreads(comments) {
     const replies = comments.filter(child => Number(child.parent_id) === Number(item.id));
     return `${renderTaskDetailCommentCard(item)}${replies.length ? `<div class="bug-comment-replies">${replies.map(child => render(child,next)).join('')}</div>` : ''}`;
   };
-  return comments.filter(item => !item.parent_id || !ids.has(Number(item.parent_id))).map(item => `<div class="bug-comment-thread">${render(item)}</div>`).join('');
+  const roots = comments.filter(item => !item.parent_id || !ids.has(Number(item.parent_id)));
+  return roots.map((item, idx) => `<div class="bug-comment-thread"${idx < hiddenCount ? ' data-detail-feed-earlier="true"' : ''}>${render(item)}</div>`).join('');
 }
 
 async function handleTaskCommentAction(button) {
@@ -20788,10 +22777,12 @@ function renderBugDetailCommentAttachmentDraft() {
   if (!bugDetailCommentAttachmentDraft.length) return "";
   return `<div class="task-detail-comment-attachment-draft" data-bug-detail-comment-attachment-draft aria-label="待发送附件">${bugDetailCommentAttachmentDraft.map((item) => {
     const fileName = String(item.file?.name || "附件");
+    const category = detailCommentFileCategory(fileName, item.file?.type);
+    const sizeText = formatDetailCommentFileSize(item.file?.size);
     const preview = item.previewURL
-      ? `<span class="task-detail-comment-attachment-preview"><img src="${escapeAttribute(item.previewURL)}" alt="${escapeAttribute(fileName)}" /></span>`
-      : `<span class="task-detail-comment-attachment-file">${escapeHTML(fileName)}</span>`;
-    return `<span class="task-detail-comment-attachment-item">${preview}<button class="task-detail-comment-attachment-remove" type="button" data-bug-detail-comment-attachment-remove="${escapeAttribute(item.id)}" aria-label="移除附件 ${escapeAttribute(fileName)}">×</button></span>`;
+      ? `<span class="task-detail-comment-attachment-preview"><img src="${escapeAttribute(item.previewURL)}" alt="${escapeAttribute(fileName)}" /></span><span class="detail-comment-attachment-meta"><span class="task-detail-comment-attachment-file" title="${escapeAttribute(fileName)}">${escapeHTML(fileName)}</span>${sizeText ? `<small class="detail-comment-attachment-size">${escapeHTML(sizeText)}</small>` : ""}</span>`
+      : `<span class="detail-comment-attachment-badge" data-file-kind="${category.kind}">${escapeHTML(category.badge)}</span><span class="detail-comment-attachment-meta"><span class="task-detail-comment-attachment-file" title="${escapeAttribute(fileName)}">${escapeHTML(fileName)}</span>${sizeText ? `<small class="detail-comment-attachment-size">${escapeHTML(sizeText)}</small>` : ""}</span>`;
+    return `<span class="task-detail-comment-attachment-item" data-file-kind="${category.kind}">${preview}<button class="task-detail-comment-attachment-remove" type="button" data-bug-detail-comment-attachment-remove="${escapeAttribute(item.id)}" aria-label="移除附件 ${escapeAttribute(fileName)}">×</button></span>`;
   }).join("")}</div>`;
 }
 
@@ -20818,18 +22809,24 @@ function renderBugDetailCommentComposerControls() {
   const composerState = captureTaskDetailCommentComposerState(form);
   form.classList.toggle("is-expanded", bugDetailCommentComposerExpanded);
   const input = form.querySelector('textarea[name="content"]');
-  if (input) input.rows = bugDetailCommentComposerExpanded ? 3 : 1;
+  if (input) {
+    input.rows = bugDetailCommentComposerExpanded ? 3 : 2;
+    input.placeholder = detailCommentPlaceholder();
+  }
   form.classList.toggle("has-attachments", bugDetailCommentAttachmentDraft.length > 0);
   form.querySelector("[data-bug-detail-comment-attachment-draft]")?.remove();
   const draftMarkup = renderBugDetailCommentAttachmentDraft();
   if (draftMarkup) input?.insertAdjacentHTML("beforebegin", draftMarkup);
   const toolbar = form.querySelector("[data-bug-detail-comment-tools]");
   if (toolbar) toolbar.outerHTML = renderBugDetailCommentTools();
+  const submitGroup = form.querySelector("[data-bug-detail-comment-submit-group]");
+  if (submitGroup) submitGroup.outerHTML = renderDetailCommentSubmitSplit("bug", bugDetailCommentToolPanel === "send-mode");
   form.querySelector("[data-bug-detail-comment-format-toolbar]")?.remove();
   if (bugDetailCommentComposerExpanded) form.insertAdjacentHTML("beforeend", renderBugDetailCommentFormatToolbar());
   form.querySelector("[data-bug-detail-comment-tool-panel]")?.remove();
   form.insertAdjacentHTML("beforeend", renderBugDetailCommentToolPanel());
   restoreTaskDetailCommentComposerState(form, composerState);
+  updateBugDetailCommentSubmitState(form);
 }
 
 function insertBugDetailCommentText(text) {
@@ -20884,6 +22881,248 @@ function hydrateBugDetailCommentImagePreviews(root = elements.bugDetailDrawer) {
 let taskDetailEditingField = "";
 let taskDetailCommentToolPanel = "";
 let taskDetailCommentComposerExpanded = false;
+let taskDetailFeedTab = "all";
+let taskDetailFeedTaskID = 0;
+
+function formatDetailActivityTimestamp(raw) {
+  if (!raw) return "";
+  const ms = Date.parse(raw);
+  if (Number.isNaN(ms)) return String(raw);
+  const date = new Date(ms);
+  const now = new Date();
+  const fmtDay = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const hhmm = `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+  const todayStr = fmtDay(now);
+  const targetStr = fmtDay(date);
+  if (targetStr === todayStr) return `今天 ${hhmm}`;
+  const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+  if (targetStr === fmtDay(yesterday)) return `昨天 ${hhmm}`;
+  return `${targetStr} ${hhmm}`;
+}
+
+function renderDetailFeedTabs(scope, activeTab = "all") {
+  const tabs = [
+    ["all", "所有动态"],
+    ["comments", "仅评论"],
+    ["attachments", "仅附件"],
+  ];
+  return `<div class="detail-activity-tabs" role="tablist" aria-label="动态筛选">${tabs.map(([key, label]) => `<button type="button" class="detail-activity-tab${activeTab === key ? " is-active" : ""}" role="tab" aria-selected="${activeTab === key}" data-${scope}-detail-feed-tab="${key}">${label}</button>`).join("")}</div>`;
+}
+
+function renderDetailActivityIcon(action) {
+  if (action === "created") {
+    return '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3.25v9.5M3.25 8h9.5"/></svg>';
+  }
+  if (String(action || "").includes("attachment")) {
+    return '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m5.8 8.8 3.8-3.8a1.9 1.9 0 0 1 2.7 2.7l-4.6 4.6a2.85 2.85 0 0 1-4-4l4.1-4.1"/></svg>';
+  }
+  return '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.2" fill="currentColor" stroke="none"/></svg>';
+}
+
+function resolveDetailActivityLogEntries(scope, item, activityLogs) {
+  const rawLogs = Array.isArray(activityLogs) ? activityLogs : [];
+  const filtered = rawLogs.filter((entry) => entry && entry.action !== "commented");
+  const hasCreated = filtered.some((entry) => entry.action === "created");
+  return hasCreated || !item?.created_at
+    ? filtered
+    : [{
+      id: 0,
+      target_type: scope,
+      target_id: item.id,
+      actor_id: item.created_by,
+      action: "created",
+      created_at: item.created_at,
+    }, ...filtered];
+}
+
+function renderDetailActivityLogEntries(scope, item, activityLogs, { hiddenCount = 0 } = {}) {
+  const references = typeof activityValueReferences === "function" ? activityValueReferences() : { users: detailPeople() };
+  const entries = resolveDetailActivityLogEntries(scope, item, activityLogs);
+  if (!entries.length) return "";
+  const allHidden = hiddenCount >= entries.length;
+  return `<div class="detail-activity-log-list"${allHidden ? ' data-detail-feed-earlier="true"' : ''}>${entries.map((entry, idx) => {
+    const actor = detailPerson(entry.actor_id);
+    const actorName = actor?.display_name || actor?.username || (entry.actor_id ? `用户 #${entry.actor_id}` : "系统");
+    const desc = typeof workItemActivityDescription === "function"
+      ? workItemActivityDescription({ ...entry, target_type: entry.target_type || scope }, references)
+      : (entry.action === "created" ? `创建了${scope === "bug" ? "缺陷" : "任务"}` : "更新了记录");
+    const timeText = formatDetailActivityTimestamp(entry.created_at);
+    return `<div class="detail-activity-log-row"${idx < hiddenCount ? ' data-detail-feed-earlier="true"' : ''}><span class="detail-activity-log-icon" aria-hidden="true">${renderDetailActivityIcon(entry.action)}</span><span class="detail-activity-log-copy"><strong>${escapeHTML(actorName)}</strong><span>${escapeHTML(desc)}</span></span><time class="detail-activity-log-time">${escapeHTML(timeText)}</time></div>`;
+  }).join("")}</div>`;
+}
+
+function collectDetailFeedAttachments(attachments, comments) {
+  const seen = new Set();
+  const list = [];
+  for (const att of Array.isArray(attachments) ? attachments : []) {
+    const id = Number(att?.id);
+    if (!Number.isSafeInteger(id) || id <= 0 || seen.has(id)) continue;
+    seen.add(id);
+    list.push({ ...att, _feedSource: "附件" });
+  }
+  for (const comment of Array.isArray(comments) ? comments : []) {
+    for (const att of Array.isArray(comment?.attachments) ? comment.attachments : []) {
+      const id = Number(att?.id);
+      if (!Number.isSafeInteger(id) || id <= 0 || seen.has(id)) continue;
+      seen.add(id);
+      list.push({ ...att, _feedSource: "评论附件", created_at: att.created_at || comment.created_at, uploaded_by: att.uploaded_by || comment.author_id });
+    }
+  }
+  list.sort((a, b) => (Date.parse(b.created_at || "") || 0) - (Date.parse(a.created_at || "") || 0) || (Number(b.id) - Number(a.id)));
+  return list;
+}
+
+function renderDetailFeedAttachmentsOnly(scope, attachments, comments) {
+  const all = collectDetailFeedAttachments(attachments, comments);
+  if (!all.length) return '<p class="detail-feed-empty">暂无附件</p>';
+  const formatBytes = (raw) => {
+    const bytes = Number(raw);
+    if (!Number.isFinite(bytes) || bytes <= 0) return "";
+    if (bytes >= 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024 * 1024)).toFixed(1)} GB`;
+    if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+    if (bytes >= 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${Math.round(bytes)} B`;
+  };
+  return `<div class="detail-feed-attachment-list">${all.map((att) => {
+    const cardHtml = renderTaskDetailCommentAttachments({ attachments: [att] });
+    const scopedHtml = scope === "bug" ? bugDetailCommentDataAttributes(cardHtml) : cardHtml;
+    const downloadReplaced = scopedHtml.replaceAll(`data-${scope}-detail-comment-attachment-download`, `data-${scope}-detail-feed-attachment-download`);
+    const fileName = String(att.file_name || "附件").trim() || "附件";
+    const sizeText = formatBytes(att.file_size ?? att.size ?? 0);
+    const uploader = detailPerson(att.uploaded_by);
+    const uploaderName = uploader?.display_name || uploader?.username || "";
+    const timeText = formatDetailActivityTimestamp(att.created_at);
+    const extraMeta = [uploaderName, timeText].filter(Boolean).join(" · ");
+    const subline = [sizeText, extraMeta].filter(Boolean).join(" · ");
+    return `<article class="detail-feed-attachment-row" data-feed-attachment-id="${att.id}" title="${escapeAttribute(fileName)}">${downloadReplaced.replace(/^<div class="task-detail-comment-attachments">/, "").replace(/<\/div>$/, "").replace(/<span class="detail-comment-card-size">[^<]*<\/span>/, subline ? `<span class="detail-comment-card-size">${escapeHTML(subline)}</span>` : "")}</article>`;
+  }).join("")}</div>`;
+}
+
+function filterCommentsOnlyFeed(comments) {
+  return (Array.isArray(comments) ? comments : [])
+    .filter((entry) => String(entry?.content || "").trim().length > 0)
+    .map((entry) => (Array.isArray(entry?.attachments) && entry.attachments.length ? { ...entry, attachments: [] } : entry));
+}
+
+function syncDetailFeedTabAfterCommentSubmit(scope, content, hadAttachments) {
+  const hasText = String(content || "").trim().length > 0;
+  const currentTab = scope === "bug" ? bugDetailFeedTab : taskDetailFeedTab;
+  let nextTab = currentTab;
+  if (currentTab === "comments" && !hasText && hadAttachments) {
+    nextTab = "attachments";
+  } else if (currentTab === "attachments" && hasText && !hadAttachments) {
+    nextTab = "comments";
+  }
+  if (nextTab === currentTab) return;
+  if (scope === "bug") bugDetailFeedTab = nextTab;
+  else taskDetailFeedTab = nextTab;
+}
+
+const DETAIL_COMMENT_VISIBLE_LIMIT = 5;
+
+function renderDetailEarlierCommentsToggle(scope, hiddenCount, { tab = "all", expanded = false } = {}) {
+  const count = Number(hiddenCount);
+  if (!Number.isSafeInteger(count) || count <= 0) return "";
+  const unit = tab === "comments" ? "评论" : "动态";
+  const label = expanded ? `收起较早的 ${count} 条${unit}` : `显示较早的 ${count} 条${unit}`;
+  return `<button type="button" class="detail-earlier-comments-toggle" data-${scope}-comment-toggle data-hidden-count="${count}" data-feed-unit="${unit}" aria-expanded="${expanded}"><span class="detail-earlier-comments-dots" aria-hidden="true"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor"><circle cx="3.2" cy="8" r="1.25"/><circle cx="8" cy="8" r="1.25"/><circle cx="12.8" cy="8" r="1.25"/></svg></span><span data-comment-toggle-label>${label}</span></button>`;
+}
+
+function renderWorkItemDetailFeed(scope, { item, comments = [], attachments = [], activityLogs = [], tab = "all", expanded = false }) {
+  if (tab === "attachments") {
+    return renderDetailFeedAttachmentsOnly(scope, attachments, comments);
+  }
+  if (tab === "comments") {
+    const textComments = filterCommentsOnlyFeed(comments);
+    if (!textComments.length) return '<p class="detail-feed-empty">暂无评论</p>';
+    const visibleIds = new Set(textComments.map((entry) => Number(entry.id)));
+    const topLevelCount = textComments.filter((entry) => !entry.parent_id || !visibleIds.has(Number(entry.parent_id))).length;
+    const hiddenCount = Math.max(0, topLevelCount - DETAIL_COMMENT_VISIBLE_LIMIT);
+    const threadMarkup = scope === "bug"
+      ? renderBugCommentThreads(textComments, { hiddenCount })
+      : renderTaskCommentThreads(textComments, { hiddenCount });
+    const toggleMarkup = hiddenCount > 0
+      ? renderDetailEarlierCommentsToggle(scope, hiddenCount, { tab: "comments", expanded })
+      : "";
+    return `${toggleMarkup}<div class="task-detail-comment-list bug-detail-comment-list">${threadMarkup}</div>`;
+  }
+  const activityEntries = resolveDetailActivityLogEntries(scope, item, activityLogs);
+  const commentIds = new Set(comments.map((entry) => Number(entry.id)));
+  const topLevelCommentCount = comments.filter((entry) => !entry.parent_id || !commentIds.has(Number(entry.parent_id))).length;
+  const totalCount = activityEntries.length + topLevelCommentCount;
+  if (!totalCount) {
+    return '<p class="detail-feed-empty">暂无动态</p>';
+  }
+  const hiddenTotal = Math.max(0, totalCount - DETAIL_COMMENT_VISIBLE_LIMIT);
+  const hiddenActivityCount = Math.min(activityEntries.length, hiddenTotal);
+  const hiddenCommentCount = Math.max(0, hiddenTotal - hiddenActivityCount);
+  const toggleMarkup = hiddenTotal > 0
+    ? renderDetailEarlierCommentsToggle(scope, hiddenTotal, { tab: "all", expanded })
+    : "";
+  const activityMarkup = renderDetailActivityLogEntries(scope, item, activityLogs, { hiddenCount: hiddenActivityCount });
+  const threadMarkup = scope === "bug"
+    ? renderBugCommentThreads(comments, { hiddenCount: hiddenCommentCount })
+    : renderTaskCommentThreads(comments, { hiddenCount: hiddenCommentCount });
+  return `${toggleMarkup}${activityMarkup}<div class="task-detail-comment-list bug-detail-comment-list">${threadMarkup}</div>`;
+}
+
+function refreshDetailFeedSectionInPlace(scope) {
+  const drawer = scope === "bug" ? elements.bugDetailDrawer : taskDetailDrawer;
+  const detail = scope === "bug" ? state.bugDetail : state.taskDetail;
+  const section = drawer?.querySelector(`[data-${scope}-comment-section]`);
+  if (!section || !detail) return;
+  const item = scope === "bug" ? detail.bug : detail.task;
+  const comments = Array.isArray(detail.comments) ? detail.comments : [];
+  const attachments = Array.isArray(detail.attachments) ? detail.attachments : (Array.isArray(item?.attachments) ? item.attachments : []);
+  const tab = scope === "bug" ? bugDetailFeedTab : taskDetailFeedTab;
+  if (section.dataset.feedTab !== tab) section.dataset.expanded = "false";
+  const expanded = section.dataset.expanded === "true";
+  const feedMarkup = renderWorkItemDetailFeed(scope, {
+    item,
+    comments,
+    attachments,
+    activityLogs: detail.activity_logs,
+    tab,
+    expanded,
+  });
+  section.dataset.feedTab = tab;
+  const existingTabs = section.querySelector(":scope > .detail-activity-tabs");
+  if (existingTabs) {
+    existingTabs.querySelectorAll(`[data-${scope}-detail-feed-tab]`).forEach((btn) => {
+      const active = btn.dataset[`${scope}DetailFeedTab`] === tab;
+      btn.classList.toggle("is-active", active);
+      btn.setAttribute("aria-selected", String(active));
+    });
+    while (existingTabs.nextSibling) existingTabs.nextSibling.remove();
+    const wrap = document.createElement("div");
+    wrap.className = "detail-feed-body is-d3m-feed-enter";
+    wrap.innerHTML = feedMarkup;
+    section.append(wrap);
+    setTimeout(() => wrap.classList.remove("is-d3m-feed-enter"), 260);
+  } else {
+    section.innerHTML = `${renderDetailFeedTabs(scope, tab)}<div class="detail-feed-body">${feedMarkup}</div>`;
+  }
+  if (scope === "bug" && typeof hydrateBugDetailCommentImagePreviews === "function") void hydrateBugDetailCommentImagePreviews();
+  if (scope === "task" && typeof hydrateTaskDetailCommentImagePreviews === "function") void hydrateTaskDetailCommentImagePreviews(taskDetailDrawer);
+}
+
+function animateNewDetailCommentEntry(scope, commentID) {
+  const drawer = scope === "bug" ? elements.bugDetailDrawer : taskDetailDrawer;
+  if (!drawer) return;
+  const submitBtn = drawer.querySelector(`[data-${scope}-detail-comment-form] button[type="submit"]`);
+  if (submitBtn) {
+    flashButtonConfirmation(submitBtn, { doneLabel: "已发送 ✓", defaultLabel: "回复", holdMs: 1550 });
+  }
+  const attr = scope === "bug" ? "data-bug-comment-id" : "data-task-comment-id";
+  const targetCard = Number(commentID) > 0
+    ? drawer.querySelector(`.bug-comment-card[${attr}="${Number(commentID)}"]`)
+    : drawer.querySelector(`.bug-comment-card[${attr}]:last-of-type`);
+  if (targetCard) {
+    targetCard.classList.add("is-d3m-comment-new");
+    targetCard.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
+    setTimeout(() => targetCard.classList.remove("is-d3m-comment-new"), 1900);
+  }
+}
 let taskDetailCommentAttachmentDraft = [];
 let taskDetailCommentAttachmentSequence = 0;
 let taskDetailCommentDraftRevision = 0;
@@ -20986,11 +23225,6 @@ function renderTaskDetailCompactEditor(task, field) {
     return renderTaskDetailFollowerPicker(task);
   }
   return "";
-}
-
-function taskDueDateIsToday(dueDate, now = new Date()) {
-  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-  return String(dueDate || "").slice(0, 10) === today;
 }
 
 function taskDeadlineBellHTML(taskID) {
@@ -21144,6 +23378,7 @@ function taskDetailSubtaskDateSettingsPayload() {
 function taskDetailSubtaskDateSaveIsCurrent(expected) {
   return Boolean(
     expected
+    && expected.dateAccess === state.dateAccessRevision
     && expected.sequence === taskDetailSubtaskDatePanelSequence
     && expected.currentRequest() === expected.requestToken
     && expected.currentSession() === expected.editSession
@@ -21198,8 +23433,11 @@ function completeTaskDetailSubtaskDateSave(expected, saved) {
 
 async function openTaskDetailSubtaskDatePanel(trigger) {
   if (!trigger || trigger.dataset.dateFieldKey !== "due_date") return false;
+  const dateAccess = state.dateAccessRevision;
   const scope = trigger.dataset.dateScope;
   if (scope === "task-detail-subtask-new") {
+    if (!canProjectAction("policy:deadline")) return false;
+    const draft = taskDetailSubtaskDraft;
     taskDetailEditingField = "subtask";
     sharedTaskDatePanel().open({
       anchor: trigger,
@@ -21207,6 +23445,10 @@ async function openTaskDetailSubtaskDatePanel(trigger) {
       mode: "full",
       primaryDateField: "endDate",
       onSave: async (value) => {
+        const current = () => dateAccess === state.dateAccessRevision && draft === taskDetailSubtaskDraft;
+        if (!await verifyDeadlinePermission(current) || !current()) return;
+        if (!draft.dateEdited) draft.originalDueDate = draft.dueDate;
+        draft.dateEdited = true;
         taskDetailSubtaskDueSetting = { ...value, version: 0 };
         taskDetailSubtaskDraft.dueDate = taskDateLegacyValue("due_date", value);
         renderTaskDetailDrawer(state.taskDetail);
@@ -21220,7 +23462,7 @@ async function openTaskDetailSubtaskDatePanel(trigger) {
   if (!subtaskID || !subtask) return false;
   if (!canEditWorkItemDates(subtask)) return false;
   const opened = await openTaskDetailEditorAfterCommit(() => {});
-  if (!opened) return false;
+  if (!opened || dateAccess !== state.dateAccessRevision || !canEditWorkItemDates(subtask)) return false;
   beginTaskDetailSubtaskFieldEdit(trigger, "due");
   const parentTaskID = Number(state.taskDetail?.task?.id || 0);
   const requestToken = taskDetailCurrentRequest;
@@ -21235,6 +23477,9 @@ async function openTaskDetailSubtaskDatePanel(trigger) {
     || Number(state.taskDetail?.task?.id || 0) !== parentTaskID
     || Number(taskDetailSubtaskEditDraft.taskID || 0) !== subtaskID
     || taskEditSession !== expectedSession
+    || dateAccess !== state.dateAccessRevision
+    || !canEditWorkItemDates(subtask)
+    || freshTrigger?.disabled
     || !freshTrigger?.isConnected
   ) return false;
   sharedTaskDatePanel().open({
@@ -21244,6 +23489,7 @@ async function openTaskDetailSubtaskDatePanel(trigger) {
     primaryDateField: "endDate",
     onSave: async (value) => {
       await persistTaskDetailSubtaskDate(setting, value, {
+        dateAccess,
         projectID: Number(state.activeProjectId || subtask.project_id || 0),
         projectRevision: Number(state.projectContextRevision || 0),
         parentTaskID,
@@ -21298,13 +23544,13 @@ function renderTaskDetailSubtaskComposer(subtasks) {
   const editAssignee = taskDetailSelectableUsers().filter(user => user.company_role !== "super_admin").find((user) => Number(user.id) === Number(taskDetailSubtaskEditDraft.assigneeID));
   const editDueDateLabel = taskDetailSubtaskEditDraft.dueDate ? formatTaskDate(taskDetailSubtaskEditDraft.dueDate) : "添加截止时间";
   const editAssigneeLabel = editAssignee ? taskDetailValue(editAssignee.display_name || editAssignee.username) : "添加负责人";
-  const assigneePanel = taskDetailSubtaskDraft.panel === "assignee"
+  const assigneePanel = taskDetailSubtaskDraft.panel === "assignee" && canProjectAction("task:assign")
     ? `<div class="task-detail-subtask-picker task-detail-subtask-assignee-picker" data-task-detail-subtask-picker="assignee"><p>负责人</p><div role="listbox" aria-label="子任务负责人">${taskDetailSelectableUsers().filter(user => user.company_role !== "super_admin").map((user) => { const name = taskDetailValue(user.display_name || user.username); const selected = Number(user.id) === Number(taskDetailSubtaskDraft.assigneeID); const avatar = user.avatar_url ? `<img src="${escapeAttribute(renderedImageSource(user.avatar_url))}" alt="" />` : `<span ${memberAvatarAttributes(user)} aria-hidden="true">${escapeHTML(memberInitial(name))}</span>`; return `<button type="button" class="task-detail-subtask-assignee-option${selected ? " is-selected" : ""}" data-task-detail-subtask-assignee-option data-user-id="${user.id}" role="option" aria-selected="${selected}">${avatar}<b>${escapeHTML(name)}</b>${selected ? '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8 3.2 3.2L13 4.5"/></svg>' : ""}</button>`; }).join("") || '<span class="task-detail-subtask-picker-empty">暂无可选负责人</span>'}</div></div>`
     : "";
   const subtaskRows = subtasks.map((subtask) => {
     const dueDateLabel = taskDetailSubtaskDueLabel(subtask);
     const dueDate = String(subtask?.due_date || subtask?.dueDate || "").slice(0, 10);
-    const dueTodayClass = taskDueDateIsToday(dueDate) ? " is-due-today" : "";
+    const deadline = deadlineAttributes("task", subtask);
     const dueDateContent = dueDate
       ? `${escapeHTML(dueDateLabel)}${taskDeadlineBellHTML(subtask.id)}`
       : taskDetailIcon("calendar");
@@ -21315,14 +23561,14 @@ function renderTaskDetailSubtaskComposer(subtasks) {
       ? `<input class="task-detail-subtask-title" type="text" maxlength="255" value="${escapeAttribute(taskDetailSubtaskEditDraft.title)}" data-task-detail-subtask-edit-title data-task-id="${subtask.id}" aria-label="编辑子任务标题" />`
       : `<button class="task-detail-subtask-title" type="button" data-task-detail-subtask-title data-task-id="${subtask.id}">${escapeHTML(subtask.title)}</button>`;
     const editActions = isTitleEditing
-      ? `<span class="task-detail-subtask-actions task-detail-subtask-edit-actions" data-task-detail-subtask-edit-actions><button type="button" class="task-detail-subtask-due task-detail-subtask-field-button" data-global-date-trigger data-date-scope="task-detail-subtask-saved" data-deadline-date="${escapeAttribute(subtask.due_date || subtask.dueDate || "")}" data-date-entity-type="task" data-date-entity-id="${subtask.id}" data-date-field-key="due_date" aria-label="编辑子任务截止时间">${dueDateContent}</button>${assigneeTrigger}</span>`
+      ? `<span class="task-detail-subtask-actions task-detail-subtask-edit-actions" data-task-detail-subtask-edit-actions><button type="button" class="task-detail-subtask-due task-detail-subtask-field-button" data-global-date-trigger data-date-scope="task-detail-subtask-saved" ${deadline} data-date-entity-type="task" data-date-entity-id="${subtask.id}" data-date-field-key="due_date" aria-label="编辑子任务截止时间">${dueDateContent}</button>${assigneeTrigger}</span>`
       : "";
     const editPanel = !isActive
       ? ""
-      : taskDetailSubtaskEditDraft.panel === "assignee"
+      : taskDetailSubtaskEditDraft.panel === "assignee" && canProjectAction("task:assign")
           ? `<div class="task-detail-subtask-picker task-detail-subtask-assignee-picker" data-task-detail-subtask-edit-picker="assignee"><p>负责人</p><div role="listbox" aria-label="编辑子任务负责人">${taskDetailSelectableUsers().filter(user => user.company_role !== "super_admin").map((user) => { const name = taskDetailValue(user.display_name || user.username); const selected = Number(user.id) === Number(taskDetailSubtaskEditDraft.assigneeID); const avatar = user.avatar_url ? `<img src="${escapeAttribute(renderedImageSource(user.avatar_url))}" alt="" />` : `<span ${memberAvatarAttributes(user)} aria-hidden="true">${escapeHTML(memberInitial(name))}</span>`; return `<button type="button" class="task-detail-subtask-assignee-option${selected ? " is-selected" : ""}" data-task-detail-subtask-edit-assignee-option data-user-id="${user.id}" role="option" aria-selected="${selected}">${avatar}<b>${escapeHTML(name)}</b>${selected ? '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8 3.2 3.2L13 4.5"/></svg>' : ""}</button>`; }).join("") || '<span class="task-detail-subtask-picker-empty">暂无可选负责人</span>'}</div></div>`
           : "";
-    return `<li class="task-detail-subtask-row${isActive ? " is-editing" : ""}" data-task-detail-subtask-row data-task-id="${subtask.id}"><button class="task-detail-subtask-drag" type="button" draggable="true" data-task-detail-subtask-drag aria-label="拖动排序子任务"><i></i><i></i><i></i><i></i><i></i><i></i></button><div class="task-detail-subtask-title-cell"><input class="task-detail-subtask-check task-detail-subtask-status-check" type="checkbox" data-task-detail-subtask-status data-task-id="${subtask.id}" aria-label="切换子任务完成状态" ${subtask.status === "done" ? "checked" : ""} />${titleControl}</div><span class="task-detail-subtask-meta">${isTitleEditing ? editActions : `<button type="button" class="task-detail-subtask-due task-detail-subtask-field-button${dueTodayClass}" data-global-date-trigger data-date-scope="task-detail-subtask-saved" data-deadline-date="${escapeAttribute(subtask.due_date || subtask.dueDate || "")}" data-date-entity-type="task" data-date-entity-id="${subtask.id}" data-date-field-key="due_date" aria-label="编辑子任务截止时间">${dueDateContent}</button>${assigneeTrigger}<button type="button" class="task-detail-subtask-chevron" data-task-detail-subtask-open data-task-id="${subtask.id}" aria-label="查看子任务详情：${escapeAttribute(subtask.title)}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5" /></svg></button>`}</span>${editPanel}</li>`;
+    return `<li class="task-detail-subtask-row${isActive ? " is-editing" : ""}" data-task-detail-subtask-row data-task-id="${subtask.id}"><button class="task-detail-subtask-drag" type="button" draggable="true" data-task-detail-subtask-drag aria-label="拖动排序子任务"><i></i><i></i><i></i><i></i><i></i><i></i></button><div class="task-detail-subtask-title-cell"><input class="task-detail-subtask-check task-detail-subtask-status-check" type="checkbox" data-task-detail-subtask-status data-task-id="${subtask.id}" aria-label="切换子任务完成状态" ${subtask.status === "done" ? "checked" : ""} />${titleControl}</div><span class="task-detail-subtask-meta">${isTitleEditing ? editActions : `<button type="button" class="task-detail-subtask-due task-detail-subtask-field-button" data-global-date-trigger data-date-scope="task-detail-subtask-saved" ${deadline} data-date-entity-type="task" data-date-entity-id="${subtask.id}" data-date-field-key="due_date" aria-label="编辑子任务截止时间">${dueDateContent}</button>${assigneeTrigger}<button type="button" class="task-detail-subtask-chevron" data-task-detail-subtask-open data-task-id="${subtask.id}" aria-label="查看子任务详情：${escapeAttribute(subtask.title)}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5" /></svg></button>`}</span>${editPanel}</li>`;
   }).join("");
 
   const subtaskTrigger = `<button class="task-detail-subtask-summary" type="button" data-task-detail-subtask-create aria-expanded="${isOpen}" aria-label="查看和添加子任务"><b class="task-detail-subtask-label">子任务</b>${hasSubtasks ? `<b>${completed}/${subtasks.length}</b>` : ""}<span class="task-detail-attachment-add" aria-hidden="true">+</span></button>`;
@@ -21352,13 +23598,30 @@ function mountTaskDescriptionRichEditor(task) {
   taskDescriptionRichEditor=editor;
   const initial=editor.getValue();
   host.addEventListener('focusin',()=>{
-    if (taskEditSession?.root === host) return;
+    if (taskEditSession?.root === host || !canEditFieldValues()) return;
     beginTaskEditSession(host, {
-      commit: async()=>{input.value=editor.getValue();if(input.value===initial){endTaskEditSession();return true;}editor.setDisabled(true);try{return await saveTaskDetailField(task.id,'description',input,{ownerSource:host});}finally{if(host.isConnected)editor.setDisabled(false);}},
+      commit: async () => {
+        if (!canEditFieldValues()) return false;
+        input.value = editor.getValue();
+        if (input.value === initial) { endTaskEditSession(); return true; }
+        editor.setDisabled(true);
+        try {
+          return await saveTaskDetailField(task.id, 'description', input, {ownerSource: host});
+        } finally {
+          if (host.isConnected) editor.setDisabled(!canEditFieldValues());
+        }
+      },
       cancel:()=>{editor.setValue(initial);endTaskEditSession();}
     });
   });
-  host.addEventListener('focusout',(event)=>{if(event.relatedTarget?.closest?.('[data-bug-rich-text-font-size-menu], [data-bug-rich-text-font-menu], [data-bug-rich-text-paragraph-menu]')) return;queueMicrotask(()=>{if(host.isConnected && !host.contains(document.activeElement) && !document.activeElement?.closest('[data-bug-rich-text-font-size-menu], [data-bug-rich-text-font-menu], [data-bug-rich-text-paragraph-menu]')) void commitTaskEditSession('blur');});});
+  host.addEventListener('focusout', event => {
+    const menus = '[data-bug-rich-text-font-size-menu], [data-bug-rich-text-font-menu], [data-bug-rich-text-paragraph-menu]';
+    if (!canEditFieldValues() || event.relatedTarget?.closest?.(menus)) return;
+    queueMicrotask(() => {
+      if (host.isConnected && taskEditSession?.root === host && canEditFieldValues()
+        && !host.contains(document.activeElement) && !document.activeElement?.closest(menus)) void commitTaskEditSession('blur');
+    });
+  });
 }
 
 const deletedTaskIDs = new Set();
@@ -21389,15 +23652,25 @@ function renderTaskDetailDrawer(detail = state.taskDetail) {
   if (!identifier) { identifier=document.createElement('strong');identifier.dataset.taskDetailHeaderId='';taskDetailDrawer.querySelector('[data-task-detail-header-status]')?.after(identifier); }
   identifier.textContent=`ID：${task.id}`;
 
+  if (Number(taskDetailFeedTaskID) !== Number(task.id)) {
+    taskDetailFeedTaskID = Number(task.id);
+    taskDetailFeedTab = "all";
+  }
+  const taskFeedTab = taskDetailFeedTab || "all";
+
   taskDetailDrawerBody.innerHTML = `
-    <section class="bug-detail-content-column"><section class="bug-detail-main">
+    <section class="bug-detail-content-column">
     ${renderTaskDetailParentBreadcrumb()}
     <section class="task-detail-summary" aria-label="任务概要">
       <button class="task-detail-title-button" type="button" data-task-detail-title data-task-id="${task.id}" title="点击编辑标题">${escapeHTML(task.title || "未命名任务")}</button>
+      <button type="button" class="detail-more" data-task-detail-more aria-label="更多任务操作" title="更多任务操作" aria-controls="taskContextMenu" aria-haspopup="menu" aria-expanded="false">
+        <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" fill="currentColor"><circle cx="3" cy="9" r="1.5"/><circle cx="9" cy="9" r="1.5"/><circle cx="15" cy="9" r="1.5"/></svg>
+      </button>
     </section>
+    <section class="bug-detail-main">
     <section class="task-detail-description bug-detail-main-rich bug-create-main-rich" data-bug-create-field="description" aria-label="描述"><div class="bug-rich-text" data-task-description-rich><div class="bug-rich-text-toolbar" data-bug-rich-text-toolbar></div><div class="bug-rich-text-editable" data-bug-rich-text-editable contenteditable="true" role="textbox" aria-label="任务描述"></div><textarea data-task-description-value hidden>${escapeHTML(task.description || "")}</textarea></div></section>
     ${renderTaskDetailSubtaskComposer(subtasks)}
-    <section class="task-detail-reference-section task-detail-attachment-section bug-detail-side-attachment-section" data-task-attachment-section data-expanded="${attachmentExpanded}" aria-label="附件">
+    <section class="task-detail-reference-section task-detail-attachment-section bug-detail-side-attachment-section" data-task-attachment-section data-expanded="${attachmentExpanded}" aria-label="附件" hidden>
       <input type="file" data-task-detail-attachment-input multiple hidden />
       <div class="task-detail-attachment-heading bug-detail-side-attachment-heading">
         <span class="task-detail-attachment-label bug-detail-row-label">附件</span>
@@ -21406,7 +23679,8 @@ function renderTaskDetailDrawer(detail = state.taskDetail) {
       <div class="task-detail-attachments bug-detail-attachments">${attachments.map((attachment) => renderTaskDetailAttachment(attachment, task)).join("")}</div>
     ${attachments.length > 5 ? `<button type="button" class="bug-detail-attachment-toggle" data-task-attachment-toggle aria-expanded="${attachmentExpanded}">${attachmentExpanded ? "收起" : "展开更多"}</button>` : ""}
     </section>
-    <section class="task-detail-comments bug-detail-comments" data-task-comment-section data-expanded="${commentsExpanded}" aria-label="评论"><h3>评论</h3><div class="task-detail-comment-list bug-detail-comment-list">${renderTaskCommentThreads(comments)}</div>${comments.filter(item => !item.parent_id).length > 3 ? `<button type="button" class="bug-detail-attachment-toggle" data-task-comment-toggle aria-expanded="${commentsExpanded}">${commentsExpanded ? "收起" : "展开更多"}</button>` : ""}</section><section class="detail-followers" data-detail-followers aria-label="关注者"></section></section><section class="task-detail-comment-bottom bug-detail-comment-bottom"><span class="bug-comment-avatar bug-comment-composer-avatar" ${memberAvatarAttributes(state.user)}>${state.user?.avatar_url ? `<img src="${escapeAttribute(renderedImageSource(state.user.avatar_url))}" alt="当前账号头像" />` : escapeHTML((state.user?.display_name || state.user?.username || "我").slice(0,2))}</span><form class="task-detail-comment-composer${taskDetailCommentComposerExpanded ? " is-expanded" : ""}${taskDetailCommentAttachmentDraft.length ? " has-attachments" : ""}" data-task-detail-comment-form><input type="file" data-task-detail-comment-file-input multiple hidden /><input type="file" data-task-detail-comment-image-input accept="image/*" multiple hidden />${renderTaskDetailCommentAttachmentDraft()}<textarea name="content" rows="${taskDetailCommentComposerExpanded ? 3 : 1}" maxlength="5000" placeholder="输入评论" aria-label="评论内容"></textarea>${renderTaskDetailCommentTools()}<button class="task-detail-comment-submit" type="submit" aria-label="发送评论" disabled><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m4 3.5 11.75 6.5L4 16.5v-5.05L10.1 10 4 8.55Z"/></svg></button></form>
+    <section class="detail-followers" data-detail-followers aria-label="关注者"></section>
+    <section class="task-detail-comments bug-detail-comments" data-task-comment-section data-feed-tab="${escapeAttribute(taskFeedTab)}" data-expanded="${commentsExpanded}" aria-label="动态">${renderDetailFeedTabs("task", taskFeedTab)}${renderWorkItemDetailFeed("task", { item: task, comments, attachments, activityLogs: detail?.activity_logs, tab: taskFeedTab, expanded: commentsExpanded })}</section></section><section class="task-detail-comment-bottom bug-detail-comment-bottom"><span class="bug-comment-avatar bug-comment-composer-avatar" ${memberAvatarAttributes(state.user)}>${state.user?.avatar_url ? `<img src="${escapeAttribute(renderedImageSource(state.user.avatar_url))}" alt="当前账号头像" />` : escapeHTML((state.user?.display_name || state.user?.username || "我").slice(0,2))}</span><form class="task-detail-comment-composer${taskDetailCommentComposerExpanded ? " is-expanded" : ""}${taskDetailCommentAttachmentDraft.length ? " has-attachments" : ""}" data-task-detail-comment-form><input type="file" data-task-detail-comment-file-input multiple hidden /><input type="file" data-task-detail-comment-image-input accept="image/*" multiple hidden />${renderTaskDetailCommentAttachmentDraft()}<textarea name="content" rows="${taskDetailCommentComposerExpanded ? 3 : 1}" maxlength="5000" placeholder="${escapeAttribute(detailCommentPlaceholder())}" aria-label="评论内容"></textarea>${renderTaskDetailCommentTools()}${renderDetailCommentSubmitSplit("task", taskDetailCommentToolPanel === "send-mode")}</form>
     </section>
     </section><aside class="bug-detail-side">${renderDetailFieldHeading("task")}
     <div class="task-detail-meta-list task-detail-reference-list" aria-label="任务信息">
@@ -21414,7 +23688,7 @@ function renderTaskDetailDrawer(detail = state.taskDetail) {
       <div class="task-detail-compact-row">${taskDetailTooltipIcon("subtask", "父需求")}<span class="task-detail-row-label">父需求</span><span class="task-detail-inline-value is-static">${escapeHTML(Number(task.parent_task_id) > 0 ? (state.tasks.find(item => Number(item.id) === Number(task.parent_task_id))?.title || taskDetailNavigationStack.find(item => Number(item.taskID) === Number(task.parent_task_id))?.title || `ID：${task.parent_task_id}`) : "无")}</span></div>
       ${renderTaskDetailCompactRow(task, { field: "priority", icon: "priority", label: "优先级", value: `<span class="task-detail-priority priority-${taskPriorityOption(task.priority).tone}" style="--field-color:${taskPriorityOption(task.priority).color || ''}">${escapeHTML(taskPriorityLabel(task.priority))}</span>` })}
       ${renderTaskDetailCompactRow(task, { field: "assignee_id", icon: "person", label: "处理人", tooltip: "处理人", value: taskDetailAssigneeValue(task) })}
-      ${[["start_date", "预计开始"], ["due_date", "预计结束"]].map(([field, label]) => `<div class="task-detail-compact-row">${taskDetailTooltipIcon("calendar", label)}<span class="task-detail-row-label">${label}</span><button type="button" class="task-detail-inline-value" data-global-date-trigger data-date-scope="task-detail" data-date-entity-type="task" data-date-entity-id="${task.id}" data-date-field-key="${field}" ${field === "due_date" ? `data-deadline-date="${escapeAttribute(task.due_date || "")}"` : ""} aria-label="${label}">${task[field] ? escapeHTML(formatTaskDate(task[field])) : emptyDateIcon()}</button></div>`).join("")}
+      ${[["start_date", "预计开始"], ["due_date", "预计结束"]].map(([field, label]) => `<div class="task-detail-compact-row">${taskDetailTooltipIcon("calendar", label)}<span class="task-detail-row-label">${label}</span><button type="button" class="task-detail-inline-value" data-global-date-trigger data-date-scope="task-detail" data-date-entity-type="task" data-date-entity-id="${task.id}" data-date-field-key="${field}" ${field === "due_date" ? deadlineAttributes("task", task) : ""} aria-label="${label}">${task[field] ? escapeHTML(formatTaskDate(task[field])) : emptyDateIcon()}</button></div>`).join("")}
       <div class="task-detail-compact-row">${taskDetailTooltipIcon("person", "创建人")}<span class="task-detail-row-label">创建人</span><span class="task-detail-inline-value is-static">${taskDetailAssigneeValue({ assignee_id: task.created_by })}</span></div>
       <div class="task-detail-compact-row">${taskDetailTooltipIcon("calendar", "创建时间")}<span class="task-detail-row-label">创建时间</span><span class="task-detail-inline-value is-static">${escapeHTML(task.created_at ? formatDateTime(task.created_at) : "—")}</span></div>
     </div>
@@ -21432,6 +23706,9 @@ function renderTaskDetailDrawer(detail = state.taskDetail) {
   taskDetailDrawer.querySelector("[data-task-detail-follow]")?.classList.toggle("is-following", isFollowing);
   taskDetailDrawer.querySelector("[data-task-detail-follow]")?.setAttribute("aria-pressed", String(isFollowing));
   syncFieldValuePermissions(taskDetailDrawer);
+  if (typeof detailRenderFingerprint === "function") {
+    lastRenderedTaskDetailFingerprint = detailRenderFingerprint("task", detail);
+  }
 }
 
 function openTaskDetailDrawer(task, trigger) {
@@ -21510,6 +23787,7 @@ async function refreshTaskDetailDrawer(taskID, {
   ) return false;
   if (state.taskDetail.comments !== previousComments) detail.comments = state.taskDetail.comments;
   state.taskDetail = detail;
+  if (typeof cacheWorkItemDetail === "function") cacheWorkItemDetail("task", detail);
   if (!confirmedTask) {
     syncWorkItemCommentCount('task', detail, Array.isArray(detail.comments) ? detail.comments.length : detail.task.comment_count);
     state.tasks = state.tasks.map((task) => Number(task.id) === Number(taskID) ? detail.task : task);
@@ -21842,7 +24120,7 @@ async function saveTaskDetailField(taskID, field, source, { ownerSource = source
 function beginTaskDetailTitleEdit(button) {
   const taskID = Number(button?.dataset.taskId || state.taskDetail?.task?.id);
   const task = state.taskDetail?.task;
-  if (!taskID || !task) return;
+  if (!taskID || !task || !canEditFieldValues()) return;
   const input = document.createElement("input");
   input.type = "text";
   input.maxLength = 255;
@@ -21854,6 +24132,7 @@ function beginTaskDetailTitleEdit(button) {
   input.select();
   let saving = false;
   const save = async () => {
+    if (!canEditFieldValues() || Number(state.taskDetail?.task?.id) !== taskID) return false;
     const session = taskEditSession;
     const requestToken = taskDetailCurrentRequest;
     const detailTaskID = Number(state.taskDetail?.task?.id);
@@ -21929,15 +24208,16 @@ function beginTaskDetailTitleEdit(button) {
     }
   });
   input.addEventListener("blur", () => {
+    if (!canEditFieldValues()) return;
     requestAnimationFrame(() => {
-      if (document.activeElement !== input) commitTaskEditSession("blur");
+      if (taskEditSession?.root === input && document.activeElement !== input) commitTaskEditSession("blur");
     });
-  }, { once: true });
+  });
 }
 
 function beginTaskDetailDescriptionEdit(button) {
   const task = state.taskDetail?.task;
-  if (!task || !button) return;
+  if (!task || !button || !canEditFieldValues()) return;
   const textarea = document.createElement("textarea");
   textarea.className = "task-detail-description-input";
   textarea.value = task.description || "";
@@ -21947,6 +24227,7 @@ function beginTaskDetailDescriptionEdit(button) {
   textarea.focus();
   let saving = false;
   const save = async () => {
+    if (!canEditFieldValues()) return false;
     if (saving) return taskEditSession?.commitPromise || false;
     const description = textarea.value;
     if (description === (task.description || "")) {
@@ -21982,22 +24263,29 @@ function beginTaskDetailDescriptionEdit(button) {
     }
   });
   textarea.addEventListener("blur", () => {
+    if (!canEditFieldValues()) return;
     requestAnimationFrame(() => {
-      if (document.activeElement !== textarea) commitTaskEditSession("blur");
+      if (taskEditSession?.root === textarea && document.activeElement !== textarea) commitTaskEditSession("blur");
     });
-  }, { once: true });
+  });
 }
 
 async function createTaskDetailSubtask(form) {
   if (taskDetailSubtaskSaving) return;
   const task = state.taskDetail?.task;
   const title = taskDetailSubtaskDraft.title.trim();
-  if (!task || !title) return;
+  if (!task || !title || !canProjectAction('task:create', task.project_id)) return false;
+  if (taskDetailSubtaskDraft.assigneeID && !canProjectAction('task:assign', task.project_id)) return false;
   const submit = form.querySelector("button[type=submit]");
+  const token = state.token;
   taskDetailSubtaskSaving = true;
   if (submit) submit.disabled = true;
   try {
-    await api(`/api/v1/projects/${task.project_id}/tasks`, {
+    const draft = taskDetailSubtaskDraft;
+    if (draft.dateEdited && !await verifyDeadlinePermission(
+      () => draft === taskDetailSubtaskDraft && state.taskDetail?.task?.id === task.id && canProjectAction('task:create', task.project_id)
+    )) throw new Error('日期权限已变更，请确认子任务日期后重新提交');
+    const result = await api(`/api/v1/projects/${task.project_id}/tasks`, {
       method: "POST",
       body: {
         title,
@@ -22011,6 +24299,8 @@ async function createTaskDetailSubtask(form) {
         type: "other",
       },
     });
+    if (token !== state.token || state.taskDetail?.task?.id !== task.id) return;
+    if (result?.task && Number(state.activeProjectId) === Number(task.project_id)) publishCreatedTask(result.task);
     taskDetailEditingField = "";
     resetTaskDetailSubtaskDraft();
     await refreshTaskDetailDrawer(task.id);
@@ -22126,6 +24416,7 @@ async function closeTaskDetailSubtaskFieldEdit() {
 }
 
 async function saveTaskDetailSubtaskTitle() {
+  if (!canEditFieldValues()) return false;
   const source = taskDetailDrawer?.querySelector("[data-task-detail-subtask-edit-title]");
   taskDetailSubtaskEditDraft.title = String(source?.value ?? taskDetailSubtaskEditDraft.title);
   const title = taskDetailSubtaskEditDraft.title.trim();
@@ -22205,6 +24496,8 @@ function taskDetailSubtaskEditContextIsCurrent(save) {
 }
 
 function queueTaskDetailSubtaskEditSave(field, value) {
+  if (field === 'due_date' && !canProjectAction('policy:deadline')) return Promise.resolve(false);
+  if (!canEditFieldValues() || (field === 'assignee_id' && !canProjectAction('task:assign'))) return Promise.resolve(false);
   const parentTaskID = Number(state.taskDetail?.task?.id);
   const taskID = Number(taskDetailSubtaskEditDraft.taskID);
   const requestToken = taskDetailCurrentRequest;
@@ -22256,7 +24549,9 @@ async function drainTaskDetailSubtaskEditSaves() {
     while (taskDetailSubtaskEditPending.size > 0) {
       const [field, save] = taskDetailSubtaskEditPending.entries().next().value;
       taskDetailSubtaskEditPending.delete(field);
-      if (!taskDetailSubtaskEditContextIsCurrent(save)) {
+      if (!taskDetailSubtaskEditContextIsCurrent(save) || !canEditFieldValues()
+        || (field === 'due_date' && !canProjectAction('policy:deadline'))
+        || (field === 'assignee_id' && !canProjectAction('task:assign'))) {
         unresolvedFailures.add(field);
         continue;
       }
@@ -22360,6 +24655,12 @@ async function saveTaskDetailSubtaskStatus(input) {
   const parentTaskID = Number(state.taskDetail?.task?.id);
   const taskID = Number(input?.dataset.taskId);
   if (!parentTaskID || !taskID || !input) return;
+  if (!canEditFieldValues()) {
+    input.checked = !input.checked;
+    return false;
+  }
+  const prevCountEl = taskDetailDrawer?.querySelector(".task-detail-subtask-progress, .task-detail-subtask-count");
+  const prevCountText = prevCountEl?.dataset?.d3mTargetText ?? prevCountEl?.textContent?.trim() ?? "";
   input.disabled = true;
   try {
     const result = await api(`/api/v1/tasks/${taskID}/fields`, {
@@ -22369,6 +24670,15 @@ async function saveTaskDetailSubtaskStatus(input) {
     state.tasks = state.tasks.map((task) => Number(task.id) === taskID ? result.task : task);
     saveTaskCenterBootstrapCache();
     await refreshTaskDetailDrawer(parentTaskID);
+    const nextCountEl = taskDetailDrawer?.querySelector(".task-detail-subtask-progress, .task-detail-subtask-count");
+    if (nextCountEl && prevCountText && nextCountEl.textContent.trim() !== prevCountText) {
+      rollElementText(nextCountEl, prevCountText, nextCountEl.textContent.trim(), { duration: 220 });
+    }
+    const row = taskDetailDrawer?.querySelector(`[data-task-detail-subtask-status][data-task-id="${taskID}"]`)?.closest("li, tr, .task-detail-subtask-row");
+    if (row) {
+      row.classList.add("is-d3m-subtask-toggled");
+      setTimeout(() => row.classList.remove("is-d3m-subtask-toggled"), 480);
+    }
   } catch (error) {
     input.disabled = false;
     input.checked = !input.checked;
@@ -22389,6 +24699,7 @@ async function submitTaskDetailComment(form) {
   ) return;
   const submissionToken = beginTaskDetailCommentSubmission(taskID, revision, taskDetailCommentSubmissionKeys);
   if (!submissionToken) return;
+  const hadAttachments = taskDetailCommentAttachmentDraft.length > 0;
   const body = taskDetailCommentRequestBody(content, taskDetailCommentAttachmentDraft);
   const snapshot = {
     taskID,
@@ -22397,13 +24708,18 @@ async function submitTaskDetailComment(form) {
     body,
   };
   setTaskDetailCommentComposerSending(form, true);
+  let savedCommentID = 0;
   try {
-    return await submitTaskDetailCommentWithDependencies(snapshot, {
+    const ok = await submitTaskDetailCommentWithDependencies(snapshot, {
     send: () => body instanceof FormData
       ? uploadForm(`/api/v1/tasks/${snapshot.taskID}/comments`, body)
       : api(`/api/v1/tasks/${snapshot.taskID}/comments`, { method: "POST", body }),
     isCurrent: taskDetailCommentSubmissionIsCurrent,
-    onSaved: workItemCommentCommit('task'),
+    onSaved: (res) => {
+      savedCommentID = Number(res?.comment?.id || res?.id || 0);
+      syncDetailFeedTabAfterCommentSubmit("task", content, hadAttachments);
+      workItemCommentCommit('task')(res);
+    },
     resetForm: () => form.reset(),
     clearDraft: () => {
       clearTaskDetailCommentAttachmentDraft();
@@ -22413,6 +24729,8 @@ async function submitTaskDetailComment(form) {
     restoreControls: () => setTaskDetailCommentComposerSending(form, false),
     log: (message) => writeLog(message, true),
     });
+    if (ok) animateNewDetailCommentEntry("task", savedCommentID);
+    return ok;
   } finally {
     endTaskDetailCommentSubmission(submissionToken, taskDetailCommentSubmissionKeys);
     updateTaskDetailCommentSubmitState();
@@ -22502,6 +24820,7 @@ async function refreshBugDetailComments(bugID, sessionVersion = bugDetailSession
   ) return false;
   if (state.bugDetail.comments !== previousComments) detail.comments = state.bugDetail.comments;
   state.bugDetail = detail;
+  if (typeof cacheWorkItemDetail === "function") cacheWorkItemDetail("bug", detail);
   syncWorkItemCommentCount('bug', detail, Array.isArray(detail.comments) ? detail.comments.length : detail.bug.comment_count);
   state.bugs = state.bugs.map((bug) => Number(bug.id) === Number(bugID) ? detail.bug : bug);
   renderBugDetailDrawer(detail);
@@ -22520,16 +24839,22 @@ async function submitBugDetailComment(form) {
   ) return false;
   const submissionToken = beginTaskDetailCommentSubmission(bugID, revision, bugDetailCommentSubmissionKeys);
   if (!submissionToken) return false;
+  const hadAttachments = bugDetailCommentAttachmentDraft.length > 0;
   const body = taskDetailCommentRequestBody(content, bugDetailCommentAttachmentDraft);
   const snapshot = { bugID, form, revision, body, sessionVersion: bugDetailSessionVersion };
   setBugDetailCommentComposerSending(form, true);
+  let savedCommentID = 0;
   try {
-    return await submitTaskDetailCommentWithDependencies(snapshot, {
+    const ok = await submitTaskDetailCommentWithDependencies(snapshot, {
       send: () => body instanceof FormData
         ? uploadForm(`/api/v1/bugs/${snapshot.bugID}/comments`, body)
         : api(`/api/v1/bugs/${snapshot.bugID}/comments`, { method: "POST", body }),
       isCurrent: bugDetailCommentSubmissionIsCurrent,
-      onSaved: workItemCommentCommit('bug'),
+      onSaved: (res) => {
+        savedCommentID = Number(res?.comment?.id || res?.id || 0);
+        syncDetailFeedTabAfterCommentSubmit("bug", content, hadAttachments);
+        workItemCommentCommit('bug')(res);
+      },
       resetForm: () => form.reset(),
       clearDraft: () => {
         clearBugDetailCommentAttachmentDraft();
@@ -22539,6 +24864,8 @@ async function submitBugDetailComment(form) {
       restoreControls: () => setBugDetailCommentComposerSending(form, false),
       log: (message) => writeLog(message, true),
     });
+    if (ok) animateNewDetailCommentEntry("bug", savedCommentID);
+    return ok;
   } finally {
     endTaskDetailCommentSubmission(submissionToken, bugDetailCommentSubmissionKeys);
     updateBugDetailCommentSubmitState();
@@ -22768,6 +25095,60 @@ async function returnTaskDetailToParent() {
   return true;
 }
 
+function openCachedTaskDetailPreview(taskID, trigger) {
+  if (typeof state === "undefined" || !Number.isSafeInteger(taskID) || taskID <= 0) return false;
+  const projectID = Number(state.activeProjectId || 0);
+  if (!projectID) return false;
+  const cachedTask = Array.isArray(state.tasks)
+    ? state.tasks.find((item) => Number(item?.id) === taskID && Number(item?.project_id) === projectID)
+    : null;
+  const cachedFull = getCachedWorkItemDetail("task", taskID, projectID);
+  const previousDetail = Number(state.taskDetail?.task?.id) === taskID
+    ? state.taskDetail
+    : (Number(cachedFull?.task?.id) === taskID ? cachedFull : null);
+  const seedTask = cachedTask
+    ? (previousDetail?.task ? { ...previousDetail.task, ...cachedTask } : cachedTask)
+    : (previousDetail?.task || null);
+  if (!seedTask) return false;
+  const seedDetail = {
+    ...(previousDetail || {}),
+    task: seedTask,
+    subtasks: Array.isArray(previousDetail?.subtasks) ? previousDetail.subtasks : [],
+    comments: Array.isArray(previousDetail?.comments) ? previousDetail.comments : [],
+    attachments: Array.isArray(previousDetail?.attachments)
+      ? previousDetail.attachments
+      : (Array.isArray(seedTask.attachments) ? seedTask.attachments : []),
+    activity_logs: Array.isArray(previousDetail?.activity_logs) ? previousDetail.activity_logs : [],
+  };
+  if (Number(state.taskDetail?.task?.id) !== taskID) {
+    clearTaskDetailCommentAttachmentDraft();
+    resetTaskDetailSubtaskDraft();
+  }
+  state.taskDetail = seedDetail;
+  openTaskDetailDrawer(seedDetail.task, trigger);
+  return true;
+}
+
+function syncHydratedTaskDetailDrawer(result, trigger) {
+  if (!result?.task) return;
+  if (!taskDetailDrawer?.classList.contains("is-open") || Number(state.taskDetail?.task?.id) !== Number(result.task.id)) {
+    openTaskDetailDrawer(result.task, trigger);
+    return;
+  }
+  if (taskEditSession || globalAssigneePicker?.activeTrigger?.()?.dataset.assigneeScope === "task-detail") {
+    return;
+  }
+  const nextFingerprint = detailRenderFingerprint("task", result);
+  if (nextFingerprint && nextFingerprint === lastRenderedTaskDetailFingerprint) {
+    return;
+  }
+  const mainEl = taskDetailDrawerBody?.querySelector(".bug-detail-main");
+  const prevScrollTop = mainEl ? mainEl.scrollTop : 0;
+  renderTaskDetailDrawer(result);
+  const nextMainEl = taskDetailDrawerBody?.querySelector(".bug-detail-main");
+  if (nextMainEl && prevScrollTop > 0) nextMainEl.scrollTop = prevScrollTop;
+}
+
 async function handleTaskDetailTrigger(trigger) {
   const navigationIntent = arguments.length > 1
     ? Number(arguments[1])
@@ -22780,6 +25161,9 @@ async function handleTaskDetailTrigger(trigger) {
     || taskID <= 0
   ) return;
   const requestToken = beginTaskDetailRequest();
+  const previewOpened = typeof openCachedTaskDetailPreview === "function"
+    ? openCachedTaskDetailPreview(taskID, trigger)
+    : false;
   const result = await loadWorkItemDetail(
     "task",
     Number(trigger.dataset.taskId),
@@ -22789,7 +25173,11 @@ async function handleTaskDetailTrigger(trigger) {
   if (requestToken !== taskDetailCurrentRequest) return;
   if (navigationIntent !== taskDetailNavigationIntent) return;
   if (result?.task) {
-    openTaskDetailDrawer(result.task, trigger);
+    if (previewOpened && typeof syncHydratedTaskDetailDrawer === "function") {
+      syncHydratedTaskDetailDrawer(result, trigger);
+    } else {
+      openTaskDetailDrawer(result.task, trigger);
+    }
   }
 }
 
@@ -22815,6 +25203,7 @@ function closeTaskDetailDrawer() {
   document.body.classList.remove("is-task-detail-drawer-open");
   if (taskDetailDrawer) taskDetailDrawer.hidden = true;
   if (taskDetailBackdrop) taskDetailBackdrop.hidden = true;
+  lastRenderedTaskDetailFingerprint = "";
 
   const returnFocus = taskDetailReturnFocus;
   const returnFocusID = taskDetailReturnFocusID;
@@ -22891,7 +25280,7 @@ on(elements.taskRows, "click", (event) => {
     event.preventDefault();
     event.stopPropagation();
     const input = statusOption.closest(".task-status-editor")?.querySelector("[data-task-inline-input]");
-    if (!input) return;
+    if (!input || input.disabled || !canEditFieldValues()) return;
     input.value = statusOption.dataset.taskStatusValue || "new";
     saveTaskTableInlineEdit(input);
     return;
@@ -22901,7 +25290,7 @@ on(elements.taskRows, "click", (event) => {
     event.preventDefault();
     event.stopPropagation();
     const input = priorityOption.closest(".task-priority-editor")?.querySelector("[data-task-inline-input]");
-    if (!input) return;
+    if (!input || input.disabled || !canEditFieldValues()) return;
     input.value = priorityOption.dataset.taskPriorityValue || "P2";
     saveTaskTableInlineEdit(input);
     return;
@@ -22910,6 +25299,7 @@ on(elements.taskRows, "click", (event) => {
   if (inlineTrigger && elements.taskRows?.contains(inlineTrigger)) {
     event.preventDefault();
     event.stopPropagation();
+    if (!canEditFieldValues()) return;
     if (inlineTrigger.dataset.taskInlineField === 'status') {
       openWorkItemStatusEditor('task', state.tasks.find(task => Number(task.id) === Number(inlineTrigger.dataset.taskId)), inlineTrigger);
       return;
@@ -22923,7 +25313,7 @@ on(elements.taskRows, "click", (event) => {
       cancel: cancelTaskTableInlineEdit,
     });
     requestAnimationFrame(() => {
-      if (taskTableInlineEdit !== openedEdit) return;
+      if (taskTableInlineEdit !== openedEdit || openedEdit.revoked || !canEditFieldValues()) return;
       const input = elements.taskRows?.querySelector('[data-task-status-option][aria-selected="true"], [data-task-priority-option][aria-selected="true"], [data-task-inline-input]');
       const root = input?.closest(".task-table-inline-cell") || input;
       const menu = root?.querySelector(".task-status-menu, .task-priority-menu");
@@ -22947,6 +25337,7 @@ on(elements.taskRows, "click", (event) => {
   const editTrigger = event.target.closest("[data-task-title-inline-edit]");
   if (editTrigger && elements.taskRows?.contains(editTrigger)) {
     event.preventDefault();
+    if (!canEditFieldValues()) return;
     beginTaskTitleInlineEdit(editTrigger.dataset.taskId);
     return;
   }
@@ -23038,6 +25429,7 @@ on(elements.taskRows, "change", (event) => {
 });
 
 on(elements.taskRows, "focusout", (event) => {
+  if (event.target.disabled) return;
   const inlineInput = event.target.closest("[data-task-inline-input]");
   if (inlineInput && elements.taskRows?.contains(inlineInput)) {
     const expectedEdit = taskTableInlineEdit;
@@ -23057,7 +25449,7 @@ on(elements.taskRows, "focusout", (event) => {
   if (!input || !elements.taskRows?.contains(input)) return;
   const taskID = Number(input.dataset.taskId);
   requestAnimationFrame(() => {
-    if (document.activeElement === input || taskTitleInlineEdit?.saving || Number(taskTitleInlineEdit?.taskID) !== taskID) return;
+    if (!input.isConnected || document.activeElement === input || taskTitleInlineEdit?.saving || Number(taskTitleInlineEdit?.taskID) !== taskID) return;
     if (!commitTaskEditSession("blur")) saveTaskTitleInlineEdit(input);
   });
 });
@@ -23096,7 +25488,9 @@ on(taskDetailDrawer, "contextmenu", (event) => {
 });
 
 on(elements.taskRows, "contextmenu", (event) => {
-  const trigger = event.target.closest("[data-task-detail-trigger]");
+  if (event.target.closest('input, textarea, select, [contenteditable="true"]')) return;
+  const trigger = event.target.closest("[data-task-detail-trigger]")
+    || event.target.closest("tr[data-task-id]")?.querySelector("[data-task-detail-trigger]");
   if (!trigger || !elements.taskRows?.contains(trigger)) return;
   event.preventDefault();
   openTaskContextMenu(trigger, event.clientX, event.clientY);
@@ -23104,8 +25498,9 @@ on(elements.taskRows, "contextmenu", (event) => {
 
 function handleBugRowsContextMenu(event) {
   const target = event?.target;
+  if (target?.matches?.('input, textarea, select, [contenteditable="true"]')) return;
   const contextTarget = target && typeof target.closest === "function"
-    ? target.closest("[data-bug-context-id]")
+    ? target.closest("[data-bug-context-id]") || target.closest("tr[data-bug-id]")?.querySelector?.("[data-bug-context-id]")
     : null;
   const trigger = contextTarget?.querySelector?.("[data-bug-detail-trigger]") || contextTarget;
   if (!trigger || !elements.bugRows?.contains(trigger)) return;
@@ -23115,6 +25510,15 @@ function handleBugRowsContextMenu(event) {
 }
 
 on(elements.bugRows, "contextmenu", handleBugRowsContextMenu);
+
+on(elements.bugDetailDrawer, 'click', event => {
+  const trigger = event.target.closest('[data-bug-detail-more]');
+  if (!trigger) return;
+  const bug = state.bugDetail?.bug;
+  if (!bug || Number(bug.project_id) !== Number(state.activeProjectId) || bugDetailCloseIsLocked()) return;
+  trigger.dataset.bugContextId = String(bug.id);
+  openBugContextMenu(trigger);
+});
 
 on(elements.taskRows, "keydown", (event) => {
   const trigger = event.target.closest("[data-task-detail-trigger]");
@@ -23230,7 +25634,7 @@ document.addEventListener("pointerdown", (event) => {
 });
 
 on(taskDetailDrawer, "mousedown", (event) => {
-  if (event.target.closest("[data-task-detail-comment-tool], [data-task-detail-comment-format]")) {
+  if (event.target.closest("[data-task-detail-comment-tool], [data-task-detail-comment-format], [data-task-detail-comment-send-menu-toggle]")) {
     event.preventDefault();
   }
 });
@@ -23251,7 +25655,21 @@ on(taskDetailDrawer, "click", (event) => {
   if (commentAction) { void handleTaskCommentAction(commentAction); return; }
   if (event.target.closest('[data-task-comment-cancel]')) { event.target.closest('[data-task-comment-editor-host]').innerHTML=''; return; }
   const toggle = event.target.closest('[data-task-attachment-toggle], [data-task-comment-toggle]');
-  if (toggle) { const section=toggle.closest('[data-task-attachment-section], [data-task-comment-section]'); const expanded=section.dataset.expanded !== 'true'; section.dataset.expanded=String(expanded);toggle.setAttribute('aria-expanded',String(expanded));toggle.textContent=expanded?'收起':'展开更多';return; }
+  if (toggle) {
+    const section = toggle.closest('[data-task-attachment-section], [data-task-comment-section]');
+    const expanded = section.dataset.expanded !== 'true';
+    section.dataset.expanded = String(expanded);
+    toggle.setAttribute('aria-expanded', String(expanded));
+    const labelNode = toggle.querySelector?.('[data-comment-toggle-label]');
+    const hiddenCount = Number(toggle.dataset?.hiddenCount || 0);
+    if (labelNode && hiddenCount > 0) {
+      const unit = toggle.dataset?.feedUnit || '动态';
+      labelNode.textContent = expanded ? `收起较早的 ${hiddenCount} 条${unit}` : `显示较早的 ${hiddenCount} 条${unit}`;
+    } else {
+      toggle.textContent = expanded ? '收起' : '展开更多';
+    }
+    return;
+  }
 
   if (event.target.closest("[data-task-detail-close]")) {
     closeTaskDetailDrawer();
@@ -23419,7 +25837,7 @@ on(taskDetailDrawer, "click", (event) => {
   }
   const subtaskEditAssigneeButton = event.target.closest("[data-task-detail-subtask-edit-assignee]");
   if (subtaskEditAssigneeButton) {
-    if (taskDetailSubtaskEditSaving) return;
+    if (taskDetailSubtaskEditSaving || !canEditFieldValues() || !canProjectAction('task:assign')) return;
     taskDetailSubtaskEditDraft.panel = taskDetailSubtaskEditDraft.panel === "assignee" ? "" : "assignee";
     renderTaskDetailDrawer(state.taskDetail);
     if (taskDetailSubtaskEditDraft.panel === "assignee") focusTaskDetailSubtaskEditControl("assignee");
@@ -23432,6 +25850,7 @@ on(taskDetailDrawer, "click", (event) => {
   }
   const subtaskAssigneeButton = event.target.closest("[data-task-detail-subtask-assignee]");
   if (subtaskAssigneeButton) {
+    if (!canProjectAction('task:assign') || !canProjectAction('task:create')) return;
     taskDetailEditingField = "subtask";
     taskDetailSubtaskDraft.panel = taskDetailSubtaskDraft.panel === "assignee" ? "" : "assignee";
     renderTaskDetailDrawer(state.taskDetail);
@@ -23439,6 +25858,7 @@ on(taskDetailDrawer, "click", (event) => {
   }
   const subtaskAssigneeOption = event.target.closest("[data-task-detail-subtask-assignee-option]");
   if (subtaskAssigneeOption) {
+    if (!canProjectAction('task:assign') || !canProjectAction('task:create')) return;
     taskDetailSubtaskDraft.assigneeID = Number(subtaskAssigneeOption.dataset.userId) || 0;
     taskDetailSubtaskDraft.panel = "";
     renderTaskDetailDrawer(state.taskDetail);
@@ -23471,6 +25891,42 @@ on(taskDetailDrawer, "click", (event) => {
     event.preventDefault();
     const attachment = taskDetailAttachmentByID(previewButton.dataset.attachmentId);
     if (attachment) void openTaskDetailAttachmentPreview(attachment, previewButton);
+    return;
+  }
+  const commentSendMenuToggle = event.target.closest("[data-task-detail-comment-send-menu-toggle]");
+  if (commentSendMenuToggle) {
+    taskDetailCommentToolPanel = taskDetailCommentToolPanel === "send-mode" ? "" : "send-mode";
+    renderTaskDetailCommentComposerControls();
+    return;
+  }
+  const commentSendModeOption = event.target.closest("[data-task-detail-comment-send-mode]");
+  if (commentSendModeOption) {
+    setDetailCommentSendMode(commentSendModeOption.dataset.taskDetailCommentSendMode);
+    taskDetailCommentToolPanel = "";
+    renderTaskDetailCommentComposerControls();
+    taskDetailDrawer?.querySelector('[data-task-detail-comment-form] textarea[name="content"]')?.focus();
+    return;
+  }
+  const taskFeedTabBtn = event.target.closest("[data-task-detail-feed-tab]");
+  if (taskFeedTabBtn) {
+    const nextTab = taskFeedTabBtn.dataset.taskDetailFeedTab || "all";
+    if (taskDetailFeedTab !== nextTab) {
+      taskDetailFeedTab = nextTab;
+      refreshDetailFeedSectionInPlace("task");
+    }
+    return;
+  }
+  const taskFeedAttachmentDownload = event.target.closest("[data-task-detail-feed-attachment-download]");
+  if (taskFeedAttachmentDownload) {
+    const attachment = taskDetailAttachmentByID(taskFeedAttachmentDownload.dataset.attachmentId);
+    if (attachment) downloadAttachment(attachment);
+    return;
+  }
+  const commentAttachmentPreview = event.target.closest("[data-task-detail-comment-attachment-preview]");
+  if (commentAttachmentPreview) {
+    event.preventDefault();
+    const attachment = taskDetailAttachmentByID(commentAttachmentPreview.dataset.attachmentId);
+    if (attachment) void openTaskDetailAttachmentPreview(attachment, commentAttachmentPreview);
     return;
   }
   const commentAttachmentDownload = event.target.closest("[data-task-detail-comment-attachment-download]");
@@ -23599,6 +26055,10 @@ on(taskDetailDrawer, "keydown", (event) => {
   }
 });
 
+on(taskDetailDrawer, "keydown", (event) => {
+  handleDetailCommentKeydown(event, "task");
+});
+
 on(taskDetailDrawer, "submit", (event) => {
   if (event.target.matches('[data-task-comment-reply-form]')) { event.preventDefault(); void submitTaskCommentReply(event.target); return; }
   if (event.target.matches("[data-task-detail-subtask-form]")) {
@@ -23701,7 +26161,7 @@ window.addEventListener("popstate", () => {
   });
 });
 
-// --- Dashboard Grid Drag & Drop and Resizing ---
+// --- Fixed workbench tabs ---
 let dashboardGrid = null;
 
 function renderDashboardWidget(id, x, y, w, h) {
@@ -23725,10 +26185,10 @@ function renderDashboardWidget(id, x, y, w, h) {
   el.classList.toggle("dashboard-widget-tab-active", dashboardWidgetTabActive);
   dashboardContainer.appendChild(el);
   if (id === "quicklinks") syncProjectCreationPermission();
-  dashboardGrid.makeWidget(el);
+  if (dashboardGrid) dashboardGrid.makeWidget(el);
   initializeGlobalColumnResizers(el);
   if (id === "instrument" && dashboardWidgetTabActive && document.body.dataset.activeView === "dashboard" && state.user) loadProjectInstrument();
-  if (id === "work") { elements.dashboardWorkSummary = document.getElementById('dashboardWorkSummary'); renderTodoDashboard(state.myWork || {}); }
+  if (id === "work") renderTodoDashboard(state.myWork);
   if (id === 'notifications') {
     elements.dashboardNotificationList = document.getElementById('dashboardNotificationList');
     renderNotifications(state.notifications || [], true);
@@ -23739,16 +26199,6 @@ function renderDashboardWidget(id, x, y, w, h) {
   if (id === "reports") {
     renderProjectReport(state.projectReport);
   }
-  
-  const removeBtn = el.querySelector(".widget-remove-btn");
-  if (removeBtn) {
-    removeBtn.addEventListener("click", () => {
-      dashboardGrid.removeWidget(el, true);
-      saveDashboardLayout();
-      const cb = document.querySelector(`.toggle-card-checkbox[data-widget-id="${id}"]`);
-      if (cb) cb.checked = false;
-    });
-  }
 }
 
 function initDashboardGrid() {
@@ -23756,101 +26206,69 @@ function initDashboardGrid() {
   if (!container) return;
   if (dashboardGrid) return; // already initialized
 
-  dashboardGrid = typeof GridStack === "undefined" ? {makeWidget(){},setAnimation(){},on(){},save(){return [];},removeAll(){container.replaceChildren();},removeWidget(el){el.remove();}} : GridStack.init({
-    column: 12,
-    cellHeight: 96,
-    margin: 6,
-    disableDrag: true,
-    disableResize: true,
-    animate: false, // Disable animation on initial load to prevent flash
-  }, container);
-
-  const defaultLayout = ['instrument','work','notifications','reports'].map(id=>({id,x:0,y:0,w:12,h:6}));
-  const initialLayout = defaultLayout;
-
-  initialLayout.forEach(item => {
-    renderDashboardWidget(item.id, item.x, item.y, item.w, item.h);
-  });
-  
-  // Enable animation after initial render
-  dashboardGrid.setAnimation(true);
-
-  dashboardGrid.on('change', saveDashboardLayout);
-  dashboardGrid.on('added', saveDashboardLayout);
-  dashboardGrid.on('removed', saveDashboardLayout);
-
-  const btnManageCards = document.querySelector("#btnManageCards");
-  if (btnManageCards) {
-    btnManageCards.addEventListener("click", () => {
-      const modal = document.getElementById("manageDashboardModal");
-      if (modal) modal.hidden = false;
-      
-      document.querySelectorAll(".toggle-card-checkbox").forEach(cb => {
-        const widgetId = cb.dataset.widgetId;
-        const el = document.querySelector(`.grid-stack-item[gs-id="${widgetId}"]`);
-        cb.checked = !!(el && el.gridstackNode);
-      });
-    });
+  if (globalThis.GridStack) {
+    dashboardGrid = GridStack.init({
+      column: 12,
+      cellHeight: 96,
+      margin: 6,
+      disableDrag: true,
+      disableResize: true,
+      staticGrid: true,
+      animate: false,
+    }, container);
   }
 
-  document.querySelectorAll(".toggle-card-checkbox").forEach(cb => {
-    cb.addEventListener("change", (e) => {
-      const widgetId = e.target.dataset.widgetId;
-      const el = document.querySelector(`.grid-stack-item[gs-id="${widgetId}"]`);
-      
-      if (e.target.checked) {
-        if (!el) {
-          let w = 6, h = 3;
-          if (widgetId === 'work' || widgetId === 'projects') w = 12;
-          if (widgetId === 'work') h = 4;
-          renderDashboardWidget(widgetId, undefined, undefined, w, h);
-          saveDashboardLayout();
-        }
-      } else {
-        if (el) {
-          dashboardGrid.removeWidget(el, true);
-          saveDashboardLayout();
-        }
-      }
-    });
-  });
-
-  const btnResetLayout = document.querySelector("#btnResetDashboardLayout");
-  if (btnResetLayout) {
-    btnResetLayout.addEventListener("click", () => {
-      if (!dashboardGrid) return;
-      localStorage.removeItem("dashboardGridStackLayout");
-      
-      dashboardGrid.removeAll();
-      
-      defaultLayout.forEach(item => {
-        renderDashboardWidget(item.id, item.x, item.y, item.w, item.h);
-      });
-      
-      document.querySelectorAll(".toggle-card-checkbox").forEach(cb => {
-        const widgetId = cb.dataset.widgetId;
-        cb.checked = defaultLayout.some(i => i.id === widgetId);
-      });
-      
-      saveDashboardLayout();
-      const modal = document.getElementById("manageDashboardModal");
-      if (modal) modal.hidden = true;
-    });
+  for (const id of ["instrument", "work", "notifications", "reports"]) {
+    renderDashboardWidget(id, 0, 0, 12, 6);
   }
 }
-
-function saveDashboardLayout() {
-  if (!dashboardGrid) return;
-  const layout = dashboardGrid.save();
-  localStorage.setItem("dashboardGridStackLayout", JSON.stringify(layout));
-}
-
-// Ensure it runs immediately since gridstack script is loaded before app.js
-
 
 mountCompactDropdowns(document);
 elements.slidingNavIndicators = mountSlidingNavIndicators(document);
 initDashboardGrid();
+projectCalendarController = createProjectCalendar({
+  sideRoot: document.getElementById("calendarSidePanel"),
+  mainRoot: document.getElementById("calendarView"),
+  api,
+  uploadForm,
+  getState: () => state,
+  imageSource: renderedImageSource,
+  showToast: (message, isError = false, options = {}) => showAppToast(message, isError, options),
+  canResizeTasks: () => canEditFieldValues() && canProjectAction("policy:deadline"),
+  onTaskDatesUpdated: (updatedTask) => {
+    if (!updatedTask?.id) return;
+    mergeTaskIntoWorkspace(updatedTask);
+    saveWorkspaceBootstrapCache();
+  },
+  openTaskDetail: async (taskID) => {
+    const id = Number(taskID);
+    if (!id) return;
+    try {
+      const requestToken = beginTaskDetailRequest();
+      const previewOpened = openCachedTaskDetailPreview(id, null);
+      const result = await loadWorkItemDetail("task", id, createProjectRequestContext(), () => requestToken === taskDetailCurrentRequest);
+      if (requestToken !== taskDetailCurrentRequest) return;
+      if (result?.task) {
+        if (previewOpened) syncHydratedTaskDetailDrawer(result, null);
+        else openTaskDetailDrawer(result.task);
+      }
+    } catch (err) {
+      showAppToast(err?.message || "打开任务详情失败", true);
+    }
+  },
+  openBugDetail: async (bugID) => {
+    const id = Number(bugID);
+    if (!id) return;
+    try {
+      await openBugDetailByID(id);
+    } catch (err) {
+      showAppToast(err?.message || "打开缺陷详情失败", true);
+    }
+  },
+});
+if (state.activeView === "calendar" && state.user) {
+  void projectCalendarController.refresh(false);
+}
 
 const apiSettingsAccessChanges = new Set();
 function beginAPISettingsAccessChange(path) {
@@ -23980,34 +26398,41 @@ async function handleBugContextMenuAction(action) {
   }
   if (action === "delete") {
     closeBugContextMenu();
-    const confirmed = typeof openMacConfirm === "function" ? await openMacConfirm({ title: "删除缺陷", message: "确定删除此缺陷吗？\n删除后将不再显示在缺陷列表中。", confirmText: "删除缺陷", tone: "danger" }) : window.confirm("确定删除此缺陷吗？删除后将不再显示在缺陷列表中。");
-    if (!confirmed) return;
-    invalidateBugShareRestore(bugID);
-    try {
-      await api(`/api/v1/bugs/${bugID}`, { method: "DELETE" });
-      clearBugShareLink(bugID);
-      const deletedProjectID = Number(state.activeProjectId || 0);
-      const deletedProjectRevision = Number(state.projectContextRevision || 0);
-      commitBugListWrite(state.bugs.filter((bug) => Number(bug?.id) !== bugID));
-      renderBugs(state.bugs);
-      setTab("bug-list");
-      writeLog("缺陷已删除");
+    return withBulkAccess('bug', 'delete', async ({current, allowed, signal, verifyDelete}) => {
+      const confirmed = typeof openMacConfirm === "function" ? await openMacConfirm({ title: "删除缺陷", message: "确定删除此缺陷吗？\n删除后将不再显示在缺陷列表中。", signal, confirmText: "删除缺陷", tone: "danger" }) : window.confirm("确定删除此缺陷吗？删除后将不再显示在缺陷列表中。");
+      if (!confirmed || !allowed() || !await verifyDelete() || !allowed()) return;
+      invalidateBugShareRestore(bugID);
       try {
-        await refreshProjectWork();
-      } catch (error) {
-        // api already reports refresh failures; keep the local deletion and success transition.
-      }
-      if (
-        Number(state.activeProjectId || 0) === deletedProjectID
-        && Number(state.projectContextRevision || 0) === deletedProjectRevision
-        && state.bugs.some((bug) => Number(bug?.id) === bugID)
-      ) {
+        await api(`/api/v1/bugs/${bugID}`, { method: "DELETE" });
+        if (!current()) return;
+        clearBugShareLink(bugID);
+        if (Number(state.bugDetail?.bug?.id) === bugID) {
+          closeBugDetailDrawer({restoreFocus: false});
+          state.bugDetail = null;
+        }
+        const deletedProjectID = Number(state.activeProjectId || 0);
+        const deletedProjectRevision = Number(state.projectContextRevision || 0);
         commitBugListWrite(state.bugs.filter((bug) => Number(bug?.id) !== bugID));
         renderBugs(state.bugs);
+        setTab("bug-list");
+        writeLog("缺陷已删除");
+        try {
+          await refreshProjectWork();
+        } catch (error) {
+          // api already reports refresh failures; keep the local deletion and success transition.
+        }
+        if (
+          Number(state.activeProjectId || 0) === deletedProjectID
+          && Number(state.projectContextRevision || 0) === deletedProjectRevision
+          && state.bugs.some((bug) => Number(bug?.id) === bugID)
+        ) {
+          commitBugListWrite(state.bugs.filter((bug) => Number(bug?.id) !== bugID));
+          renderBugs(state.bugs);
+        }
+      } catch (error) {
+        // api already reports the failure while preserving the existing bug list.
       }
-    } catch (error) {
-      // api already reports the failure while preserving the existing bug list.
-    }
+    }, [bugID]);
   }
 }
 
@@ -24032,71 +26457,72 @@ async function handleTaskContextMenuAction(action) {
   }
   if (action === "delete") {
     closeTaskContextMenu();
-    const taskTitle = state.tasks.find(item => Number(item.id) === taskID)?.title;
-    const confirmed = typeof openMacConfirm === "function" ? await openMacConfirm({ title: "删除任务", message: `确定删除任务 #${taskID}${taskTitle ? `「${taskTitle}」` : ""} 吗？\n删除后将不再显示在任务列表中。`, confirmText: "删除任务", tone: "danger" }) : window.confirm(`确定删除任务 #${taskID}${taskTitle ? `「${taskTitle}」` : ""} 吗？删除后将不再显示在任务列表中。`);
-    if (!confirmed) return;
-    const context = createProjectRequestContext();
-    const token = state.token, actorID = state.user?.id;
-    const isCurrent = () => context.isCurrent() && token === state.token && actorID === state.user?.id;
-    const cacheKeys = [taskCenterBootstrapCacheKey(), workspaceBootstrapCacheKey()];
-    const taskIndex = state.tasks.findIndex(item => Number(item.id) === taskID);
-    const removedTask = state.tasks[taskIndex];
-    const boardSnapshot = state.taskBoard;
-    // Hide immediately after confirmation, including while DELETE is in flight.
-    // Keep only this task's snapshot so rollback cannot overwrite other edits.
-    deletedTaskIDs.add(taskID);
-    state.tasks = state.tasks.filter(item => Number(item.id) !== taskID);
-    state.taskBoard = state.taskBoard.map(column => {
-      const tasks = (column.tasks || []).filter(item => Number(item.id) !== taskID);
-      return {...column, tasks, count: tasks.length};
-    });
-    renderTasks(state.tasks);
-    renderTaskBoard(state.taskBoard);
-    try {
-      await deleteTaskAndVerify(api, taskID);
-    } catch (error) {
-      deletedTaskIDs.delete(taskID);
-      if (!isCurrent()) return;
-      if (removedTask && !state.tasks.some(item => Number(item.id) === taskID)) {
-        state.tasks.splice(Math.min(taskIndex, state.tasks.length), 0, removedTask);
-      }
-      state.taskBoard = state.taskBoard.map((column, index) => {
-        const previous = boardSnapshot[index];
-        const position = (previous?.tasks || []).findIndex(item => Number(item.id) === taskID);
-        if (position < 0 || (column.tasks || []).some(item => Number(item.id) === taskID)) return column;
-        const tasks = [...(column.tasks || [])];
-        tasks.splice(Math.min(position, tasks.length), 0, previous.tasks[position]);
+    return withBulkAccess('task', 'delete', async ({context, current: isCurrent, allowed, signal, verifyDelete}) => {
+      const taskTitle = state.tasks.find(item => Number(item.id) === taskID)?.title
+        ?? (Number(state.taskDetail?.task?.id) === taskID ? state.taskDetail.task.title
+          : state.taskDetail?.subtasks?.find(item => Number(item.id) === taskID)?.title);
+      const confirmed = typeof openMacConfirm === "function" ? await openMacConfirm({ title: "删除任务", message: `确定删除任务 #${taskID}${taskTitle ? `「${taskTitle}」` : ""} 吗？\n删除后将不再显示在任务列表中。`, signal, confirmText: "删除任务", tone: "danger" }) : window.confirm(`确定删除任务 #${taskID}${taskTitle ? `「${taskTitle}」` : ""} 吗？删除后将不再显示在任务列表中。`);
+      if (!confirmed || !allowed() || !await verifyDelete() || !allowed()) return;
+      const cacheKeys = [taskCenterBootstrapCacheKey(), workspaceBootstrapCacheKey()];
+      const taskIndex = state.tasks.findIndex(item => Number(item.id) === taskID);
+      const removedTask = state.tasks[taskIndex];
+      const boardSnapshot = state.taskBoard;
+      // Hide immediately after confirmation, including while DELETE is in flight.
+      // Keep only this task's snapshot so rollback cannot overwrite other edits.
+      deletedTaskIDs.add(taskID);
+      state.tasks = state.tasks.filter(item => Number(item.id) !== taskID);
+      state.taskBoard = state.taskBoard.map(column => {
+        const tasks = (column.tasks || []).filter(item => Number(item.id) !== taskID);
         return {...column, tasks, count: tasks.length};
       });
       renderTasks(state.tasks);
       renderTaskBoard(state.taskBoard);
+      try {
+        await deleteTaskAndVerify(api, taskID);
+      } catch (error) {
+        deletedTaskIDs.delete(taskID);
+        if (!isCurrent()) return;
+        if (removedTask && !state.tasks.some(item => Number(item.id) === taskID)) {
+          state.tasks.splice(Math.min(taskIndex, state.tasks.length), 0, removedTask);
+        }
+        state.taskBoard = state.taskBoard.map((column, index) => {
+          const previous = boardSnapshot[index];
+          const position = (previous?.tasks || []).findIndex(item => Number(item.id) === taskID);
+          if (position < 0 || (column.tasks || []).some(item => Number(item.id) === taskID)) return column;
+          const tasks = [...(column.tasks || [])];
+          tasks.splice(Math.min(position, tasks.length), 0, previous.tasks[position]);
+          return {...column, tasks, count: tasks.length};
+        });
+        renderTasks(state.tasks);
+        renderTaskBoard(state.taskBoard);
+        saveTaskCenterBootstrapCache();
+        saveWorkspaceBootstrapCache();
+        const message = error.message || "删除任务失败，请重试";
+        writeLog(message, true);
+        showAppToast(message, true);
+        return;
+      }
+      cacheKeys.forEach(key => { try { localStorage.removeItem(key); } catch {} });
+      if (!isCurrent()) return;
       saveTaskCenterBootstrapCache();
       saveWorkspaceBootstrapCache();
-      const message = error.message || "删除任务失败，请重试";
-      writeLog(message, true);
-      showAppToast(message, true);
-      return;
-    }
-    cacheKeys.forEach(key => { try { localStorage.removeItem(key); } catch {} });
-    if (!isCurrent()) return;
-    saveTaskCenterBootstrapCache();
-    saveWorkspaceBootstrapCache();
-    if (state.taskDetail && Number(state.taskDetail.task.id) !== taskID) {
-      state.taskDetail.subtasks = (state.taskDetail.subtasks || []).filter(item => Number(item.id) !== taskID);
-      renderTaskDetailDrawer();
-    }
-    if (Number(state.taskDetail?.task?.id) === taskID) {
-      state.taskDetail = null;
-      closeTaskDetailDrawer();
-    }
-    clearTaskShareLink(taskID);
-    writeLog(`任务 #${taskID} 已删除`);
-    showAppToast(`任务 #${taskID} 已删除`);
-    // The successful deletion is already visible; ancillary refresh errors
-    // must not restore the task or report the deletion itself as failed.
-    void refreshProjectWork(context).catch(error => {
-      if (isCurrent()) writeLog(error.message || "列表更新失败，请稍后重试", true);
-    });
+      if (state.taskDetail && Number(state.taskDetail.task.id) !== taskID) {
+        state.taskDetail.subtasks = (state.taskDetail.subtasks || []).filter(item => Number(item.id) !== taskID);
+        renderTaskDetailDrawer();
+      }
+      if (Number(state.taskDetail?.task?.id) === taskID) {
+        state.taskDetail = null;
+        closeTaskDetailDrawer();
+      }
+      clearTaskShareLink(taskID);
+      writeLog(`任务 #${taskID} 已删除`);
+      showAppToast(`任务 #${taskID} 已删除`);
+      // The successful deletion is already visible; ancillary refresh errors
+      // must not restore the task or report the deletion itself as failed.
+      void refreshProjectWork(context).catch(error => {
+        if (isCurrent()) writeLog(error.message || "列表更新失败，请稍后重试", true);
+      });
+    }, [taskID]);
   }
 }
 
@@ -24126,8 +26552,10 @@ async function openProjectMemberPicker(options = {}) {
   const collaboratorMode = typeof options.onConfirm === "function";
   const projectID = Number(state.activeProjectId);
   if (!projectID && !collaboratorMode) return showAppToast("请先选择项目", "error");
+  if (!collaboratorMode && !canManageDirectoryMembers()) return;
   if (document.getElementById("projectMemberPicker")) return;
   const modal = document.createElement("dialog");
+  if (!collaboratorMode) modal.dataset.invite = 'true';
   modal.id = "projectMemberPicker";
   modal.className = "project-member-picker";
   modal.setAttribute("aria-labelledby", "projectMemberPickerTitle");
@@ -24184,6 +26612,7 @@ async function openProjectMemberPicker(options = {}) {
     busy = true; errorNode.textContent = ""; render();
     try {
       for (const id of [...selected]) {
+        if (!modal.open || Number(state.activeProjectId) !== projectID || !canManageDirectoryMembers()) return;
         const user = users.find(user => Number(user.id) === id);
         await api(`/api/v1/projects/${projectID}/members`, { method: "POST", body: { user_id: id, role: user.company_role === "admin" ? "owner" : user.company_role === "guest" ? "observer" : "developer" } });
         existing.add(id); selected.delete(id);
@@ -24200,7 +26629,7 @@ async function openProjectMemberPicker(options = {}) {
 
 // Document folder navigation remains independent of other workspace tabs.
 function dismissDocumentListDialogs() {
-  for (const dialog of globalThis.document?.querySelectorAll?.('dialog.document-collaborators[open],dialog.document-folder-dialog[open],#documentFilePreview[open]') || []) dialog.close();
+  for (const dialog of globalThis.document?.querySelectorAll?.('dialog.document-collaborators[open],dialog.document-folder-dialog[open],#documentFilePreview[open],#documentShortcutPreview[open],dialog.mac-sheet-dialog--feishu-import[open]') || []) dialog.close();
 }
 
 function currentDocumentUploadFolder() {
@@ -24286,7 +26715,7 @@ async function refreshDocumentAttachments(background = false) {
       folders:(result.folders || []).filter(readable),canCreateRoot:result.can_create_root,canTemplate:result.can_template };
     if (background && JSON.stringify(listing) === JSON.stringify(state.documentAttachments)) return;
     state.documentAttachments = listing;
-    const preview=document.getElementById('documentFilePreview');
+    const preview=document.querySelector('#documentFilePreview[open],#documentShortcutPreview[open]');
     if (preview) {
       const file=state.documentAttachments.items.find(item=>item.id===Number(preview.dataset.fileId));
       if (!file) preview.close();
@@ -24318,36 +26747,99 @@ on(window, 'focus', recheckVisibleDocumentList);
 on(document, 'visibilitychange', recheckVisibleDocumentList);
 setInterval(recheckVisibleDocumentList, 30000);
 
-async function uploadDocumentFiles(input) {
-  const files = [...(input.files || [])];
+async function uploadDocumentFiles(input, files = [...(input.files || [])]) {
   if (!files.length) return;
   const projectID = Number(input.dataset.projectId);
   const userID = state.user?.id;
   const folder = input.dataset.folder;
-  if (!projectID || projectID !== Number(state.activeProjectId)) { showAppToast('项目已切换，请重新选择文件', 'error'); return; }
+  if (!projectID || projectID !== Number(state.activeProjectId) || Number(input.dataset.userId) !== Number(userID)) {
+    showAppToast('项目或账号已切换，请重新选择文件', 'error');
+    return;
+  }
+  const context = createProjectRequestContext(projectID);
+  const current = () => state.user?.id === userID && context.isCurrent();
+  const sequence = documentOpenSequence;
+  const sameFolder = () => current() && state.activeView === 'documents' && sequence === documentOpenSequence && currentDocumentUploadFolder() === folder;
   const button = document.getElementById('documentUploadButton');
   if (button.disabled) return;
   button.disabled = true;
   let uploaded = 0;
+  let imported = 0;
+  let importedFile;
+  let pendingImports = 0;
   const failures = [];
+  const feishu = createFeishuImportBatch();
   try {
-    for (const file of files) {
-      button.textContent = `上传中 ${uploaded + failures.length + 1}/${files.length}`;
+    for (const [index, file] of files.entries()) {
+      if (!current()) return;
+      const shortcut = /\.url$/i.test(file.name);
+      button.textContent = `${shortcut ? '导入中' : '上传中'} ${index + 1}/${files.length}`;
+      if (shortcut && await feishu.skip(file)) continue;
+      if (!current()) return;
       try {
-        if (state.user?.id !== userID) throw new Error('登录账号已切换');
         const body = new FormData();
         body.append('file', file);
-        await uploadForm(`/api/v1/projects/${projectID}/documents?folder=${encodeURIComponent(folder)}`, body);
+        const result = await uploadForm(`/api/v1/projects/${projectID}/documents?folder=${encodeURIComponent(folder)}`, body);
+        if (result?.imported_from === 'feishu') {
+          imported++;
+          importedFile = result.attachment;
+        } else if (shortcut && await savedAsFeishuShortcut(file, result)) {
+          pendingImports++;
+          continue;
+        } else if (input.dataset.officeOnly === 'true' && /\.(docx|xlsx)$/i.test(result?.attachment?.file_name)) {
+          importedFile = result.attachment;
+        }
         uploaded++;
-      } catch (error) { failures.push(`${file.name}：${error.message || '上传失败'}`); }
+      } catch (error) {
+        if (!feishu.record(file, error)) failures.push(`${file.name}：${error.message || '上传失败'}`);
+      }
     }
-    if (uploaded) showAppToast(`已上传 ${uploaded} 个文件`, 'success');
-    if (failures.length) showAppToast(failures.join('；'), 'error');
-    if (Number(state.activeProjectId) === projectID && state.user?.id === userID) await refreshDocumentAttachments();
+    if (!current()) return;
+    const summary = [
+      uploaded > imported && `已上传 ${uploaded - imported} 个文件`,
+      imported && `已导入 ${imported} 个飞书文件`,
+      pendingImports && `${pendingImports} 个飞书文件仅保存了快捷方式。${feishuImportUpgradeMessage}`,
+      failures.length && `${failures.length} 个文件失败`,
+      ...failures.slice(0, 3),
+    ].filter(Boolean).join('；');
+    const groups = [...feishu.groups.values()];
+    if (uploaded || pendingImports) await refreshDocumentAttachments();
+    if (!current()) return;
+    if (groups.length && sameFolder() && !document.querySelector('dialog[open]')) {
+      const inSameFolder = action => () => {
+        if (sameFolder()) return action();
+        showAppToast('项目、账号或目录已切换，请在目标目录重新选择文件', 'error');
+      };
+      showFeishuImportReport({
+        groups, summary,
+        chooseOffice: inSameFolder(() => selectDocumentUploads(true)),
+        retry: inSameFolder(() => uploadDocumentFiles(input, feishu.retryFiles)),
+      });
+    } else if (groups.length) {
+      showAppToast([summary, ...groups.map(g => `${g.names.length} 个飞书快捷方式未导入。${g.reason}`)].filter(Boolean).join('；'), 'error');
+    } else {
+      showAppToast(summary, failures.length || pendingImports ? 'error' : 'success');
+    }
+    if (files.length === 1 && importedFile && sameFolder()) {
+      await openImportedOfficeDocument(importedFile, button);
+    }
   } finally { button.disabled = false; button.textContent = '上传'; input.value = ''; }
 }
 
-on(document.getElementById('documentUploadButton'), 'click', () => {
+async function openImportedOfficeDocument(attachment, trigger) {
+  const listed = state.documentAttachments?.items.find(item => item.id === attachment?.id);
+  const file = listed && !/\.url$/i.test(listed.file_name) ? listed : attachment;
+  if (!file?.id || !/\.(docx|xlsx)$/i.test(file.file_name)) {
+    showAppToast('未取得可编辑的文档或表格，请刷新目录后重试', 'error');
+    return;
+  }
+  try { await openProjectDocument(file, trigger); }
+  catch (error) { showAppToast(error.message || '导入已完成，请从目录重新打开文件', 'error'); }
+}
+
+on(document.getElementById('documentUploadButton'), 'click', () => selectDocumentUploads(false));
+
+function selectDocumentUploads(officeOnly) {
   let input = document.getElementById('documentUploadInput');
   if (!input) {
     input = document.createElement('input');
@@ -24360,10 +26852,13 @@ on(document.getElementById('documentUploadButton'), 'click', () => {
     input.addEventListener('change', () => { void uploadDocumentFiles(input); });
   }
   input.value = '';
+  input.accept = officeOnly ? '.docx,.xlsx' : '';
+  input.dataset.officeOnly = String(officeOnly);
   input.dataset.projectId = String(state.activeProjectId || '');
+  input.dataset.userId = String(state.user?.id || '');
   input.dataset.folder = currentDocumentUploadFolder();
   input.click();
-});
+}
 
 function closeDocumentCreateMenu(restoreFocus = false) {
   const menu = document.getElementById('documentCreateMenu');
@@ -24411,7 +26906,7 @@ async function createOfficeFile(kind, trigger) {
 
 async function showProjectDocumentHistory(attachment, trigger, canRestore, onRestored) {
   const scope = documentScope();
-  const {openDocumentVersions, downloadDocumentVersion} = await import('./document-versions.js?v=2');
+  const {openDocumentVersions, downloadDocumentVersion} = await import('./document-versions.js?v=3');
   if (!scope.current()) return;
   return openDocumentVersions({projectID: scope.projectID, attachmentID: attachment.id, fileName: attachment.file_name,
     canRestore, trigger, request: api, download: (path, name) => downloadDocumentVersion(path, name, currentBearer()),
@@ -24426,13 +26921,40 @@ function projectDocumentURL(projectID, documentID, openFile = false) {
   return url;
 }
 
-async function openProjectDocument(attachment, trigger, initialSelection) {
+function canConvertDocumentShortcut(attachment) {
+  return /\.url$/i.test(attachment.file_name) && attachment.access?.can_manage && Number(attachment.uploaded_by) === Number(state.user?.id);
+}
+
+async function openProjectDocument(attachment, trigger, initialSelection, {importShortcut = false} = {}) {
   if (!attachment?.id) return;
-  if (!/\.(docx|xlsx)$/i.test(attachment.file_name || '')) return openDocumentFilePreview(attachment, trigger);
   const scope = documentScope();
   if (!scope.current() || (attachment.project_id && Number(attachment.project_id) !== scope.projectID)) return;
+  if (/\.url$/i.test(attachment.file_name)) {
+    const sequence = ++documentOpenSequence;
+    return openDocumentShortcut({
+      attachment, title: documentFileLabel(attachment.file_name),
+      current: () => sequence === documentOpenSequence && scope.current(),
+      autoImport: importShortcut,
+      importFeishu: canConvertDocumentShortcut(attachment) ? async () => {
+        const result = await api(`/api/v1/projects/${scope.projectID}/documents/${attachment.id}/import-feishu`, {method:'POST'});
+        if (scope.current()) await refreshDocumentAttachments();
+        return result.attachment;
+      } : null,
+      openImported: file => openImportedOfficeDocument(file, trigger),
+      read: async () => {
+        const response = await fetch(`/api/v1/attachments/${attachment.id}/download`, {
+          headers: {Authorization: 'Bearer ' + currentBearer()}, cache: 'no-store',
+        });
+        if (!response.ok) throw new Error('无法读取快捷方式，请检查文件和访问权限。');
+        return response.blob();
+      },
+      download: () => downloadAttachment(attachment).catch(error => showAppToast(error.message, 'error')),
+      update: () => chooseDocumentUpdate(attachment),
+    });
+  }
+  if (!/\.(docx|xlsx)$/i.test(attachment.file_name || '')) return openDocumentFilePreview(attachment, trigger);
   const sequence = ++documentOpenSequence;
-  documentOfficeModule ||= await import('./document-office.js?v=61');
+  documentOfficeModule ||= await import('./document-office.js?v=68');
   if (sequence !== documentOpenSequence || !scope.current()) return;
   const creator=detailPerson(attachment.uploaded_by) || (Number(attachment.uploaded_by)===Number(state.user?.id)?state.user:null);
   const library=createDocumentLibrary({attachment,scope,api,uploadForm,refresh:refreshDocumentAttachments,
@@ -24517,20 +27039,9 @@ on(document, 'click', event => {
     return;
   }
   const item = event.target.closest('[data-document-create-kind]');
-  if (item && item.dataset.documentCreateKind !== 'folder') {
+  if (item && ['document', 'spreadsheet'].includes(item.dataset.documentCreateKind)) {
     closeDocumentCreateMenu(true);
-    if (item.dataset.documentCreateKind === 'template') {
-      const scope=documentScope();
-      void createFromDocumentTemplate({scope,folder:currentDocumentUploadFolder(),request:api,upload:uploadForm,
-        read:async url=>{
-          const response=await fetch(url,{headers:{Authorization:'Bearer '+currentBearer()},cache:'no-store'});
-          if(!response.ok)throw new Error('模板读取失败，请刷新后重试');
-          return response.blob();
-        }}).then(async file=>{
-        if(file && scope.current()){await refreshDocumentAttachments();if(scope.current())await openProjectDocument(file,document.getElementById('documentCreateButton'));}
-      }).catch(error=>showAppToast(error.message||'从模板创建失败','error'));
-    } else if (item.dataset.documentCreateKind === 'file') document.getElementById('documentUploadButton').click();
-    else void createOfficeFile(item.dataset.documentCreateKind, document.getElementById('documentCreateButton')).catch(error => showAppToast(error.message || '创建失败', 'error'));
+    void createOfficeFile(item.dataset.documentCreateKind, document.getElementById('documentCreateButton')).catch(error => showAppToast(error.message || '创建失败', 'error'));
   } else if (!event.target.closest('.document-create-dropdown')) closeDocumentCreateMenu();
 });
 
@@ -24757,27 +27268,33 @@ function documentRowResource(target) {
 function closeDocumentRowMenu() { document.getElementById('documentRowMenu')?.remove(); }
 
 function chooseDocumentUpdate(attachment) {
-  const projectID = Number(state.activeProjectId);
-  const userID = state.user?.id;
+  const scope = documentScope();
+  const sequence = documentOpenSequence;
   const input = document.createElement('input');
   input.type = 'file';
   const extension = attachment.file_name.match(/\.[^.]+$/)?.[0];
-  if (extension) input.accept = extension;
+  const canConvert = canConvertDocumentShortcut(attachment);
+  if (extension) input.accept = canConvert ? '.url,.docx,.xlsx' : extension;
   input.addEventListener('change', async () => {
     const file = input.files?.[0];
     if (!file) return;
-    if (Number(state.activeProjectId) !== projectID || state.user?.id !== userID) return;
-    if (!(await openMacConfirm({ title: "更新文档文件", message: `确认用“${file.name}”更新“${attachment.file_name}”？\n文件名和所在目录将保持不变。`, confirmText: "确认更新" }))) return;
+    if (!scope.current()) return;
+    const note = canConvert && /\.(docx|xlsx)$/i.test(file.name)
+      ? '将保留原名称和所在目录，替换为可编辑的本地文件。原快捷方式可从历史版本下载。'
+      : /\.url$/i.test(file.name) ? '飞书文档和表格将导入为可编辑的本地副本。' : '文件名和所在目录将保持不变。';
+    if (!(await openMacConfirm({ title: "更新文档文件", message: `确认用“${file.name}”更新“${attachment.file_name}”？\n${note}`, confirmText: "确认更新" })) || !scope.current()) return;
     try {
       const body = new FormData();
       body.append('file', file);
-      await uploadForm(`/api/v1/projects/${projectID}/documents?replace_id=${attachment.id}`, body);
-      if (Number(state.activeProjectId) === projectID && state.user?.id === userID) {
-        document.getElementById('documentFilePreview')?.close();
-        await refreshDocumentAttachments();
-        showAppToast('文件已更新', 'success');
-      }
-    } catch (error) { showAppToast(error.message || '更新失败，原文件未替换', 'error'); }
+      const result = await uploadForm(`/api/v1/projects/${scope.projectID}/documents?replace_id=${attachment.id}`, body);
+      if (!scope.current()) return;
+      if (sequence === documentOpenSequence) document.querySelector('#documentFilePreview[open],#documentShortcutPreview[open]')?.close();
+      await refreshDocumentAttachments();
+      if (!scope.current() || sequence !== documentOpenSequence) return;
+      if (result?.imported_from === 'feishu' || result?.imported_from === 'office') await openImportedOfficeDocument(result.attachment);
+      else if (await savedAsFeishuShortcut(file, result)) showAppToast(feishuImportUpgradeMessage, 'error');
+      else showAppToast('文件已更新', 'success');
+    } catch (error) { if (scope.current()) showAppToast(error.message || '更新失败，原文件未替换', 'error'); }
   }, {once: true});
   input.click();
 }
@@ -24833,7 +27350,7 @@ async function handleDocumentRowAction(action, target) {
       return;
     }
     const context = documentScope(target.projectID);
-    const {openDocumentCollaborators} = await import('./document-collaborators.js?v=15');
+    const {openDocumentCollaborators} = await import('./document-collaborators.js?v=18');
     if (!context.current() || document.querySelector('dialog.document-collaborators[open]')) return;
     const base = `/api/v1/projects/${target.projectID}/documents`;
     openDocumentCollaborators({
@@ -25006,12 +27523,19 @@ function documentFolderListEntries(scope, selectedPath = null, favoritesOnly = f
   return [...(favoritesOnly ? [] : folders.filter(folder => documentFolderParent(folder.path, visiblePaths) === path)), ...documents];
 }
 
+function documentFileLabel(fileName) {
+  return String(fileName || '').replace(/\.(?:docx?|xlsx?|pptx?|pdf|csv|odt|ods|rtf|xmind|md|txt|url)$/i, '') || fileName;
+}
+
 function documentFileIcon(fileName) {
   const extension = String(fileName || '').trim().split('.').pop().toLowerCase();
   const page = '<path d="M6 2h13l7 7v21H6Z M19 2v8h7"/>';
   let kind = 'file';
   let drawing = `${page}<path d="M11 16h10 M11 22h10"/>`;
-  if (extension === 'pdf') {
+  if (extension === 'url') {
+    kind = 'link';
+    drawing = '<path stroke-linecap="round" d="M13 10l4-4a6.4 6.4 0 0 1 9 9l-5 5a6.4 6.4 0 0 1-9 0 M19 22l-4 4a6.4 6.4 0 0 1-9-9l5-5a6.4 6.4 0 0 1 9 0"/>';
+  } else if (extension === 'pdf') {
     kind = 'pdf';
     drawing = `${page}<text x="16" y="23" text-anchor="middle" font-size="8" font-weight="700" font-family="Arial,sans-serif" fill="currentColor" stroke="none">PDF</text>`;
   } else if (['doc', 'docx', 'odt', 'rtf'].includes(extension)) {
@@ -25084,11 +27608,11 @@ function renderDocumentFolderContents() {
     const values = { owner: creator, updated: dateLabel(folder.updated_at) };
     const isFile = folder.type === 'document';
     const icon = isFile ? documentFileIcon(folder.name) : folderIcon;
-    const displayName = isFile ? (String(folder.name || '').replace(/\.(?:docx?|xlsx?|pptx?|pdf|csv|odt|ods|rtf|xmind|md|txt)$/i, '') || folder.name) : folder.name;
+    const displayName = isFile ? documentFileLabel(folder.name) : folder.name;
     const action = isFile ? `data-document-download="${folder.id}"` : `data-document-open-folder="${escapeAttribute(folder.path)}"`;
     const indicators=[folder.pinned && "已置顶",folder.favorite && "已收藏",folder.shortcut && "快捷方式"].filter(Boolean);
     return `<tr data-document-row data-document-path="${escapeAttribute(folder.path||folder.document_path||scope)}" data-document-shortcut="${escapeAttribute(folder.shortcut||'')}" data-document-name="${escapeAttribute(folder.name)}" data-document-scope="${scope}" data-document-id="${isFile ? folder.id : 0}" tabindex="0"><td><button type="button" class="document-list-name" ${action} title="${escapeAttribute(folder.name)}">${icon}<span>${escapeHTML(displayName)}</span>${indicators.map(label=>'<small>'+label+'</small>').join('')}</button></td>${columns.map(key => key === 'actions' ? `<td><div class="document-list-actions">${folder.shortcut ? '<button type="button" data-document-inline-action="remove-shortcut">移除快捷方式</button>' : `<button type="button" data-document-inline-action="share">分享</button>${(isFile ? folder.access?.can_edit : folder.access?.can_manage) ? `<button type="button" data-document-inline-action="${isFile ? 'update' : 'edit'}">${isFile ? '更新' : '重命名'}</button>` : ''}${folder.access?.can_delete ? '<button type="button" data-document-inline-action="delete">删除</button>' : ''}`}</div></td>` : `<td title="${escapeAttribute(values[key])}">${escapeHTML(values[key])}</td>`).join('')}</tr>`;
-  }).join('') || `<tr><td class="document-list-empty" colspan="${columns.length + 1}">${searchQuery ? '未找到匹配的文件或文件夹' : type === 'document' ? '暂无文档' : type === 'folder' ? '暂无文件夹' : path === scope ? '暂无内容，可点击左侧文件夹旁的 + 新建文件夹' : '此文件夹暂无内容'}</td></tr>`}</tbody></table>`;
+  }).join('') || `<tr><td class="document-list-empty qf-empty-table-cell" colspan="${columns.length + 1}"><div class="qf-empty-state"><span class="qf-empty-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 7V5a1 1 0 0 1 1-1h5.5l2 2H20a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1Z"/></svg></span><strong class="qf-empty-title">${searchQuery ? '未找到匹配的文件或文件夹' : type === 'document' ? '暂无文档' : type === 'folder' ? '暂无文件夹' : '当前目录暂无内容'}</strong><p class="qf-empty-desc">${searchQuery ? '请尝试更换关键词或清除筛选条件。' : '可点击右上角「新建」创建文档、表格或文件夹，或点击「上传」导入本地文件。'}</p></div></td></tr>`}</tbody></table>`;
 }
 
 on(document, 'click', event => {
@@ -25108,7 +27632,7 @@ on(document, 'click', event => {
   const download = event.target.closest('[data-document-download]') || (!event.target.closest('button, a, input') && clickedRow?.querySelector('[data-document-download]'));
   if (download) {
     const attachment = state.documentAttachments?.items.find(item => Number(item.id) === Number(download.dataset.documentDownload));
-    if (attachment) void openProjectDocument(attachment, download).catch(error => showAppToast(error.message || '文档打开失败', 'error'));
+    if (attachment) void openProjectDocument(attachment, download, undefined, {importShortcut:true}).catch(error => showAppToast(error.message || '文档打开失败', 'error'));
     return;
   }
   const sort = event.target.closest('[data-document-list-sort]');
@@ -25189,7 +27713,7 @@ function renderDocumentFolderTree() {
         return `<div class="document-tree-node" data-depth="${depth}"><div class="document-child-row" data-depth="${depth}" style="--doc-tree-depth:${depth}"><button type="button" class="folder-expand${hasKids?'':' is-empty'}" data-folder-expand="${escapeAttribute(branchKey)}" aria-expanded="${open}" aria-label="${open?'收起':'展开'}${escapeAttribute(folder.name)}">${renderTreeArrow()}</button><button type="button" class="document-child-select${selected?' active':''}" ${selected?'aria-current="page"':''} data-folder-select="${escapeAttribute(folder.path)}">${icon}<span>${escapeHTML(folder.name)}</span></button><button type="button" class="document-folder-more" data-folder-more aria-label="文件夹更多操作" aria-haspopup="menu" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="18" cy="12" r="1.5"/></svg></button></div><div class="document-child-content" ${open?'':'hidden'}>${children(folder.path, depth + 1)}</div></div>`;
       });
       const fileItems = (docsByParent.get(parent)||[]).map(doc=>{
-        const label = String(doc.file_name || '').replace(/\.(?:docx?|xlsx?|pptx?|pdf|csv|odt|ods|rtf|xmind|md|txt)$/i, '') || doc.file_name;
+        const label = documentFileLabel(doc.file_name);
         return `<div class="document-tree-file-row" data-depth="${depth}" style="--doc-tree-depth:${depth - 1}"><button type="button" class="document-tree-file-btn" data-document-tree-file="${doc.id}" title="${escapeAttribute(doc.file_name)}">${documentFileIcon(doc.file_name)}<span>${escapeHTML(label)}</span></button></div>`;
       });
       return [...folderItems, ...fileItems].join('');
@@ -25218,7 +27742,7 @@ on(document, 'click', event => {
   const treeFile = event.target.closest('[data-document-tree-file]');
   if (treeFile) {
     const attachment = state.documentAttachments?.items?.find(item => Number(item.id) === Number(treeFile.dataset.documentTreeFile));
-    if (attachment) void openProjectDocument(attachment, treeFile).catch(error => showAppToast(error.message || '文档打开失败', 'error'));
+    if (attachment) void openProjectDocument(attachment, treeFile, undefined, {importShortcut:true}).catch(error => showAppToast(error.message || '文档打开失败', 'error'));
     return;
   }
   const selected = event.target.closest('[data-folder-select], [data-document-folder]');
@@ -25285,7 +27809,7 @@ on(document, 'click', event => {
   function submenu(label, choices){
     const button=add(label),panel=document.createElement('div');
     button.setAttribute('aria-haspopup','menu'); button.setAttribute('aria-expanded','false');
-    button.insertAdjacentHTML('beforeend','<span class="folder-menu-next" aria-hidden="true">›</span>');
+    button.insertAdjacentHTML('beforeend','<svg class="folder-menu-chevron" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.75 3.75 10.25 8l-4.5 4.25"/></svg>');
     panel.className='document-folder-submenu';panel.setAttribute('role','menu');panel.hidden=true;
     menu.append(panel);submenus.set(button,panel);
     for (const [text,callback] of choices)add(text,()=>{folderButton.click();return callback();},false,panel);
@@ -25314,21 +27838,32 @@ on(document, 'click', event => {
 });
 on(document, 'keydown', event => { if (event.key === 'Escape') closeDocumentFolderMenu(); });
 
-// Hover only updates the corresponding extension; rebuilding every row here
-// made moving the pointer across large tables repeatedly measure the whole list.
+// Hover only updates the corresponding extension via CSS state classes so
+// row highlights stay seamless even when cells or themes update dynamically.
 function updateListRowExtensionHover(row, hovered) {
   const table = row.closest('table');
   const layer = table?.closest('.table-wrap')?.querySelector('.bug-table-row-line-extensions');
-  const index = Array.prototype.indexOf.call(row.parentElement.children, row);
-  const line = layer?.children[index];
-  if (line) line.style.backgroundColor = hovered && row.lastElementChild ? getComputedStyle(row.lastElementChild).backgroundColor : 'transparent';
+  if (!layer?.childElementCount) return;
+  const rows = $$('tbody > tr', table);
+  const isGroup = row.matches('.task-group-heading-row, .bug-group-row');
+  const index = rows.indexOf(row);
+  if (index < 0 || index >= layer.children.length) return;
+  if (hovered && !isGroup) {
+    [...layer.children].forEach((span, i) => {
+      span.style.backgroundColor = '';
+      span.classList.toggle('is-hover', i === index);
+    });
+  } else {
+    layer.children[index].style.backgroundColor = '';
+    layer.children[index].classList.remove('is-hover');
+  }
 }
 document.addEventListener("pointerover", (event) => {
-  const row = event.target.closest?.('table[data-global-column-resize-table] tbody tr');
+  const row = event.target.closest?.('table[data-global-column-resize-table] tbody > tr');
   if (row && !row.contains(event.relatedTarget)) updateListRowExtensionHover(row, true);
 });
 document.addEventListener("pointerout", (event) => {
-  const row = event.target.closest?.('table[data-global-column-resize-table] tbody tr');
+  const row = event.target.closest?.('table[data-global-column-resize-table] tbody > tr');
   if (row && !row.contains(event.relatedTarget)) updateListRowExtensionHover(row, false);
 });
 
@@ -25359,7 +27894,7 @@ function boardDateMarkup(value, todayTimestamp) {
   return `<time datetime="${date}" title="${date}">${escapeHTML(boardDateLabel(value, todayTimestamp))}</time>`;
 }
 
-const reminderSelector = '[data-deadline-date], [data-reminder-task-id], [data-remind-at]';
+const reminderSelector = '[data-deadline-date], [data-board-due-date], [data-reminder-task-id], [data-remind-at]';
 let reminderTimer;
 function refreshReminderBells() {
   clearTimeout(reminderTimer);
@@ -25373,19 +27908,15 @@ function refreshReminderBells() {
     document.querySelectorAll('.board-card-dates time[datetime]').forEach(time => {
       time.textContent = boardDateLabel(time.dateTime, todayTimestamp);
     });
-    document.querySelectorAll('[data-board-due-date]').forEach(badge => {
-      const due = badge.dataset.boardDueDate <= today;
-      badge.classList.toggle('is-overdue', due);
-      badge.classList.toggle('is-scheduled', !due);
-    });
   }
   document.querySelectorAll(reminderSelector).forEach(control => {
-    const {deadlineDate, remindAt, reminderTaskId} = control.dataset;
-    if (deadlineDate !== undefined) {
-      const value = deadlineDate.trim();
-      const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(value);
-      const timestamp = dateOnly ? NaN : Date.parse(value);
-      control.classList.toggle('is-overdue', dateOnly ? value < today : timestamp < now);
+    const {deadlineDate, boardDueDate, remindAt, reminderTaskId} = control.dataset;
+    if (deadlineDate !== undefined || boardDueDate !== undefined) {
+      const value = (deadlineDate ?? boardDueDate).trim();
+      const overdue = deadlineBucket(value, now, today) === 'overdue';
+      control.classList.toggle('is-overdue', overdue);
+      if (boardDueDate !== undefined) control.classList.toggle('is-scheduled', !overdue);
+      const timestamp = value.length > 10 ? deadlineTime(value) : NaN;
       if (timestamp >= now) nextChange = Math.min(nextChange, timestamp + 1);
     }
     if (remindAt !== undefined) {
@@ -25417,12 +27948,26 @@ function scheduleReminderRefresh() {
     refreshReminderBells();
   });
 }
+const REMINDER_IGNORED_TAGS = new Set([
+  'SVG', 'PATH', 'CIRCLE', 'RECT', 'LINE', 'POLYLINE', 'POLYGON',
+  'IMG', 'BR', 'STRONG', 'SMALL', 'P', 'A', 'OPTION', 'STYLE', 'SCRIPT',
+]);
 new MutationObserver(records => {
   if (reminderRefreshFrame || document.hidden) return;
-  if (records.some(record => record.type === 'attributes' || [...record.addedNodes].some(node =>
-    node.nodeType === 1 && (node.matches(reminderSelector) || node.querySelector(reminderSelector))
-  ))) scheduleReminderRefresh();
-}).observe(document.body, {childList: true, subtree: true, attributes: true, attributeFilter: ['data-remind-at', 'data-deadline-date', 'data-reminder-task-id']});
+  for (const record of records) {
+    if (record.type === 'attributes') { scheduleReminderRefresh(); return; }
+    for (const node of record.addedNodes) {
+      if (node.nodeType !== 1) continue;
+      if (REMINDER_IGNORED_TAGS.has(node.tagName)) continue;
+      const cls = node.classList;
+      if (cls && (cls.contains('nav-sliding-pill') || cls.contains('nav-hover-pill') || cls.contains('mac-seg-thumb') || cls.contains('bug-table-row-line-extensions'))) continue;
+      if (node.matches(reminderSelector) || node.querySelector(reminderSelector)) {
+        scheduleReminderRefresh();
+        return;
+      }
+    }
+  }
+}).observe(document.body, {childList: true, subtree: true, attributes: true, attributeFilter: ['data-remind-at', 'data-deadline-date', 'data-board-due-date', 'data-reminder-task-id']});
 document.addEventListener('visibilitychange', scheduleReminderRefresh);
 window.addEventListener('focus', scheduleReminderRefresh);
 refreshReminderBells();
@@ -25430,34 +27975,74 @@ refreshReminderBells();
 var disposeProjectInstrument;
 var projectInstrumentMount;
 var workbenchLists;
+var workbenchTodoRequest, workbenchReportRequest, workbenchMessageRequest, workbenchRefreshTimer;
+function resetWorkbenchTabs() {
+  resetMyWork();
+  workbenchReportRequest = null;
+  state.projectReport = null;
+  state.projectReportError = "";
+  renderProjectReport(null);
+  workbenchMessageRequest = null;
+  state.notifications = [];
+  state.notificationStatus = 'idle';
+  closeNotificationBell();
+  syncNotificationBellBadge();
+  const activity = document.getElementById('instrumentActivity');
+  if (activity?.projectHistory) {
+    activity.projectHistory.destroy();
+    delete activity.projectHistory;
+  }
+}
 function clearWorkbenchCache() {
   disposeProjectInstrument?.closeDetails?.();
+  resetWorkbenchTabs();
+  state.projectReportByProjectID.clear();
   workbenchLists = undefined;
   clearDashboardSnapshots(sessionStorage);
 }
+function workbenchIdentity() {
+  return JSON.stringify([state.token, state.user?.id, state.user?.company_role, Number(state.activeProjectId), state.projectContextRevision]);
+}
 function workbenchListScope() {
-  const key = JSON.stringify([state.token, state.user?.id, state.user?.company_role, Number(state.activeProjectId), state.projectContextRevision, dashboardDataRevision || 0]);
+  const key = workbenchIdentity() + ':' + (dashboardDataRevision || 0);
   if (workbenchLists?.key !== key) workbenchLists = {key, rows:new Map()};
   return workbenchLists;
 }
-var workbenchTodoSequence, workbenchReportSequence, workbenchMessageSequence, workbenchRefreshTimer;
 function refreshActiveWorkbench(fromNavigation = false) {
-  if (!state.token || !state.user || state.activeView !== 'dashboard') return;
+  if (!state.token || !state.user || state.projectDirectoryPending || state.activeView !== 'dashboard') return;
   // Chrome can dispatch a navigation before a restored window is marked visible.
   // Only background refreshes may be skipped while the document is hidden.
   if (document.hidden && !fromNavigation) return;
   const widget = document.querySelector('#dashboardGridContainer')?.dataset.activeDashboardWidget || 'instrument';
-  if (widget === 'instrument') return loadProjectInstrument(true, fromNavigation);
   const context = createProjectRequestContext();
+  // Preload other tabs only for a project in the current directory.
+  // The personal list includes verifier assignments absent from the charts.
+  if (fromNavigation && context.projectID) {
+    if (widget !== 'work' && !state.myWork && !state.myWorkError) {
+      void loadMyWork(context).catch(error => writeLog(`待办加载失败：${error.message}`, true));
+    }
+    if (widget !== 'reports' && !state.projectReport && !state.projectReportError) {
+      void loadProjectReport(context).catch(error => writeLog(`报表加载失败：${error.message}`, true));
+    }
+    if (widget !== 'notifications') renderNotifications(state.notifications, 'preload');
+    if (widget !== 'instrument' && projectInstrumentMount?.identity !== workbenchIdentity()) loadProjectInstrument();
+  }
+  // The project may have renamed a status in another session. Refresh definitions
+  // alongside the active tab without delaying its primary data.
+  void loadProjectSystemFieldConfigurations(context, {workbenchOnly:true})
+    .catch(error => writeLog(`工作台字段刷新失败：${error.message}`, true));
+  if (widget === 'instrument') return loadProjectInstrument(true, fromNavigation);
   if (widget === 'notifications') {
-    renderNotifications(state.notifications, true);
-    void loadWorkbenchNotifications(context).catch(error => writeLog(`消息刷新失败：${error.message}`, true));
+    renderNotifications(state.notifications, fromNavigation ? 'navigate' : true);
+    void loadWorkbenchNotifications(context, {force: !fromNavigation}).catch(error => writeLog(`消息刷新失败：${error.message}`, true));
     return;
   }
-  const requests = widget === 'reports'
-    ? [loadProjectReport(context), loadProjectSystemFieldConfigurations(context)]
-    : [loadMyWork(context)];
-  void Promise.all(requests).catch(error => writeLog(`工作台刷新失败：${error.message}`, true));
+  if (widget === 'reports' && fromNavigation && state.projectReport && !hasReportData(state.projectReport)) {
+    state.projectReport = null;
+    renderProjectReport(null);
+  }
+  const request = widget === 'reports' ? loadProjectReport(context) : loadMyWork(context, {force: !fromNavigation});
+  void request.catch(error => writeLog(`工作台刷新失败：${error.message}`, true));
 }
 function scheduleWorkbenchRefresh() {
   clearTimeout(workbenchRefreshTimer);
@@ -25470,6 +28055,10 @@ function loadProjectInstrument(refresh = false, resetRiskView = false) {
   const root=document.getElementById('projectInstrument');
   if(!root)return;
   const projectID=Number(state.activeProjectId);
+  if (!projectID && state.projectDirectoryPending) {
+    root.innerHTML = '<p class="instrument-empty" role="status">正在加载仪表台…</p>';
+    return;
+  }
   const revision=dashboardDataRevision || 0;
   const userID=Number(state.user?.id || 0);
   const context=createProjectRequestContext();
@@ -25479,7 +28068,7 @@ function loadProjectInstrument(refresh = false, resetRiskView = false) {
     if (refresh) disposeProjectInstrument?.refresh?.(resetRiskView);
     return;
   }
-  projectInstrumentMount={root,key,time:Date.now()};
+  projectInstrumentMount={root,key,identity:workbenchIdentity()};
   disposeProjectInstrument?.();
   const recentLists = {};
   const layoutToken = state.token;
@@ -25487,22 +28076,28 @@ function loadProjectInstrument(refresh = false, resetRiskView = false) {
   for (const [field, list] of scope.rows) {
     if (list.received > oldest) recentLists[field] = list.rows;
   }
-  disposeProjectInstrument=mountProjectDashboard(root,{api,projectID,projectName:state.projects.find(p=>Number(p.id)===projectID)?.name,
+  disposeProjectInstrument=mountProjectDashboard(root,{api,projectID,statusLabel:workbenchConfiguredStatusLabel,projectName:state.projects.find(p=>Number(p.id)===projectID)?.name,
     initialLayout:scope.layout?.received > oldest ? scope.layout.cards : undefined,
     rememberLayout:cards=>{
       if (scope === workbenchLists) scope.layout = cards === undefined ? undefined : {cards, received:Date.now()};
     },
-    // A layout change does not invalidate the project's metrics or remount its cards.
-    layoutRequest:options => {
+    layoutRequest:() => {
       if (state.token !== layoutToken || Number(state.user?.id) !== userID) return Promise.reject(new Error('登录账号已切换'));
-      return performAPIRequest(`/api/v1/projects/${projectID}/dashboard-layout`, {cache:'no-store', ...options});
+      return performAPIRequest(`/api/v1/projects/${projectID}/dashboard-layout`, {cache:'no-store'});
     },
-    reportLayoutError:message => showAppToast(message, true),
     displayID: item => item.kind === 'bug' ? bugDetailDisplayNumber(item) : (item.case_code || item.id),
     initialData:readDashboardSnapshot(sessionStorage,userID,projectID),
     recentLists,
     onData:data=>{if(context.isCurrent() && Number(state.user?.id)===userID && (dashboardDataRevision || 0)===revision)saveDashboardSnapshot(sessionStorage,userID,projectID,data);},
-    onUnauthorized:clearWorkbenchCache,openItem:async item=>{
+    onUnauthorized: () => {
+      if (!context.isCurrent() || layoutToken !== state.token || Number(state.user?.id) !== userID) return;
+      clearWorkbenchCache();
+      // A denied background chart read also invalidates the active tab's
+      // pending request. Let that tab check its own access and settle.
+      const widget = document.getElementById('dashboardGridContainer')?.dataset.activeDashboardWidget;
+      if (widget && widget !== 'instrument') refreshActiveWorkbench();
+    },
+    openItem:async item=>{
     if(Number(state.activeProjectId)!==projectID)return;
     try {
       await openDashboardRiskItem(item);
@@ -25510,10 +28105,33 @@ function loadProjectInstrument(refresh = false, resetRiskView = false) {
   }});
 }
 
-async function openDashboardRiskItem(item) {
+async function openTodoItem(item) {
+  const projectID = Number(item?.project_id);
+  if (!Number.isSafeInteger(projectID) || projectID <= 0) return;
+  try {
+    // An unscoped workbench can include items from more than one project.
+    if (!state.activeProjectId) {
+      const actor = state.user?.id;
+      const context = await switchActiveProject(projectID);
+      if (!context?.isCurrent() || actor !== state.user?.id || state.activeView !== "dashboard") return;
+    }
+    await openDashboardRiskItem(item, { refreshList: true });
+  } catch (error) {
+    showAppToast(error.message || "无法打开该待办", true);
+  }
+}
+
+async function openDashboardRiskItem(item, { refreshList = false } = {}) {
   const id = Number(item?.id);
   if (!Number.isSafeInteger(id) || id <= 0 || !['task', 'bug', 'test_case'].includes(item.kind)) return;
   if (item.project_id && Number(item.project_id) !== Number(state.activeProjectId)) return;
+  const refresh = load => {
+    if (!refreshList) return;
+    const context = createProjectRequestContext();
+    void load(context).catch(error => {
+      if (context.isCurrent()) showAppToast(error.message || "刷新列表失败", true);
+    });
+  };
   if (item.kind === 'task') {
     state.taskCenterTaskListID = null;
     state.taskCenterFilter = 'all';
@@ -25527,6 +28145,8 @@ async function openDashboardRiskItem(item) {
     renderTaskGroupMenu();
     setView('tasks');
     setTab('task-list');
+    // loadTasks invalidates earlier detail requests synchronously.
+    refresh(loadTasks);
     const intent = claimTaskDetailNavigationIntent();
     const request = beginTaskDetailRequest();
     const current = () => intent === taskDetailNavigationIntent && request === taskDetailCurrentRequest;
@@ -25546,6 +28166,7 @@ async function openDashboardRiskItem(item) {
     bugListWorkspace.render();
     setView('bugs');
     setTab('bug-list');
+    refresh(loadBugs);
     await openBugDetailByID(id);
   } else {
     if (['pending_review', 'rejected'].includes(item.status)) {
@@ -25555,6 +28176,7 @@ async function openDashboardRiskItem(item) {
       setTab('testcase-review');
     }
     setView('testcases');
+    refresh(loadTestCases);
     await loadWorkItemDetail('test_case', id);
   }
 }
@@ -25719,58 +28341,253 @@ on(document, 'click', event => {
 });
 
 
-async function runWorkItemBulkUpdate(kind, action, value, ids) {
-  if (!ids.length) return false;
-  const labelKind = kind === 'task' ? '任务' : '缺陷';
-  let ok = 0, fail = 0;
-  for (const id of ids) {
-    try {
-      if (action === 'status') {
-        await api(`/api/v1/${kind}s/${id}/status`, { method: 'PATCH', body: { status: value } });
-      } else if (action === 'priority') {
-        await api(`/api/v1/${kind}s/${id}`, { method: 'PATCH', body: { priority: value } });
-      } else if (action === 'severity') {
-        await api(`/api/v1/${kind}s/${id}`, { method: 'PATCH', body: { severity: value } });
-      } else if (action === 'assignee') {
-        const endpoint = kind === 'bug' ? `/api/v1/bugs/${id}/assignee` : `/api/v1/tasks/${id}`;
-        await api(endpoint, { method: 'PATCH', body: { assignee_id: Number(value) } });
-      }
-      ok++;
-    } catch {
-      fail++;
+function taskBulkMoveLists(ids) {
+  const selected = new Set(ids.map(Number));
+  const projectID = Number(state.activeProjectId);
+  const counts = new Map();
+  let found = 0;
+  for (const task of state.tasks) {
+    if (!selected.has(Number(task.id)) || Number(task.project_id) !== projectID) continue;
+    const listID = Number(task.task_list_id);
+    counts.set(listID, (counts.get(listID) || 0) + 1);
+    found++;
+  }
+  if (!found || found !== selected.size) return [];
+  const lists = new Map(state.taskLists
+    .filter(list => Number(list.project_id) === projectID && Number(list.id) > 0)
+    .map(list => [Number(list.id), list]));
+  const options = [];
+  for (const [id, list] of lists) {
+    if (list.navigation_only || !(Number(list.parent_id) > 0)) continue;
+    const path = [];
+    const visited = new Set([id]);
+    let parent = lists.get(Number(list.parent_id));
+    while (parent && !visited.has(Number(parent.id))) {
+      visited.add(Number(parent.id));
+      path.unshift(parent.name);
+      parent = lists.get(Number(parent.parent_id));
+    }
+    const count = found - (counts.get(id) || 0);
+    options.push({ value: String(id), label: list.name, group: path.join(' / '), disabled: !count, count });
+  }
+  return options;
+}
+
+function publishTaskBulkMove(changes, context) {
+  // Invalidate older requests before updating all projections in one pass.
+  boardStatusRevision.task++;
+  const updates = new Map(changes.map(change => [Number(change.id), change]));
+  const merge = task => updates.has(Number(task.id)) ? { ...task, ...updates.get(Number(task.id)) } : task;
+  state.tasks = state.tasks.map(merge);
+  state.taskBoard = state.taskBoard.map(column => ({ ...column, tasks: (column.tasks || []).map(merge) }));
+  if (state.taskDetail?.task) {
+    state.taskDetail.task = merge(state.taskDetail.task);
+    state.taskDetail.subtasks = (state.taskDetail.subtasks || []).map(merge);
+  }
+  renderTasks(state.tasks);
+  saveTaskCenterBootstrapCache();
+  saveWorkspaceBootstrapCache();
+  void Promise.all([loadTasks(context), loadTaskBoard(context), loadTaskActivity({ force: true })]).catch(error => {
+    if (context.isCurrent()) writeLog(error.message || '移动后的任务数据刷新失败', true);
+  });
+}
+
+function bulkActionAllowed(kind, action) {
+  if (!state.activeProjectId || !state.token) return false;
+  if (action === 'delete') {
+    return canProjectAction(kind === 'task' ? 'task:update' : 'policy:bug-delete') || bulkPermissionsFallback();
+  }
+  return (canEditFieldValues() && (action !== 'assignee' || canProjectAction(`${kind}:assign`))) || bulkPermissionsFallback();
+}
+
+function deletableWorkItemIDs(kind) {
+  const actorID = Number(state.user?.id);
+  const projectID = Number(state.activeProjectId);
+  const ids = new Set();
+  if (!actorID || !projectID || !bulkActionAllowed(kind, 'delete')) return ids;
+  const membership = state.members.find(member => Number(member.project_id) === projectID && Number(member.user_id) === actorID);
+  const managesProject = ['admin', 'super_admin'].includes(state.user.company_role)
+    || (membership ? membership.role === 'owner' : state.projects.some(project => Number(project.id) === projectID && Number(project.owner_id) === actorID));
+  // Shared links and subtasks can be opened outside the current list. Never
+  // override an updated list assignee with an older drawer snapshot.
+  const detail = state[kind + 'Detail'];
+  const extra = new Map();
+  if (Number(detail?.[kind]?.project_id) === projectID) {
+    extra.set(Number(detail[kind].id), detail[kind]);
+    if (kind === 'task') {
+      for (const child of detail.subtasks || []) extra.set(Number(child.id), child);
     }
   }
-  await refreshProjectWork();
-  if (ok && !fail) showAppToast(`已批量更新 ${ok} 条${labelKind}`, 'success');
-  else if (ok) showAppToast(`已更新 ${ok} 条${labelKind}，${fail} 条无权限或状态流转受限`, 'failure');
-  else showAppToast(`批量更新${labelKind}失败，请检查权限或状态流转规则`, 'failure');
-  return ok > 0;
+  const include = item => {
+    if (Number(item.project_id) === projectID && (managesProject || Number(item.assignee_id) === actorID)) ids.add(Number(item.id));
+  };
+  for (const item of kind === 'task' ? state.tasks : state.bugs) {
+    extra.delete(Number(item.id));
+    include(item);
+  }
+  extra.forEach(include);
+  return ids;
+}
+
+function canDeleteWorkItem(kind, id) {
+  return deletableWorkItemIDs(kind).has(Number(id));
+}
+
+const activeBulkOperations = new Set();
+
+function syncBulkPermissions(task = true, bug = true) {
+  for (const operation of activeBulkOperations) {
+    if (!operation.allowed()) operation.controller.abort();
+  }
+  if (task) taskBulkController.syncPermissions();
+  if (bug) bugBulkController.syncPermissions();
+}
+
+async function withBulkAccess(kind, action, execute, ids = []) {
+  const context = createProjectRequestContext();
+  const token = state.token;
+  const current = () => context.isCurrent() && state.token === token;
+  // A revoked confirmation or queue must not resume if access is granted again.
+  const controller = new AbortController();
+  const allowed = () => {
+    if (controller.signal.aborted || !current()) return false;
+    // Single-row deletion has its own grant. Batch writes also require edit access.
+    if (action === 'bulk-delete' && !bulkActionAllowed(kind, 'edit')) return false;
+    if (action !== 'delete' && action !== 'bulk-delete') return bulkActionAllowed(kind, action);
+    const deletable = deletableWorkItemIDs(kind);
+    return ids.length > 0 && ids.every(id => deletable.has(Number(id)));
+  };
+  if (!allowed()) return false;
+  // A selection or confirmation can beat the next live update. Start a new
+  // permission read after the click instead of reusing one that may be stale.
+  const assigning = action === 'assignee';
+  const verifyAccess = async () => {
+    if (!allowed()) return false;
+    let grants;
+    try {
+      grants = (await requestProjectPermissions(context, {fresh: true})).effective_permissions;
+    } catch {
+      if (allowed()) showAppToast(assigning ? '无法核实指派权限，未修改负责人' : '无法核实删除权限，未删除任何记录', 'failure');
+      return false;
+    }
+    if (!allowed()) return false;
+    const permission = assigning ? kind + ':assign' : kind === 'task' ? 'task:update' : 'policy:bug-delete';
+    if (grants?.[permission] === true && (action === 'delete' || grants['field:update'] === true)) return true;
+    if (grants) applyEffectivePermissions(grants, context, {live: true});
+    showAppToast(assigning ? '指派权限已变更，未修改负责人' : '删除权限已变更，未删除任何记录', 'failure');
+    return false;
+  };
+  const operation = { controller, allowed };
+  activeBulkOperations.add(operation);
+  try {
+    if (assigning && (!await verifyAccess() || !allowed())) return false;
+    return await execute({ context, current, allowed, signal: controller.signal, verifyDelete: verifyAccess });
+  } finally {
+    activeBulkOperations.delete(operation);
+  }
+}
+
+async function runTaskBulkMove(value, ids) {
+  return withBulkAccess('task', 'move', access => confirmTaskBulkMove(value, ids, access));
+}
+
+async function confirmTaskBulkMove(value, ids, { context, current, allowed, signal }) {
+  const scope = boardViewScope('task');
+  const destination = () => taskBulkMoveLists(ids).find(item => item.value === value && !item.disabled);
+  const target = destination();
+  if (!target) return false;
+  const name = [target.group, target.label].filter(Boolean).join(' / ');
+  const skipped = ids.length - target.count;
+  const confirmed = await openMacConfirm({
+    title: '批量移动任务',
+    signal,
+    message: `将 ${target.count} 条任务移至「${name}」？${skipped ? `另有 ${skipped} 条已在该清单，将跳过。` : ''}\n仅移动勾选的任务，保留状态和父子关系。`,
+    confirmText: '确认移动',
+  });
+  if (!confirmed || !allowed() || boardViewScope('task') !== scope) return false;
+  const latest = destination();
+  if (!latest || latest.count !== target.count || latest.label !== target.label || latest.group !== target.group) {
+    showAppToast('任务或目标清单已变更，请重新选择', 'failure');
+    return false;
+  }
+  let result;
+  try {
+    result = await api(`/api/v1/projects/${context.projectID}/tasks/batch-move`, {
+      method: 'POST', body: { task_ids: ids, task_list_id: Number(value) },
+    });
+  } catch (error) {
+    if (current()) {
+      showAppToast(error.status === 403 ? '你没有移动任务的权限' : error.message || '批量移动失败，请重试', 'failure');
+      if (error.status === 404 || error.status === 409) {
+        void Promise.all([loadTaskLists(context), loadTasks(context)]).catch(err => writeLog(err.message, true));
+      }
+    }
+    return false;
+  }
+  if (!current()) return false;
+  publishTaskBulkMove(result.tasks, context);
+  if (boardViewScope('task') !== scope) return false;
+  showAppToast(result.moved ? `已将 ${result.moved} 条任务移至「${name}」` : '所选任务已在目标清单中', 'success');
+  return true;
+}
+
+async function runWorkItemBulkUpdate(kind, action, value, ids) {
+  if (!['status', 'priority', 'assignee'].includes(action) && !(kind === 'bug' && action === 'severity')) return false;
+  return withBulkAccess(kind, action, access => applyBulkChanges(kind, action, value, ids, access));
 }
 
 async function runWorkItemBulkDelete(kind, ids) {
+  return withBulkAccess(kind, 'bulk-delete', access => applyBulkChanges(kind, 'delete', null, ids, access), ids);
+}
+
+async function applyBulkChanges(kind, action, value, ids, { context, current, allowed, signal, verifyDelete }) {
   if (!ids.length) return false;
   const labelKind = kind === 'task' ? '任务' : '缺陷';
-  const confirmed = await openMacConfirm({
-    title: `批量删除 ${ids.length} 条${labelKind}`,
-    message: `确定删除选中的 ${ids.length} 条${labelKind}吗？\n删除后将无法恢复。`,
-    confirmText: '确认删除',
-    tone: 'danger',
-  });
-  if (!confirmed) return false;
+  const deleting = action === 'delete';
+  if (deleting) {
+    const scope = boardViewScope(kind);
+    const confirmed = await openMacConfirm({
+      title: `批量删除 ${ids.length} 条${labelKind}`,
+      message: `确定删除选中的 ${ids.length} 条${labelKind}吗？\n删除后将无法恢复。`,
+      confirmText: '确认删除',
+      tone: 'danger',
+      signal,
+    });
+    if (!confirmed || !allowed() || boardViewScope(kind) !== scope) return false;
+    if (!await verifyDelete() || !allowed() || boardViewScope(kind) !== scope) return false;
+  }
+  const items = kind === 'task' ? state.tasks : state.bugs;
+  const available = new Set(items.filter(item => Number(item.project_id) === context.projectID).map(item => Number(item.id)));
+  if (ids.some(id => !available.has(id))) return false;
   let ok = 0, fail = 0;
   for (const id of ids) {
+    if (!allowed()) break;
+    const endpoint = `/api/v1/${kind}s/${id}`;
     try {
-      await api(`/api/v1/${kind}s/${id}`, { method: 'DELETE' });
-      if (kind === 'task') deletedTaskIDs.add(Number(id));
+      if (deleting) {
+        await api(endpoint, { method: 'DELETE' });
+        if (kind === 'task' && current()) deletedTaskIDs.add(Number(id));
+      } else if (action === 'assignee') {
+        await api(`${endpoint}/assignee`, { method: 'PATCH', body: { assignee_id: Number(value) } });
+      } else {
+        const path = action === 'status' ? `${endpoint}/status` : kind === 'task' ? `${endpoint}/fields` : endpoint;
+        await api(path, { method: 'PATCH', body: { [action]: value } });
+      }
       ok++;
-    } catch {
+    } catch (error) {
       fail++;
+      // The server can reject a write before the next live permission update.
+      if (error.status === 401 || error.status === 403) break;
     }
   }
-  await refreshProjectWork();
-  if (ok && !fail) showAppToast(`已批量删除 ${ok} 条${labelKind}`, 'success');
-  else if (ok) showAppToast(`已删除 ${ok} 条${labelKind}，${fail} 条失败`, 'failure');
-  else showAppToast(`批量删除${labelKind}失败，请检查权限`, 'failure');
+  if (!current()) return false;
+  await refreshProjectWork(context);
+  if (!current()) return false;
+  const verb = deleting ? '删除' : '更新';
+  if (ok + fail < ids.length) showAppToast(`权限不足，已停止批量${verb}，成功 ${ok} 条`, 'failure');
+  else if (ok && !fail) showAppToast(`已批量${verb} ${ok} 条${labelKind}`, 'success');
+  else if (ok) showAppToast(`已${verb} ${ok} 条${labelKind}，${fail} 条${deleting ? '失败' : '无权限或状态流转受限'}`, 'failure');
+  else showAppToast(`批量${verb}${labelKind}失败，请检查权限${deleting ? '' : '或状态流转规则'}`, 'failure');
   return ok > 0;
 }
 
@@ -25797,15 +28614,141 @@ function bulkPermissionsFallback() {
     || Number(activeProject?.owner_id) === Number(state.user?.id);
 }
 
+function canBulkExportWorkItems(kind) {
+  if (!state.activeProjectId || !state.token) return false;
+  if (kind === 'task') return state.taskCenterFilter === 'all' && !state.taskCenterTaskListID;
+  return state.bugCenterFilter === 'all' && !state.bugCenterListID;
+}
+
+function orderedSelectedWorkItems(kind, ids) {
+  const projectID = Number(state.activeProjectId);
+  const selectedSet = new Set((ids || []).map(Number).filter(id => Number.isSafeInteger(id) && id > 0));
+  if (!selectedSet.size || !projectID) return [];
+  const source = kind === 'task' ? state.tasks : state.bugs;
+  const byID = new Map();
+  for (const item of source || []) {
+    if (Number(item?.project_id) === projectID && selectedSet.has(Number(item.id))) {
+      byID.set(Number(item.id), item);
+    }
+  }
+  const table = kind === 'task' ? elements.taskTable : elements.bugTable;
+  const rowSelector = kind === 'task' ? 'tbody tr[data-task-id]' : 'tbody tr[data-bug-id]';
+  const idAttr = kind === 'task' ? 'taskId' : 'bugId';
+  const ordered = [];
+  const seen = new Set();
+  if (table) {
+    for (const tr of $$((rowSelector), table)) {
+      const id = Number(tr.dataset?.[idAttr]);
+      const item = byID.get(id);
+      if (item && !seen.has(id)) {
+        seen.add(id);
+        ordered.push(item);
+      }
+    }
+  }
+  for (const id of selectedSet) {
+    const item = byID.get(id);
+    if (item && !seen.has(id)) {
+      seen.add(id);
+      ordered.push(item);
+    }
+  }
+  return ordered;
+}
+
+async function runWorkItemBulkExport(kind, ids) {
+  if (!canBulkExportWorkItems(kind)) return false;
+  const items = orderedSelectedWorkItems(kind, ids);
+  const labelKind = kind === 'task' ? '任务' : '缺陷';
+  if (!items.length) {
+    showAppToast(`请先选择要导出的${labelKind}`, 'failure');
+    return false;
+  }
+  const project = (state.projects || []).find(p => Number(p.id) === Number(state.activeProjectId));
+  const projectName = project?.name || '';
+  const today = reminderDayFormatter.format(Date.now());
+  try {
+    let helpers;
+    if (kind === 'task') {
+      const listByID = new Map((state.taskLists || []).map(list => [Number(list.id), list.name || '']));
+      const childStats = new Map();
+      for (const t of state.tasks || []) {
+        const parentID = Number(t?.parent_task_id || 0);
+        if (!parentID) continue;
+        const stat = childStats.get(parentID) || { total: 0, done: 0 };
+        stat.total += 1;
+        if (completedStatus('task', t.status)) stat.done += 1;
+        childStats.set(parentID, stat);
+      }
+      const customFields = (taskFieldOrder || [])
+        .filter(key => key.startsWith('custom:') && taskFieldDefinitions[key]?.customField)
+        .map(key => taskFieldDefinitions[key].customField);
+      helpers = {
+        statusLabel: task => taskStatusOption(task.status, task).label,
+        priorityLabel: task => taskPriorityLabel(task.priority),
+        userLabel: id => taskUserDisplayName(id),
+        listLabel: task => listByID.get(Number(task.task_list_id)) || '',
+        dateLabel: value => formatTaskDate(value),
+        subtaskProgress: task => {
+          const stat = childStats.get(Number(task.id));
+          return stat ? `${stat.done}/${stat.total}` : '';
+        },
+        customFields,
+        formatCustomField: (task, field) => formatBugCustomFieldValue(task, field),
+      };
+    } else {
+      const listByID = new Map((state.bugLists || []).map(list => [Number(list.id), list.name || '']));
+      const customFields = (bugColumnOrder || [])
+        .filter(key => key.startsWith('custom:') && bugColumnDefinitions[key]?.customField)
+        .map(key => bugColumnDefinitions[key].customField);
+      helpers = {
+        displayID: bug => bugDetailDisplayNumber(bug),
+        typeLabel: bug => configuredFieldLabel('bug', 'type', bug.type, label(bug.type)),
+        statusLabel: bug => bugGroupOption(bug, state.bugGroups)?.label || configuredFieldLabel('bug', 'status', bug.status, label(bug.status)),
+        severityLabel: bug => configuredFieldLabel('bug', 'severity', bug.severity, bugSeverityLabel(bug.severity)),
+        priorityLabel: bug => configuredFieldLabel('bug', 'priority', bug.priority, taskPriorityLabel(bug.priority)),
+        platformsLabel: bug => (Array.isArray(bug.platforms) && bug.platforms.length ? bug.platforms.join('/') : ''),
+        versionLabel: bug => {
+          const found = (state.versions || []).find(v => Number(v.id) === Number(bug.found_version_id));
+          return found?.name || bug.found_version_name || '';
+        },
+        userLabel: id => taskUserDisplayName(id),
+        listLabel: bug => listByID.get(Number(bug.bug_list_id)) || '',
+        dateLabel: value => formatTaskDate(value),
+        customFields,
+        formatCustomField: (bug, field) => formatBugCustomFieldValue(bug, field),
+      };
+    }
+    const result = await exportWorkItemsWorkbook({
+      kind,
+      projectName,
+      items,
+      helpers,
+      downloadBlob: saveDownload,
+      today,
+    });
+    const formatText = result.format === 'xlsx' ? 'Excel' : 'CSV';
+    showAppToast(`已导出 ${result.count} 条${labelKind} ${formatText}`, 'success');
+    return true;
+  } catch (error) {
+    showAppToast(error?.message || `导出${labelKind}失败，请重试`, 'failure');
+    return false;
+  }
+}
+
 const taskBulkController = createWorkItemBulkController({
   kind: 'task',
-  getOptions: () => {
-    const fallback = bulkPermissionsFallback();
-    const canEdit = canEditFieldValues() || fallback;
+  getSelectableIDs: () => (bulkActionAllowed('task', 'edit') || canBulkExportWorkItems('task')) ? null : new Set(),
+  getOptions: (ids, action) => {
+    const canEdit = bulkActionAllowed('task', 'edit');
+    const deletable = canEdit && deletableWorkItemIDs('task');
     return {
       canEdit,
-      canAssign: (canEditFieldValues() && canProjectAction('task:assign')) || fallback,
-      canDelete: canProjectAction('task:update') || fallback,
+      canMove: canEdit,
+      moveLists: canEdit && action === 'move' ? taskBulkMoveLists(ids) : [],
+      canExport: canBulkExportWorkItems('task'),
+      canAssign: bulkActionAllowed('task', 'assignee'),
+      canDelete: canEdit && ids.every(id => deletable.has(id)),
       statuses: [
         { value: 'new', label: '待开始' },
         { value: 'in_progress', label: '进行中' },
@@ -25817,19 +28760,24 @@ const taskBulkController = createWorkItemBulkController({
       members: bulkMemberOptions(),
     };
   },
-  onApply: (action, value, ids) => runWorkItemBulkUpdate('task', action, value, ids),
+  onApply: (action, value, ids) => action === 'move'
+    ? runTaskBulkMove(value, ids)
+    : runWorkItemBulkUpdate('task', action, value, ids),
+  onExport: ids => runWorkItemBulkExport('task', ids),
   onDelete: ids => runWorkItemBulkDelete('task', ids),
 });
 
 const bugBulkController = createWorkItemBulkController({
   kind: 'bug',
-  getOptions: () => {
-    const fallback = bulkPermissionsFallback();
-    const canEdit = canEditFieldValues() || fallback;
+  getSelectableIDs: () => (bulkActionAllowed('bug', 'edit') || canBulkExportWorkItems('bug')) ? null : new Set(),
+  getOptions: ids => {
+    const canEdit = bulkActionAllowed('bug', 'edit');
+    const deletable = canEdit && deletableWorkItemIDs('bug');
     return {
       canEdit,
-      canAssign: canEdit,
-      canDelete: canProjectAction('policy:bug-delete') || fallback,
+      canExport: canBulkExportWorkItems('bug'),
+      canAssign: bulkActionAllowed('bug', 'assignee'),
+      canDelete: canEdit && ids.every(id => deletable.has(id)),
       statuses: [
         { value: 'new', label: '待开始' },
         { value: 'in_progress', label: '进行中' },
@@ -25838,11 +28786,12 @@ const bugBulkController = createWorkItemBulkController({
         { value: 'closed', label: '已关闭' },
       ],
       priorities: taskPriorityOptions.map(o => ({ value: o.value, label: o.label })),
-      severities: bugTableSeverityOptions.map(v => ({ value: v, label: configuredFieldLabel('bug', 'severity', v) || label(v) })),
+      severities: bugTableSeverityOptions.map(v => ({ value: v, label: bugSeverityLabel(v) })),
       members: bulkMemberOptions(),
     };
   },
   onApply: (action, value, ids) => runWorkItemBulkUpdate('bug', action, value, ids),
+  onExport: ids => runWorkItemBulkExport('bug', ids),
   onDelete: ids => runWorkItemBulkDelete('bug', ids),
 });
 
@@ -25882,6 +28831,20 @@ function boardPriorityOption(kind, value) {
 }
 
 const boardMoves = {task: new Map(), bug: new Map()};
+const recentMovedBoardCards = {task: {id: 0, ts: 0}, bug: {id: 0, ts: 0}};
+
+function syncBoardPermissions() {
+  if (canEditFieldValues()) return;
+  for (const kind of ['task', 'bug']) {
+    for (const board of [document.getElementById(kind + 'InlineBoardPane'), elements[kind + 'BoardColumns']]) {
+      boardDragControllers.get(board)?.cancel();
+    }
+    // A queued mutation must not replay after a later grant. Already sent writes still reconcile.
+    for (const [id, move] of boardMoves[kind]) {
+      if (!move.dispatched) boardMoves[kind].delete(id);
+    }
+  }
+}
 
 function pendingBoardMove(kind, id) {
   const move = boardMoves[kind]?.get(Number(id));
@@ -25924,7 +28887,7 @@ function pendingLegacyBoardColumns(kind, columns) {
   return columns;
 }
 
-async function moveBoardWorkItem(kind, id, status, legacy = false) {
+async function moveBoardWorkItem(kind, id, status, legacy = false, options = {}) {
   const moves = boardMoves[kind];
   if (!moves || pendingBoardMove(kind, id)) return false;
   const boardKey = kind + 'Board';
@@ -25948,18 +28911,25 @@ async function moveBoardWorkItem(kind, id, status, legacy = false) {
   const itemStatus = statusOf(item);
   const oldColumn = legacy ? columns.find(column => column[rowsKey]?.some(row => Number(row.id) === id))
     : columns.find(column => column.aliases.includes(itemStatus));
-  if ((oldColumn?.status || 'new') === status) return false;
+  const prevStatus = oldColumn?.status || 'new';
+  if (prevStatus === status) return false;
+  const targetCol = columns.find(column => column.status === status);
+  const targetLabel = targetCol?.label || (typeof label === 'function' ? label(status) : '') || status;
+  const code = isTask ? String(id) : String(typeof bugDetailDisplayNumber === 'function' ? bugDetailDisplayNumber(item) : id);
 
   const token = state.token;
-  const move = {item, status, isCurrent: () => state.token === token && context.isCurrent()};
+  const move = {item, status, dispatched: false, isCurrent: () => state.token === token && context.isCurrent()};
   moves.set(id, move);
+  recentMovedBoardCards[kind] = {id: Number(id), ts: Date.now()};
   try {
     render();
-    const save = () => move.isCurrent()
-      ? api(`/api/v1/${kind}s/${id}/status`, {method: 'PATCH', body: {status}})
-      : null;
+    const save = () => {
+      if (moves.get(id) !== move || !move.isCurrent() || !canEditFieldValues()) return null;
+      move.dispatched = true;
+      return api(`/api/v1/${kind}s/${id}/status`, {method: 'PATCH', body: {status}});
+    };
     const result = isTask ? await save() : await enqueueBugMutation(id, save);
-    if (!move.isCurrent()) return false;
+    if (!move.dispatched || !move.isCurrent()) return false;
     const updated = result?.[kind];
     if (Number(updated?.id) !== id) throw new Error('未收到更新后的状态，请刷新后重试');
     boardStatusRevision[kind]++;
@@ -25971,17 +28941,29 @@ async function moveBoardWorkItem(kind, id, status, legacy = false) {
       if (Number(state.bugDetail?.bug?.id) === id) Object.assign(state.bugDetail.bug, updated);
     }
     saveWorkspaceBootstrapCache();
-    showAppToast(`${isTask ? '任务' : '缺陷'}状态已更新`);
+    if (options.isUndo) {
+      showAppToast(`已撤销，#${code} 已恢复至「${targetLabel}」`);
+    } else {
+      showAppToast(`已将 #${code} 移至${targetLabel}`, 'success', {
+        actionLabel: '撤销',
+        duration: 4000,
+        onAction: () => {
+          void moveBoardWorkItem(kind, id, prevStatus, legacy, { isUndo: true });
+        },
+      });
+    }
     void refreshProjectWork(context).catch(error => {
       if (move.isCurrent()) writeLog(error.message || '项目数据刷新失败', true);
     });
     return true;
   } catch (error) {
-    if (move.isCurrent()) showAppToast(error.message || '状态更新失败，请重试', true);
+    if (moves.get(id) === move && move.isCurrent()) showAppToast(error.message || '状态更新失败，请重试', true);
     return false;
   } finally {
-    if (moves.get(id) === move) moves.delete(id);
-    if (move.isCurrent()) render();
+    if (moves.get(id) === move) {
+      moves.delete(id);
+      if (move.isCurrent()) render();
+    }
   }
 }
 
@@ -25999,6 +28981,34 @@ function boardViewScope(kind) {
     kind === 'task' ? state.taskCenterFilter : state.bugCenterFilter].join('/');
 }
 
+function syncWorkBoardAncestors() {
+  const activeView = state.activeView;
+  const activeKind = activeView === 'tasks' ? 'task' : (activeView === 'bugs' ? 'bug' : '');
+  const activeBoard = Boolean(activeKind && workDisplayModes[activeKind] === 'board');
+  const mainArea = document.querySelector('.main-area');
+  const contentArea = document.querySelector('.content-area');
+  if (mainArea) {
+    if (activeBoard) mainArea.dataset.workBoardActive = 'true';
+    else delete mainArea.dataset.workBoardActive;
+  }
+  if (contentArea) {
+    if (activeBoard) contentArea.dataset.workBoardActive = 'true';
+    else delete contentArea.dataset.workBoardActive;
+  }
+  for (const [k, viewId] of [['task', 'tasksView'], ['bug', 'bugsView']]) {
+    const viewEl = document.getElementById(viewId);
+    if (!viewEl) continue;
+    const isBoardMode = workDisplayModes[k] === 'board';
+    if (isBoardMode) viewEl.dataset.workBoardActive = 'true';
+    else delete viewEl.dataset.workBoardActive;
+    const panel = viewEl.querySelector('.data-panel[data-display-mode-active]')?.closest('.tab-panel');
+    if (panel) {
+      if (isBoardMode) panel.dataset.workBoardActive = 'true';
+      else delete panel.dataset.workBoardActive;
+    }
+  }
+}
+
 function syncWorkDisplayPane(kind, items) {
   const mode = workDisplayModes[kind] || 'list';
   const boardEl = document.getElementById(kind === 'task' ? 'taskInlineBoardPane' : 'bugInlineBoardPane');
@@ -26007,6 +29017,7 @@ function syncWorkDisplayPane(kind, items) {
   const isBoard = mode === 'board';
   const ownerPanel = boardEl?.closest?.('.data-panel');
   if (ownerPanel) ownerPanel.dataset.displayModeActive = mode;
+  syncWorkBoardAncestors();
   ownerPanel?.querySelectorAll('[data-work-display-switch] [data-display-mode]').forEach(button => {
     button.setAttribute('aria-pressed', String(button.dataset.displayMode === mode));
   });
@@ -26020,7 +29031,8 @@ function syncWorkDisplayPane(kind, items) {
   if (kind === 'bug' && typeof bugBulkController !== 'undefined') bugBulkController.clear();
 
   const list = Array.isArray(items) ? items : [];
-  const today = reminderDayFormatter.format(Date.now());
+  const now = Date.now();
+  const today = reminderDayFormatter.format(now);
   const todayTimestamp = Date.parse(today);
   const dragHandle = canEditFieldValues() ? boardDragHandle : '';
   const statusOf = workItemStatusLookup(kind === 'task' ? state.taskGroups : state.bugGroups, kind);
@@ -26030,13 +29042,13 @@ function syncWorkDisplayPane(kind, items) {
     const item = node ? node.task : row;
     const status = pendingBoardMove(kind, item.id) || statusOf(item);
     const column = macBoardColumnsDef.find(col => col.aliases.includes(status));
-    itemsByColumn.get(column?.status || 'new').push({item, node});
+    itemsByColumn.get(column?.status || 'new').push({item, node, status});
   }
   const markup = macBoardColumnsDef.map(col => {
     const colItems = itemsByColumn.get(col.status);
     const closed = col.status === 'closed';
     const cards = colItems.length
-      ? colItems.map(({item, node}) => {
+      ? colItems.map(({item, node, status}) => {
           const code = kind === 'bug' ? bugDetailDisplayNumber(item) : item.id;
           const prio = boardPriorityOption(kind, item.priority);
           const prioClass = prio.tone ? `task-priority-badge priority-${prio.tone}` : 'configured-field-badge';
@@ -26051,7 +29063,8 @@ function syncWorkDisplayPane(kind, items) {
             ? globalTaskAssigneeIdentityMarkup(item, 'task-list')
             : globalBugAssigneeIdentityMarkup(item, 'bug-list');
           const start = item.start_date ? String(item.start_date).slice(0, 10) : '';
-          const due = item.due_date ? String(item.due_date).slice(0, 10) : '';
+          const due = deadlineDay(item.due_date);
+          const completed = completedStatus(kind, status);
           const startMarkup = start && boardDateMarkup(start, todayTimestamp);
           const dueMarkup = due && boardDateMarkup(due, todayTimestamp);
           let dateRange = '未设置时间';
@@ -26060,24 +29073,29 @@ function syncWorkDisplayPane(kind, items) {
           else if (due) dateRange = `截止 ${dueMarkup}`;
           let dateState = 'is-scheduled';
           if (!start && !due) dateState = 'is-empty';
-          else if (closed) dateState = 'is-closed';
-          else if (due && due <= today) dateState = 'is-overdue';
-          const deadline = due && !closed ? ` data-board-due-date="${escapeAttribute(due)}"` : '';
+          else if (completed) dateState = 'is-closed';
+          else if (deadlineBucket(item.due_date, now, today) === 'overdue') dateState = 'is-overdue';
+          const deadline = due && !completed ? ` data-board-due-date="${escapeAttribute(item.due_date)}"` : '';
           const dateMarkup = `<div class="board-card-dates ${dateState}"${deadline}><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2.2" y="3.2" width="11.6" height="10.6" rx="1.8"/><path d="M5.2 1.8v2.6M10.8 1.8v2.6M2.2 6.4h11.6"/></svg><span>${dateRange}</span></div>`;
           return `<article class="board-card${closed ? ' is-closed' : ''}" data-mac-board-kind="${kind}" data-mac-board-id="${item.id}"
             data-board-border-level="${escapeAttribute(borderLevel || '')}">
-            <div class="board-card-id"><span>${escapeHTML(String(code))}</span><span class="board-card-assignee">${assigneeMarkup}</span></div>
+            <div class="board-card-id"><span>${escapeHTML(String(code))}</span></div>
             <p class="board-card-title">${escapeHTML(item.title || '')}</p>
             ${dateMarkup}
-            ${boardCardCountsMarkup(item, node)}
-            <div class="board-card-footer"><div class="board-card-tags">${sevPill}${prioPill}</div>${dragHandle}</div>
+            <div class="board-card-tags">${sevPill}${prioPill}</div>
+            <div class="board-card-footer">
+              <span class="board-card-assignee">${assigneeMarkup}</span>
+              <div class="board-card-footer-meta">${boardCardCountsMarkup(item, node)}${dragHandle}</div>
+            </div>
           </article>`;
         }).join('')
-      : '<div class="board-col-empty">拖入卡片切换至此状态</div>';
+      : `<div class="board-col-empty"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 12h6"/></svg><span>${dragHandle ? '拖入卡片切换至此状态' : '暂无卡片'}</span></div>`;
     return `<section class="board-column" data-mac-board-col="${col.status}" data-mac-board-kind="${kind}"><div class="board-column-head"><strong><span class="board-col-dot" style="background:${col.dot}"></span>${col.label}</strong><span class="board-col-count">${colItems.length}</span></div><div class="board-card-list">${cards}</div></section>`;
   }).join('');
 
-  replaceBoardColumns(boardEl, markup, boardViewScope(kind));
+  const movedRec = recentMovedBoardCards[kind];
+  const justMovedId = movedRec && (Date.now() - movedRec.ts) < 1200 ? movedRec.id : 0;
+  replaceBoardColumns(boardEl, markup, boardViewScope(kind), { justMovedId });
   boardEl.querySelectorAll('.board-card[data-mac-board-id]').forEach(card => {
     card.addEventListener('click', async () => {
       const id = Number(card.dataset.macBoardId);
@@ -26125,15 +29143,15 @@ async function openBugFromFailedCase(caseItem, serial, caseSteps, trigger) {
   if (!opened || !elements.bugForm) return;
   const form = elements.bugForm;
   const stepsList = Array.isArray(caseSteps) ? caseSteps : [];
-  const reproduceLines = [];
-  if (caseItem.precondition) reproduceLines.push(`前置条件：${caseItem.precondition}`);
-  stepsList.forEach((s) => {
-    if (s.action) reproduceLines.push(String(s.action).trim());
-  });
+  const precondition = String(caseItem.precondition || '').trim();
+  const reproduceLines = stepsList
+    .map((s) => String(s.action || '').trim())
+    .filter(Boolean);
   const expectedLines = stepsList
     .map((s) => String(s.expected_result || '').trim())
     .filter(Boolean);
   const htmlBody = buildBugStructuredDescriptionHTML({
+    precondition,
     reproduce_steps: reproduceLines.join('\n'),
     expected_result: expectedLines.join('\n'),
     actual_result: String(caseItem.actual_result || '').trim(),

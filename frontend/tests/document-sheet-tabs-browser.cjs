@@ -3,7 +3,7 @@ const path = require('node:path');
 const {chromium} = require('playwright');
 
 (async () => {
-  const browser = await chromium.launch({channel:'msedge',headless:true});
+  const browser = await chromium.launch({channel:process.env.BROWSER_CHANNEL || 'msedge',headless:true});
   try {
     const page = await browser.newPage({viewport:{width:1200,height:760}});
     const origin = 'http://tabs.test';
@@ -37,7 +37,10 @@ const {chromium} = require('playwright');
     assert.ok(Math.abs(menuBounds.x-box.x)<1 && Math.abs(menuBounds.y-box.y-box.height-2)<1,'sheet menu is aligned below the tab');
     assert.deepEqual(await menu.locator(':scope > button').allTextContents(),['删除','重命名','工作表标签颜色','插入工作表','复制工作表','隐藏工作表','保护工作表','导出为图片']);
     const menuSize=await menu.boundingBox();
-    assert.equal(menuSize.width,150);assert.ok(Math.abs(menuSize.height-275)<=2);
+    assert.equal(menuSize.width,178);
+    const items=menu.getByRole('menuitem');
+    assert.equal(menuSize.height,14+32*await items.count());
+    assert.ok(await items.evaluateAll(rows=>rows.every(row=>row.offsetHeight===32 && row.scrollWidth<=row.clientWidth)));
     assert.equal(await command('删除').isDisabled(),true);assert.equal(await command('隐藏工作表').isDisabled(),true);
     assert.equal(await command('保护工作表').isDisabled(),false);
     await page.keyboard.press('Escape');assert.ok(await menu.isHidden());
@@ -54,7 +57,7 @@ const {chromium} = require('playwright');
     const colors=page.getByRole('menu',{name:'工作表标签颜色',exact:true});
     assert.equal(await colors.getByRole('menuitemradio').count(),66);
     const colorSize=await colors.boundingBox();
-    assert.equal(colorSize.width,284);assert.equal(colorSize.height,284);
+    assert.equal(colorSize.width,284);assert.equal(colorSize.height,260);
     await colors.getByRole('menuitemradio',{name:'#3370FF'}).click();
     assert.equal(await active.evaluate(n=>n.style.getPropertyValue('--sheet-tab-color')),'#3370FF');
     await context('Sheet1');await command('复制工作表').click();

@@ -12,14 +12,81 @@ import (
 
 const groupQueryPageSize = 6
 
-// Older project-level items have a status key but no list group. The field
-// label can differ from the default list label (e.g. 新建 and 待开始).
-var groupStandardStatus = map[string]string{
-	"待开始": "new", "进行中": "in_progress", "已解决": "fixed", "延期中": "deferred", "已关闭": "closed",
-}
-
 type groupQueryPeople struct {
 	creators, assignees map[int64]bool
+}
+
+// A nil set omits the filter. A supplied field matches any of its values.
+type groupQuerySet map[string]bool
+
+func groupQueryValues(text string) groupQuerySet {
+	if text == "" {
+		return nil
+	}
+	values := make(groupQuerySet)
+	for value := range strings.SplitSeq(text, "、") {
+		values[value] = true
+	}
+	return values
+}
+
+func (values groupQuerySet) matches(value string) bool {
+	return values == nil || values[value]
+}
+
+func (values groupQuerySet) matchesTitle(title string) bool {
+	if values == nil {
+		return true
+	}
+	title = strings.ToLower(title)
+	for part := range values {
+		if strings.Contains(title, part) {
+			return true
+		}
+	}
+	return false
+}
+
+// Only compare these IDs against records visible to the bound project member.
+func groupQueryReferences(query string) (map[int64]bool, groupQuerySet) {
+	ids := make(map[int64]bool)
+	names := groupQueryValues(strings.ToLower(query))
+	for name := range names {
+		if id, explicit := groupEditID(name); explicit {
+			delete(names, name)
+			if id > 0 {
+				ids[id] = true
+			}
+		}
+	}
+	return ids, names
+}
+
+// Resolve names and paths only within the actor's visible lists.
+func groupQueryListIDs(lists []domain.TaskList, query string) map[int64]bool {
+	ids := make(map[int64]bool, len(lists))
+	if query == "" {
+		ids[0] = true // Project-level items do not have a list.
+		for _, list := range lists {
+			ids[list.ID] = true
+		}
+		return ids
+	}
+	wanted, names := groupQueryReferences(query)
+	var byID map[int64]domain.TaskList
+	if strings.Contains(query, "/") {
+		byID = make(map[int64]domain.TaskList, len(lists))
+		for _, list := range lists {
+			byID[list.ID] = list
+		}
+	}
+	for _, list := range lists {
+		if wanted[list.ID] || names[strings.ToLower(list.Name)] ||
+			(byID != nil && names[strings.ToLower(groupCreateListPath(list, byID))]) {
+			ids[list.ID] = true
+		}
+	}
+	return ids
 }
 
 func (app *App) groupQueryPeople(creator, assignee string) (groupQueryPeople, error) {
@@ -27,10 +94,12 @@ func (app *App) groupQueryPeople(creator, assignee string) (groupQueryPeople, er
 	if creator == "" && assignee == "" {
 		return people, nil
 	}
-	if creator != "" {
+	creators := groupQueryValues(strings.ToLower(creator))
+	assignees := groupQueryValues(strings.ToLower(assignee))
+	if creators != nil {
 		people.creators = make(map[int64]bool)
 	}
-	if assignee != "" {
+	if assignees != nil {
 		people.assignees = make(map[int64]bool)
 	}
 	users := app.store.ListUserSummaries()
@@ -38,31 +107,49 @@ func (app *App) groupQueryPeople(creator, assignee string) (groupQueryPeople, er
 		return people, errors.New("无法读取成员姓名")
 	}
 	for _, user := range users {
-		if creator != "" && (strings.EqualFold(user.Username, creator) || strings.EqualFold(user.DisplayName, creator)) {
+		username, displayName := strings.ToLower(user.Username), strings.ToLower(user.DisplayName)
+		if creators[username] || creators[displayName] {
 			people.creators[user.ID] = true
 		}
-		if assignee != "" && (strings.EqualFold(user.Username, assignee) || strings.EqualFold(user.DisplayName, assignee)) {
+		if assignees[username] || assignees[displayName] {
 			people.assignees[user.ID] = true
 		}
 	}
 	return people, nil
 }
 
-func matchesGroupQueryStatus(wanted []string, label, raw string, hasGroup bool) bool {
-	if len(wanted) == 0 {
-		return true
+// Resolve once per kind. Historical items can still display inactive options.
+func groupQueryOptionIDs(configs []domain.ProjectFieldConfiguration, kind, field, query string) groupQuerySet {
+	if query == "" {
+		return nil
 	}
-	for _, name := range wanted {
-		if label == name {
-			return true
-		}
-		if !hasGroup {
-			if key := groupStandardStatus[name]; key != "" && (key == raw || (key == "new" && raw == "todo")) {
-				return true
+	var choices []groupEditChoice
+	if kind == "task" && field == "type" {
+		choices = groupTaskTypes
+	} else {
+		for _, config := range configs {
+			if config.Target != kind || config.FieldKey != field {
+				continue
 			}
+			choices = make([]groupEditChoice, 0, len(config.Options))
+			for _, option := range config.Options {
+				choices = append(choices, groupEditChoice{option.ID, option.Label})
+			}
+			break
 		}
 	}
-	return false
+	ids := make(groupQuerySet)
+	for value := range strings.SplitSeq(query, "、") {
+		if field == "priority" || field == "severity" {
+			if choice, ok := groupLevelChoice(field, choices, value); ok {
+				value = choice.id
+			}
+		} else if id, ok := groupEditSelected(choices, value); ok {
+			value = id
+		}
+		ids[value] = true
+	}
+	return ids
 }
 
 type groupMatchedItem struct {
@@ -78,16 +165,14 @@ type groupMatchedItem struct {
 	done         bool
 }
 
-func (app *App) formatGroupCompactItem(projectID int64, showKind bool, rec groupMatchedItem, configs []domain.ProjectFieldConfiguration, users map[int64]string, today string) string {
-	optionLabel := func(kind, field, val string) string {
-		if val == "" {
-			return ""
-		}
-		if o, ok := store.ResolveProjectFieldOption(configs, kind, field, val, true); ok && o.Label != "" {
-			return o.Label
-		}
-		return val
+func groupOptionLabel(configs []domain.ProjectFieldConfiguration, kind, field, value string) string {
+	if option, ok := store.ResolveProjectFieldOption(configs, kind, field, value, true); ok && option.Label != "" {
+		return option.Label
 	}
+	return value
+}
+
+func (app *App) formatGroupCompactItem(projectID int64, showKind bool, rec groupMatchedItem, configs []domain.ProjectFieldConfiguration, users map[int64]string, today string) string {
 	prefix := "#" + rec.publicNumber + " " + rec.title
 	if showKind {
 		prefix = groupWorkNames[rec.kind] + " " + prefix
@@ -96,11 +181,11 @@ func (app *App) formatGroupCompactItem(projectID int64, showKind bool, rec group
 	if rec.status != "" {
 		meta = append(meta, "状态："+rec.status)
 	}
-	if p := optionLabel(rec.kind, "priority", rec.priority); p != "" {
+	if p := groupOptionLabel(configs, rec.kind, "priority", rec.priority); p != "" {
 		meta = append(meta, "优先级："+p)
 	}
 	if rec.kind == "bug" {
-		if sev := optionLabel("bug", "severity", rec.severity); sev != "" {
+		if sev := groupOptionLabel(configs, "bug", "severity", rec.severity); sev != "" {
 			meta = append(meta, "严重程度："+sev)
 		}
 	}
@@ -108,11 +193,7 @@ func (app *App) formatGroupCompactItem(projectID int64, showKind bool, rec group
 		meta = append(meta, "负责人："+name)
 	}
 	if rec.dueDate != "" {
-		due := rec.dueDate
-		if !rec.done && rec.dueDate < today {
-			due += "（已逾期）"
-		}
-		meta = append(meta, "截止："+due)
+		meta = append(meta, "截止："+groupDeadline(rec.dueDate, rec.done, today))
 	}
 	if len(meta) == 0 {
 		return prefix
@@ -120,8 +201,7 @@ func (app *App) formatGroupCompactItem(projectID int64, showKind bool, rec group
 	return prefix + "\n" + strings.Join(meta, " · ")
 }
 
-func (app *App) groupQueryMetaMaps(projectID int64, actor domain.User) ([]domain.ProjectFieldConfiguration, map[int64]string) {
-	configs, _ := app.store.ListProjectFieldConfigurations(projectID, actor)
+func (app *App) groupQueryUsers(projectID int64) map[int64]string {
 	users := make(map[int64]string)
 	if dir, err := app.store.ProjectMemberDirectory([]int64{projectID}); err == nil {
 		for _, user := range dir.Users {
@@ -132,16 +212,21 @@ func (app *App) groupQueryMetaMaps(projectID int64, actor domain.User) ([]domain
 			users[user.ID] = name
 		}
 	}
-	return configs, users
+	return users
 }
 
 func (app *App) queryMyGroupWork(projectID int64, actor domain.User, command groupWorkCommand) (string, error) {
+	configs, err := app.store.ListProjectFieldConfigurations(projectID, actor)
+	if err != nil {
+		return groupWorkStoreError(err)
+	}
 	kinds := []string{command.Kind}
 	if command.Kind == "both" {
 		kinds = []string{"task", "bug"}
 	}
 	today := groupTodayChina()
-	var active, doneList []groupMatchedItem
+	var active []groupMatchedItem
+	doneCount := 0
 	for _, kind := range kinds {
 		items, err := app.visibleGroupWorkItems(projectID, actor, kind)
 		if err != nil {
@@ -150,7 +235,7 @@ func (app *App) queryMyGroupWork(projectID int64, actor domain.User, command gro
 		if len(items) == 0 {
 			continue
 		}
-		statuses, err := app.groupWorkStatuses(projectID, actor, kind)
+		statuses, err := app.groupWorkStatusesFromConfigs(projectID, actor, kind, configs)
 		if err != nil {
 			return groupWorkStoreError(err)
 		}
@@ -160,25 +245,22 @@ func (app *App) queryMyGroupWork(projectID int64, actor domain.User, command gro
 				continue
 			}
 			listID, groupID := groupListAndStatusGroup(kind, item)
-			status := statuses.label(listID, groupID, item.Status)
-			done := groupItemIsDone(item.Status, status)
-			rec := groupMatchedItem{
+			status := statuses.current(listID, groupID, item.Status)
+			if status.done(kind) {
+				doneCount++
+				continue
+			}
+			active = append(active, groupMatchedItem{
 				kind:         kind,
 				id:           item.ID,
 				publicNumber: groupWorkNumber(kind, item.ID, item.BugCode),
 				title:        strings.Join(strings.Fields(item.Title), " "),
-				status:       status,
+				status:       status.label,
 				priority:     item.Priority,
 				severity:     item.Severity,
 				assigneeID:   item.AssigneeID,
 				dueDate:      item.DueDate,
-				done:         done,
-			}
-			if done {
-				doneList = append(doneList, rec)
-			} else {
-				active = append(active, rec)
-			}
+			})
 		}
 	}
 	headerLabel := "我的待办"
@@ -188,8 +270,8 @@ func (app *App) queryMyGroupWork(projectID int64, actor domain.User, command gro
 		headerLabel = "我的缺陷"
 	}
 	if len(active) == 0 {
-		if len(doneList) > 0 {
-			return fmt.Sprintf("%s · 当前暂无未完成项（另有 %d 条已解决/关闭）。", headerLabel, len(doneList)), nil
+		if doneCount > 0 {
+			return fmt.Sprintf("%s · 当前暂无未完成项（另有 %d 条已完成）。", headerLabel, doneCount), nil
 		}
 		return fmt.Sprintf("当前没有分配给你的%s。", groupWorkNames[command.Kind]), nil
 	}
@@ -201,11 +283,11 @@ func (app *App) queryMyGroupWork(projectID int64, actor domain.User, command gro
 	}
 	start := (page - 1) * groupQueryPageSize
 	slice := active[start:min(start+groupQueryPageSize, count)]
-	configs, users := app.groupQueryMetaMaps(projectID, actor)
+	users := app.groupQueryUsers(projectID)
 	blocks := make([]string, 0, len(slice)+2)
 	title := fmt.Sprintf("%s（未完成 %d 条）", headerLabel, count)
-	if len(doneList) > 0 {
-		title = fmt.Sprintf("%s（未完成 %d 条 · 已完成 %d 条）", headerLabel, count, len(doneList))
+	if doneCount > 0 {
+		title = fmt.Sprintf("%s（未完成 %d 条 · 已完成 %d 条）", headerLabel, count, doneCount)
 	}
 	blocks = append(blocks, title)
 	for _, rec := range slice {
@@ -225,47 +307,94 @@ func (app *App) queryGroupWork(projectID int64, actor domain.User, command group
 	if err != nil {
 		return "", err
 	}
+	configs, err := app.store.ListProjectFieldConfigurations(projectID, actor)
+	if err != nil {
+		return groupWorkStoreError(err)
+	}
 	kinds := []string{command.Kind}
 	if command.Kind == "both" {
 		kinds = []string{"task", "bug"}
 	}
-	var states []string
-	if command.Status != "" {
-		states = strings.Split(command.Status, "、")
+	states := groupQueryValues(strings.ToLower(command.Status))
+	var foundVersions map[int64]bool
+	if command.FoundVersion != "" {
+		versions := app.store.ListVersions(projectID)
+		if versions == nil {
+			return "", errors.New("无法读取项目版本")
+		}
+		foundVersions = make(map[int64]bool)
+		wanted, names := groupQueryReferences(command.FoundVersion)
+		for _, version := range versions {
+			if wanted[version.ID] || names[strings.ToLower(version.Name)] {
+				foundVersions[version.ID] = true
+			}
+		}
 	}
 	page := max(command.Page, 1)
 	keyword := strings.ToLower(command.Text)
+	titles := groupQueryValues(strings.ToLower(command.Title))
+	startDates := groupQueryValues(command.StartDate)
+	dueDates := groupQueryValues(command.DueDate)
+	numbers := groupQueryValues(command.Numbers)
 	number := strconv.FormatInt(command.Number, 10)
-	count := 0
-	var matched []groupMatchedItem
+	type querySource struct {
+		kind     string
+		items    []store.InstrumentItem
+		statuses groupWorkStatuses
+	}
+	var sources []querySource
 	for _, kind := range kinds {
-		items, err := app.visibleGroupWorkItems(projectID, actor, kind)
+		items, err := app.visibleGroupWorkItemsInList(projectID, actor, kind, command.ListQuery)
 		if err != nil {
 			return groupWorkStoreError(err)
 		}
 		if len(items) == 0 {
 			continue
 		}
-		statuses, err := app.groupWorkStatuses(projectID, actor, kind)
+		statuses, err := app.groupWorkStatusesFromConfigs(projectID, actor, kind, configs)
 		if err != nil {
 			return groupWorkStoreError(err)
 		}
+		sources = append(sources, querySource{kind, items, statuses})
+		// Recognize “查询联调中、待复测的任务和缺陷” against the visible lists.
+		// Decide once for both types so a title alone cannot match a status.
+		if command.statusPhrase && states == nil {
+			candidates := groupQueryValues(groupQueryStatusList.ReplaceAllString(keyword, "、"))
+			if statuses.hasVisibleLabel(items, candidates) {
+				states, keyword = candidates, ""
+			}
+		}
+	}
+	count := 0
+	var matched []groupMatchedItem
+	for _, source := range sources {
+		kind, items, statuses := source.kind, source.items, source.statuses
+		priorities := groupQueryOptionIDs(configs, kind, "priority", command.Priority)
+		severities := groupQueryOptionIDs(configs, kind, "severity", command.Severity)
+		types := groupQueryOptionIDs(configs, kind, "type", command.WorkType)
+		reproducible := groupQueryOptionIDs(configs, kind, "reproducible", command.Reproducible)
 		// Use descending IDs within each kind.
 		for i := len(items) - 1; i >= 0; i-- {
 			item := items[i]
 			if (people.creators != nil && !people.creators[item.CreatedBy]) ||
-				(people.assignees != nil && !people.assignees[item.AssigneeID]) {
+				(people.assignees != nil && !people.assignees[item.AssigneeID]) ||
+				!priorities.matches(item.Priority) ||
+				!severities.matches(item.Severity) ||
+				!types.matches(item.WorkType) ||
+				!reproducible.matches(strconv.FormatBool(item.IsReproducible)) ||
+				(foundVersions != nil && !foundVersions[item.FoundVersionID]) ||
+				!startDates.matches(item.StartDate) || !dueDates.matches(item.DueDate) ||
+				!titles.matchesTitle(item.Title) {
 				continue
 			}
 			publicNumber := groupWorkNumber(kind, item.ID, item.BugCode)
-			if command.Number > 0 && publicNumber != number {
+			if (command.Number > 0 && publicNumber != number) || !numbers.matches(publicNumber) {
 				continue
 			}
 			listID, groupID := groupListAndStatusGroup(kind, item)
-			status := statuses.label(listID, groupID, item.Status)
-			_, hasGroup := statuses.groups[listID][groupID]
-			if !matchesGroupQueryStatus(states, status, item.Status, hasGroup) ||
-				(keyword != "" && !containsKeyword(item.Title, status, keyword)) {
+			status := statuses.current(listID, groupID, item.Status)
+			if !states.matches(strings.ToLower(status.label)) ||
+				(keyword != "" && !containsKeyword(item.Title, status.label, keyword)) {
 				continue
 			}
 			count++
@@ -275,12 +404,12 @@ func (app *App) queryGroupWork(projectID int64, actor domain.User, command group
 					id:           item.ID,
 					publicNumber: publicNumber,
 					title:        strings.Join(strings.Fields(item.Title), " "),
-					status:       status,
+					status:       status.label,
 					priority:     item.Priority,
 					severity:     item.Severity,
 					assigneeID:   item.AssigneeID,
 					dueDate:      item.DueDate,
-					done:         groupItemIsDone(item.Status, status),
+					done:         status.done(kind),
 				})
 			}
 		}
@@ -323,7 +452,7 @@ func (app *App) queryGroupWork(projectID int64, actor domain.User, command group
 	if count == 1 && len(matched) == 1 {
 		return formatFullRecord(matched[0]), nil
 	}
-	configs, users := app.groupQueryMetaMaps(projectID, actor)
+	users := app.groupQueryUsers(projectID)
 	today := groupTodayChina()
 	blocks := make([]string, 0, len(matched)+1)
 	for _, rec := range matched {

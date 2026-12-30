@@ -1,4 +1,4 @@
-import { groupStatusLabel } from './task-group-status.js?v=5';
+import { groupStatusLabel } from './task-group-status.js?v=6';
 
 // Group transitions are scoped to a list. Never merge equal labels across lists
 // or substitute the retired project status definitions when a list is empty.

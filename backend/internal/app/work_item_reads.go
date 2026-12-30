@@ -6,6 +6,7 @@ import (
 	"net/http"
 
 	"project-management-system/backend/internal/domain"
+	"project-management-system/backend/internal/store"
 )
 
 // Call after the normal project membership check. Additional filter arguments
@@ -15,6 +16,7 @@ func (app *App) writeInstrumentView(w http.ResponseWriter, r *http.Request, proj
 	if len(query) != 1 || query.Get("view") != "instrument" {
 		return false
 	}
+	w.Header().Set("Cache-Control", "private, no-store")
 	var result any
 	var err error
 	if collection == "activity_logs" {
@@ -29,6 +31,21 @@ func (app *App) writeInstrumentView(w http.ResponseWriter, r *http.Request, proj
 		writeJSON(w, http.StatusOK, map[string]any{collection: result})
 	}
 	return true
+}
+
+func (app *App) readProjectStats(w http.ResponseWriter, r *http.Request, projectID, userID int64) (domain.ProjectStats, bool) {
+	if reader, ok := app.store.(interface {
+		ProjectStatsContext(context.Context, int64) (domain.ProjectStats, error)
+	}); ok {
+		stats, err := reader.ProjectStatsContext(store.WithTestCaseViewer(r.Context(), userID), projectID)
+		if err != nil {
+			log.Printf("project stats read failed: project=%d: %v", projectID, err)
+			writeError(w, http.StatusServiceUnavailable, "project statistics temporarily unavailable")
+			return domain.ProjectStats{}, false
+		}
+		return stats, true
+	}
+	return app.store.ProjectStats(projectID), true
 }
 
 func (app *App) readTasks(w http.ResponseWriter, r *http.Request, projectID int64) ([]domain.Task, bool) {

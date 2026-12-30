@@ -30,6 +30,7 @@ func (store *MemoryStore) projectFieldConfigurationsLocked(projectID int64) []do
 		key := projectFieldConfigurationStorageKey(projectID, configurations[index].Target, configurations[index].FieldKey)
 		if saved, ok := store.projectFieldConfigurations[key]; ok {
 			configurations[index] = cloneProjectFieldConfiguration(saved)
+			upgradeBugSeverityLabel(&configurations[index])
 		}
 	}
 	return configurations
@@ -60,6 +61,7 @@ func (store *MemoryStore) UpdateProjectFieldConfiguration(projectID int64, targe
 		current.ProjectID = projectID
 	} else {
 		current = cloneProjectFieldConfiguration(current)
+		upgradeBugSeverityLabel(&current)
 	}
 
 	if input.ExpectedVersion != current.Version {
@@ -97,6 +99,7 @@ func (store *MemoryStore) UpdateProjectFieldConfiguration(projectID int64, targe
 	now := time.Now().UTC()
 	updated := current
 	updated.Options = normalized.Options
+	upgradeBugSeverityLabel(&updated)
 	updated.Version++
 	updated.UpdatedBy = actor.ID
 	if updated.CreatedAt.IsZero() {

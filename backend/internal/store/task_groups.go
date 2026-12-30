@@ -76,15 +76,13 @@ func (s *MemoryStore) CreateTaskGroup(projectID, listID int64, name string, acto
 	if s.taskGroups == nil {
 		s.taskGroups = map[int64]domain.TaskGroup{}
 	}
-	var id int64 = 1
 	for _, g := range s.taskGroups {
-		if g.ID >= id {
-			id = g.ID + 1
-		}
 		if g.ProjectID == projectID && g.TaskListID == listID && (listID > 0 || g.CreatedBy == actor.ID) && strings.EqualFold(g.Name, name) {
 			return domain.TaskGroup{}, ErrDuplicate
 		}
 	}
+	s.lastTaskGroupID++
+	id := s.lastTaskGroupID
 	g := domain.TaskGroup{ID: id, ProjectID: projectID, TaskListID: listID, Name: name, CreatedBy: actor.ID}
 	s.taskGroups[id] = g
 	s.appendActivityLocked(projectID, actor.ID, "task_group", g.ID, "created", "", g.Name)

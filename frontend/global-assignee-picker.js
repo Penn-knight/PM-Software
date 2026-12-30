@@ -1,20 +1,19 @@
 import { applyMemberAvatarColor } from './member-avatar.js?v=2';
+import { projectPermissionRole } from './permission-policy-state.js?v=3';
 export function normalizeGlobalAssigneeCandidates(users = [], members = []) {
-  const memberIDs = new Set(
-    members.map((member) => Number(member?.user_id)).filter((id) => id > 0),
-  );
+  const memberships = new Map(members.map(member => [Number(member?.user_id), member]));
   const seen = new Set();
   return users.flatMap((user) => {
     const id = Number(user?.id);
     if (!Number.isSafeInteger(id) || id <= 0 || seen.has(id)) return [];
-    if (user?.status !== "active" || user.company_role === "super_admin" || !memberIDs.has(id)) return [];
+    if (user?.status !== "active" || user.company_role === "super_admin" || !memberships.has(id)) return [];
     seen.add(id);
     return [{
       id,
       name: String(user.display_name || user.username || "未命名用户"),
       username: String(user.username || ""),
       avatarURL: String(user.avatar_url || ""),
-      external: user.company_role === "guest",
+      external: projectPermissionRole(user, memberships.get(id)) === "guest",
     }];
   });
 }
@@ -319,5 +318,5 @@ export function createGlobalAssigneePicker({ ownerDocument = document, ownerWind
     }
   }
 
-  return { open, close, choose, destroy, isOpen: () => Boolean(context) };
+  return { open, close, choose, destroy, isOpen: () => Boolean(context), activeTrigger: () => context?.trigger };
 }

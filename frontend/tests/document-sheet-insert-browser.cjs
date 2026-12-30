@@ -4,7 +4,7 @@ const {chromium}=require('playwright');
 const JSZip=require('jszip');
 
 (async()=>{
-  const browser=await chromium.launch({channel:'msedge',headless:true});
+  const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL || 'msedge',headless:true});
   try {
     const page=await browser.newPage({viewport:{width:1250,height:720},timezoneId:'Asia/Shanghai'});
     const pageErrors=[];page.on('pageerror',e=>pageErrors.push(e.message));
@@ -35,11 +35,23 @@ const JSZip=require('jszip');
     const cell=addr=>page.locator('[role=gridcell][data-address="'+addr+'"]');
     async function run(name){await trigger.click();await menu.getByRole('menuitem',{name,exact:true}).click();}
     const undo=page.getByRole('button',{name:'撤销',exact:true});
-    assert.ok(await trigger.evaluate(node=>node.previousElementSibling.dataset.action==='clear-format'));
+    assert.ok(await trigger.evaluate(node=>node.matches('.sheet-insert-tools > [data-sheet-insert]')));
+    await page.setViewportSize({width:1250,height:320});
+    const items=menu.getByRole('menuitem');
+    const checkFocus=async item=>assert.ok(await item.evaluate(el=>{
+      const panel=el.closest('[role=menu]').getBoundingClientRect(),row=el.getBoundingClientRect();
+      return el===document.activeElement && row.top>=panel.top && row.bottom<=panel.bottom && row.bottom<=innerHeight;
+    }));
     await trigger.focus();await trigger.press('ArrowDown');
-    assert.equal(await menu.getByRole('menuitem').first().evaluate(e=>e===document.activeElement),true);
+    await checkFocus(items.first());
     await page.keyboard.press('End');assert.equal(await page.evaluate(()=>document.activeElement.textContent),'批注');
+    await checkFocus(items.last());
+    await page.keyboard.press('ArrowDown');await checkFocus(items.first());
+    await page.keyboard.press('ArrowUp');await checkFocus(items.last());
+    await page.keyboard.press('Escape');await trigger.press('ArrowDown');
+    await checkFocus(items.first());
     await page.keyboard.press('Escape');assert.equal(await menu.count(),0);
+    await page.setViewportSize({width:1250,height:720});
     await cell('A1').click();await run('链接');
     const pop=page.getByRole('dialog',{name:'插入链接'});
     await pop.getByRole('textbox').fill('javascript:noop');

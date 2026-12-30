@@ -268,6 +268,25 @@ class TestAIService(unittest.TestCase):
         below_threshold = case("甲乙丙庚辛", "提交")
         self.assertEqual(_deduplicate_cases([before, below_threshold, at_threshold]), [at_threshold, below_threshold])
 
+    def test_deduplication_preserves_direction_and_first_winner_order(self):
+        from app.service import GeneratedTestCase, _deduplicate_cases
+
+        def case(title, action="打开"):
+            return GeneratedTestCase(title=title, case_type="functional", priority="P1",
+                                     steps=[{"step_order": 1, "action": action, "expected_result": "完成"}])
+
+        # SequenceMatcher("aaaba", "abaab") scores 0.8 and the reverse scores 0.6.
+        first, second = case("abaab"), case("aaaba")
+        self.assertEqual(_deduplicate_cases([first, second]), [first])
+        self.assertEqual(_deduplicate_cases([second, first]), [second, first])
+
+        # The earliest title matches both winners. Only the richer one can
+        # claim its position, and a discarded title cannot suppress another.
+        shared = case("甲乙丙丁己")
+        other = case("甲乙丙庚己", "打开界面")
+        richer = case("甲乙丙丁戊", "打开并复核详情")
+        self.assertEqual(_deduplicate_cases([shared, other, richer]), [richer, other])
+
     def test_markdown_invalid_columns_fail_and_truncated_last_row_is_not_imported(self):
         header = HEADER + "\n|" + ":---|" * 8 + "\n"
         complete_row = "| 2 | 商城 | 购买 | P0 | 登录 | 下单 | 扣款 | |"

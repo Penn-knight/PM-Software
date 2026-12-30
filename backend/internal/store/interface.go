@@ -9,8 +9,8 @@ import (
 
 type Store interface {
 	GroupBotStore
+	CalendarEventStore
 	DashboardLayout(context.Context, int64, int64) (DashboardLayout, error)
-	SaveDashboardLayout(context.Context, int64, int64, int64, []DashboardCard) (DashboardLayout, error)
 	InstrumentItems(context.Context, int64, string) ([]InstrumentItem, error)
 	InstrumentBugHistory(context.Context, int64) ([]domain.ActivityLog, error)
 	ExpandedTaskDisclosures(userID, projectID int64) ([]TaskDisclosure, error)
@@ -27,6 +27,7 @@ type Store interface {
 	GroupWorkflowMatrix(projectID int64, target string, actor domain.User) (WorkflowMatrix, error)
 	UpdateGroupWorkflow(projectID int64, target string, input UpdateGroupWorkflowInput, actor domain.User) (GroupWorkflow, error)
 	ImportTestCases(projectID int64, inputs []CreateTestCaseInput, review bool, actor domain.User) ([]domain.TestCase, [][]domain.TestCaseStep, error)
+	CreateTestCaseBatch(projectID int64, inputs []CreateTestCaseInput, actor domain.User) ([]domain.TestCase, error)
 	DeleteTestCaseBatch(projectID int64, ids []int64, actor domain.User, generated bool) ([]domain.TestCase, error)
 	MoveTestCases(projectID int64, ids []int64, destination string, actor domain.User) ([]domain.TestCase, error)
 	ListBugLists(projectID int64, actor domain.User) ([]domain.BugList, error)
@@ -130,6 +131,7 @@ type Store interface {
 	TaskByID(id int64) (domain.Task, bool)
 	UpdateTask(taskID int64, input UpdateTaskInput, actor domain.User) (domain.Task, error)
 	UpdateTaskFields(taskID int64, input UpdateTaskFieldsInput, actor domain.User) (domain.Task, error)
+	MoveTasksToList(projectID, listID int64, taskIDs []int64, actor domain.User) ([]MovedTask, error)
 	UpdateTaskTitle(taskID int64, title string, actor domain.User) (domain.Task, error)
 	DeleteTask(taskID int64, actor domain.User) (domain.Task, error)
 	UpdateTaskStatus(taskID int64, status string, actor domain.User) (domain.Task, error)
@@ -144,6 +146,7 @@ type Store interface {
 	DeleteBug(bugID int64, actor domain.User) (domain.Bug, error)
 	UpdateBugStatus(bugID int64, status string, actor domain.User) (domain.Bug, error)
 	UpdateBugStatusAndAssignee(bugID int64, status string, assigneeID *int64, actor domain.User) (domain.Bug, error)
+	MoveBugToGroup(bugID int64, move ListStatusMove, assigneeID *int64, actor domain.User) (domain.Bug, error)
 	UpdateBugAssignee(bugID int64, assigneeID int64, actor domain.User) (domain.Bug, error)
 	ListTestCases(projectID int64) []domain.TestCase
 	CreateTestCase(input CreateTestCaseInput, actor domain.User) (domain.TestCase, []domain.TestCaseStep, error)
@@ -154,16 +157,18 @@ type Store interface {
 	ReviewTestCase(testCaseID int64, status string, actor domain.User) (domain.TestCase, error)
 	DeprecateTestCase(testCaseID int64, actor domain.User) (domain.TestCase, error)
 	CompleteTestCaseExecution(testCaseID int64, result string, actualResult string, actor domain.User) (domain.TestCase, error)
+	CompleteTestCaseExecutions(projectID int64, items []CaseExecutionInput, actualResult string, actor domain.User) ([]CaseExecutionReceipt, error)
 	AssignTestCase(testCaseID int64, assigneeID int64, actor domain.User) (domain.TestCase, error)
+	AssignTestCases(projectID int64, ids []int64, assigneeID int64, actor domain.User) ([]domain.TestCase, [][]domain.TestCaseStep, error)
 	CreateAIGenerationJob(input CreateAIGenerationJobInput, actor domain.User) (domain.AIGenerationJob, error)
 	AIGenerationJobByID(id int64) (domain.AIGenerationJob, bool)
-	ListAIGenerationJobs(projectID int64) []domain.AIGenerationJob
+	ListAIGenerationJobs(projectID, creatorID int64) []domain.AIGenerationJob
 	UpdateAIGenerationJobStatus(jobID int64, status string, resultSummary string, errorMessage string) (domain.AIGenerationJob, error)
 	ListTestRuns(projectID int64) []domain.TestRun
 	CreateTestRun(input CreateTestRunInput, actor domain.User) (domain.TestRun, error)
 	TestRunByID(id int64) (domain.TestRun, bool)
 	UpdateTestRunStatus(testRunID int64, status string, actor domain.User) (domain.TestRun, error)
-	ListTestRunResults(testRunID int64) []domain.TestRunResult
+	ListTestRunResults(testRunID, viewerID int64) []domain.TestRunResult
 	CreateTestRunResult(input CreateTestRunResultInput, actor domain.User) (domain.TestRunResult, error)
 	TestRunResultByID(id int64) (domain.TestRunResult, bool)
 	UpdateTestRunResult(resultID int64, input UpdateTestRunResultInput, actor domain.User) (domain.TestRunResult, error)
@@ -180,6 +185,7 @@ type Store interface {
 	AttachmentByID(id int64) (domain.Attachment, bool)
 	ManageDocument(projectID, id int64, folder, name string, remove bool, actor domain.User) error
 	ReplaceDocument(projectID, id int64, expectedKey string, input CreateAttachmentInput, actor domain.User) error
+	ImportDocumentShortcut(projectID, id int64, expectedKey string, input CreateAttachmentInput, actor domain.User) error
 	DocumentEditorContent(projectID, id int64, storageKey string) ([]byte, error)
 	DocumentReferences(projectID, id int64, host string) (DocumentReferenceList, error)
 	DocumentShareLink(projectID, id int64, role *string) (DocumentShareLink, error)

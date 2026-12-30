@@ -781,14 +781,21 @@ def _deduplicate_cases(cases: list[GeneratedTestCase]) -> list[GeneratedTestCase
 
     kept: dict[int, int] = {}
     threshold = 0.80
-    for index in sorted(range(len(cases)), key=detail, reverse=True):
-        for winner in kept:
-            matcher = SequenceMatcher(None, keys[index], keys[winner], autojunk=False)
+    remaining = sorted(range(len(cases)), key=detail, reverse=True)
+    # Claim matches in the same priority order. SequenceMatcher indexes its
+    # second argument, so reuse one winner's index for all remaining titles.
+    while remaining:
+        winner = remaining[0]
+        kept[winner] = winner
+        matcher = SequenceMatcher(None, "", keys[winner], autojunk=False)
+        unmatched = []
+        for index in remaining[1:]:
+            matcher.set_seq1(keys[index])
             if matcher.real_quick_ratio() >= threshold and matcher.quick_ratio() >= threshold and matcher.ratio() >= threshold:
                 kept[winner] = min(kept[winner], index)
-                break
-        else:
-            kept[index] = index
+            else:
+                unmatched.append(index)
+        remaining = unmatched
     return [cases[winner] for winner in sorted(kept, key=kept.get)]
 
 

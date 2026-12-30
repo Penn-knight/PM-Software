@@ -1,4 +1,4 @@
-import {createSheetDialog} from './mac-dialog.js?v=2';
+import {createSheetDialog} from './mac-dialog.js?v=4';
 
 const limit = 1000;
 

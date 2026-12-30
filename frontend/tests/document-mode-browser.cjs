@@ -50,13 +50,15 @@ const {chromium} = require('playwright');
     await mode.click();
     assert.deepEqual(await menu.getByRole('menuitemradio').evaluateAll(items=>items.map(item=>item.getAttribute('aria-label'))),['编辑','修订','阅读']);
     const triggerBox=await mode.boundingBox(),menuBox=await menu.boundingBox();
-    assert.deepEqual([menuBox.width,menuBox.height],[180,160]);
-    assert.equal(menuBox.x,triggerBox.x);
+    assert.deepEqual([menuBox.width,menuBox.height],[196,162]);
+    assert.equal(menuBox.x,Math.min(triggerBox.x,page.viewportSize().width-menuBox.width-4));
     assert.equal(menuBox.y,triggerBox.y+triggerBox.height+4);
     assert.deepEqual(await radio('阅读').evaluate(item=>{
       const row=item.getBoundingClientRect(),label=item.querySelector('.office-mode-text').getBoundingClientRect();
       return [row.width,row.height,label.left-row.left,getComputedStyle(item).fontSize,getComputedStyle(item.querySelector('small')).lineHeight];
-    }),[170,50,34,'14px','20px']);
+    }),[184,50,36,'14px','18px']);
+    assert.ok(await menu.getByRole('menuitemradio').evaluateAll(rows=>rows.every(row=>
+      row.scrollHeight<=row.clientHeight && row.scrollWidth<=row.clientWidth)));
     assert.equal(await radio('阅读').locator('small').innerText(),'仅查看或评论文档');
     assert.ok(await radio('编辑').isChecked());
     await radio('修订').click();
@@ -86,6 +88,7 @@ const {chromium} = require('playwright');
     const panel=page.getByRole('dialog',{name:'当前文档通知',exact:true});
     await bell.click();
     await panel.getByText('暂无通知',{exact:true}).waitFor();
+    await panel.evaluate(el=>Promise.all(el.getAnimations().map(animation=>animation.finished)));
     const emptyGraphic=await panel.locator('.office-notification-empty svg').boundingBox();
     assert.deepEqual([emptyGraphic.width,emptyGraphic.height],[120,120]);
     const bellBox=await bell.boundingBox(),panelBox=await panel.boundingBox();
@@ -107,6 +110,9 @@ const {chromium} = require('playwright');
     });
     await panel.getByRole('button',{name:'重试'}).click();
     await panel.getByText('当前文件',{exact:true}).waitFor();
+    assert.deepEqual(await panel.locator('.office-notification-list button').first().evaluate(row=>
+      [row.offsetHeight,getComputedStyle(row).fontSize,getComputedStyle(row.querySelector('span')).fontSize]
+    ),[50,'14px','12px']);
     await panel.getByRole('button',{name:'全部已读'}).click();
     assert.deepEqual(await page.evaluate(()=>notifyState.markRequests),[[4]]);
     await bell.click();

@@ -5,6 +5,8 @@ import {
   extractStatusMentionToken,
   filterStatusMentionMembers,
   applyStatusMentionSelection,
+  openStatusTransition,
+  refreshStatusTransitionPermissions,
 } from '../status-transition.js';
 
 const sampleMembers = [
@@ -52,4 +54,127 @@ test('applyStatusMentionSelection replaces @query with @displayName and places c
   const fallbackNext = applyStatusMentionSelection('@', fallbackToken, sampleMembers[3]);
   assert.equal(fallbackNext.value, '@未绑用户名成员 ');
   assert.equal(fallbackNext.caret, '@未绑用户名成员 '.length);
+});
+
+function transitionFixture(t, overrides = {}) {
+  const {document, window} = globalThis;
+  const owner = {expanded: false, getAttribute: key => key === 'aria-expanded' ? String(owner.expanded) : null};
+  const comment = {value: '', addEventListener() {}};
+  const status = {value: 'new'};
+  const controls = {
+    fieldset: {}, '[role="alert"]': {dataset: {}}, '[type="submit"]': {}, '[data-cancel]': {},
+    '[name="status"]:checked': status,
+  };
+  const form = {elements: {assignee: owner, comment}, querySelector: key => controls[key]};
+  const rect = () => ({width: 200, height: 100, left: 10, top: 20, bottom: 120});
+  const panel = {
+    style: {}, setAttribute() {}, querySelector: () => form, addEventListener() {}, append() {},
+    getBoundingClientRect: rect, showModal() {this.open = true;}, remove() {},
+    close() {this.open = false; this.onclose();},
+  };
+  const picker = {
+    open({onSelect}) {owner.expanded = true; this.select = onSelect;},
+    close() {owner.expanded = false;},
+  };
+  globalThis.document = {
+    body: {append() {}},
+    createElement: tag => tag === 'dialog' ? panel : {setAttribute() {}, replaceChildren() {}},
+  };
+  globalThis.window = {innerWidth: 800, innerHeight: 600, addEventListener() {}, removeEventListener() {}};
+  t.after(() => {
+    if (panel.open) panel.close();
+    if (document === undefined) delete globalThis.document;
+    else globalThis.document = document;
+    if (window === undefined) delete globalThis.window;
+    else globalThis.window = window;
+  });
+  const grants = {task: true, bug: true};
+  const writes = [], comments = [];
+  openStatusTransition({
+    anchor: {querySelector() {}, getBoundingClientRect: rect}, current: 'new', options: [],
+    members: sampleMembers, assignee: 1, renderAssignee: member => member?.name || '未分配',
+    assigneePicker: picker, readPermissions: () => ({editable: true, canAssign: grants.task}),
+    save: async payload => {writes.push(payload);},
+    postComment: async text => {comments.push(text);},
+    ...overrides,
+  });
+  return {owner, comment, picker, grants, writes, comments, status, submit: () => form.onsubmit({preventDefault() {}})};
+}
+
+test('revoking assignment rolls back only the unsaved owner and still submits status and comment', async t => {
+  const {owner, comment, picker, grants, status, writes, comments, submit} = transitionFixture(t);
+  status.value = 'in_progress';
+  comment.value = '请确认';
+  owner.onclick();
+  picker.select(2);
+  grants.bug = false;
+  refreshStatusTransitionPermissions();
+  assert.equal(owner.expanded, true);
+  assert.equal(owner.value, '2');
+  grants.task = false;
+  refreshStatusTransitionPermissions();
+  assert.equal(owner.expanded, false);
+  assert.equal(owner.disabled, true);
+  assert.equal(owner.value, '1');
+  assert.equal(owner.innerHTML, sampleMembers[0].name);
+  assert.equal(comment.disabled, false);
+  await submit();
+  assert.deepEqual(writes, [{status: 'in_progress'}]);
+  assert.deepEqual(comments, ['请确认']);
+});
+
+test('re-granting assignment allows a fresh picker without reactivating old callbacks', async t => {
+  const {owner, picker, grants, writes, submit} = transitionFixture(t);
+  owner.onclick();
+  const stale = picker.select;
+  grants.task = false;
+  refreshStatusTransitionPermissions();
+  grants.task = true;
+  refreshStatusTransitionPermissions();
+  assert.equal(owner.disabled, false);
+  owner.onclick();
+  assert.equal(stale(2), false);
+  assert.equal(picker.select(0), true);
+  await submit();
+  assert.deepEqual(writes, [{assignee_id: 0}]);
+});
+
+test('a queued assignment stays cancelled through re-grant while a comment can still be sent', async t => {
+  let isCurrent, finish;
+  const {owner, picker, grants, comment, comments, submit} = transitionFixture(t, {
+    save(_, guard) {
+      isCurrent = guard;
+      return new Promise(resolve => {finish = resolve;});
+    },
+  });
+  owner.onclick();
+  picker.select(2);
+  comment.value = '记录进展';
+  const pending = submit();
+  assert.equal(isCurrent(), true);
+  grants.task = false;
+  refreshStatusTransitionPermissions();
+  grants.task = true;
+  refreshStatusTransitionPermissions();
+  assert.equal(isCurrent(), false);
+  finish(false);
+  await pending;
+  assert.deepEqual(comments, ['记录进展']);
+});
+
+test('a comment retry preserves an already saved assignment after permission changes', async t => {
+  let count = 0;
+  const {owner, picker, grants, comment, writes, submit} = transitionFixture(t, {
+    async postComment() {if (++count === 1) throw new Error('请重试');},
+  });
+  owner.onclick();
+  picker.select(2);
+  comment.value = '请确认';
+  await submit();
+  grants.task = false;
+  refreshStatusTransitionPermissions();
+  assert.equal(owner.value, '2');
+  await submit();
+  assert.equal(count, 2);
+  assert.deepEqual(writes, [{assignee_id: 2}]);
 });

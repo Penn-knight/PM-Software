@@ -84,7 +84,8 @@ func testCaseProjection(prefix string) string {
 }
 
 // Assignment snapshots the library case; execution never edits its source.
-func (store *MemoryStore) copyTestCaseForExecutionLocked(source domain.TestCase, assigneeID int64, actor domain.User) (domain.TestCase, error) {
+// steps is a private slice of copies, replaced in place with the new execution steps.
+func (store *MemoryStore) copyTestCaseForExecutionLocked(source domain.TestCase, steps []domain.TestCaseStep, assigneeID int64, actor domain.User) domain.TestCase {
 	now := time.Now().UTC()
 	item := source
 	item.ID = store.nextTestCaseID
@@ -95,15 +96,16 @@ func (store *MemoryStore) copyTestCaseForExecutionLocked(source domain.TestCase,
 	item.CompletedAt = nil
 	item.CreatedAt, item.UpdatedAt, item.UpdatedBy = now, now, actor.ID
 	store.testCases[item.ID] = item
-	for _, step := range store.listTestCaseStepsLocked(source.ID) {
+	for i, step := range steps {
 		step.ID = store.nextTestCaseStepID
 		store.nextTestCaseStepID++
 		step.TestCaseID, step.CreatedAt, step.UpdatedAt = item.ID, now, now
 		store.testCaseSteps[step.ID] = step
+		steps[i] = step
 	}
 	store.appendActivityLocked(item.ProjectID, actor.ID, "test_case", item.ID, "assignee_changed", "0", formatID(assigneeID))
 	store.appendCaseAssignNotificationLocked(assigneeID, item, actor.ID)
-	return item, nil
+	return item
 }
 
 func (store *MemoryStore) CompleteTestCaseExecution(id int64, result, actualResult string, actor domain.User) (domain.TestCase, error) {
@@ -119,12 +121,15 @@ func (store *MemoryStore) CompleteTestCaseExecution(id int64, result, actualResu
 	if item.SourceCaseID == 0 || item.Status != executionPending || (result != "passed" && result != "failed") {
 		return domain.TestCase{}, ErrInvalidState
 	}
-	now := time.Now().UTC()
-	item.Status, item.ExecutionResult, item.ActualResult = executionCompleted, result, strings.TrimSpace(actualResult)
+	return store.completeExecutionLocked(item, result, strings.TrimSpace(actualResult), actor, time.Now().UTC()), nil
+}
+
+func (store *MemoryStore) completeExecutionLocked(item domain.TestCase, result, actualResult string, actor domain.User, now time.Time) domain.TestCase {
+	item.Status, item.ExecutionResult, item.ActualResult = executionCompleted, result, actualResult
 	item.CompletedAt, item.UpdatedAt, item.UpdatedBy = &now, now, actor.ID
-	store.testCases[id] = item
-	store.appendActivityLocked(item.ProjectID, actor.ID, "test_case", id, "execution_completed", executionPending, result)
-	return item, nil
+	store.testCases[item.ID] = item
+	store.appendActivityLocked(item.ProjectID, actor.ID, "test_case", item.ID, executionCompleted, executionPending, result)
+	return item
 }
 
 func (store *MySQLCLIStore) copyTestCaseForExecution(source domain.TestCase, assigneeID int64, actor domain.User) (domain.TestCase, error) {
@@ -164,14 +169,24 @@ func (store *MySQLCLIStore) CompleteTestCaseExecution(id int64, result, actualRe
 	if item.SourceCaseID == 0 || item.Status != executionPending || (result != "passed" && result != "failed") {
 		return domain.TestCase{}, ErrInvalidState
 	}
-	affected, err := store.execInsert(fmt.Sprintf("UPDATE test_cases SET status='execution_completed', execution_result=%s, actual_result=%s, completed_at=UTC_TIMESTAMP(), updated_by=%d WHERE id=%d AND assignee_id=%d AND status='execution_pending' AND deleted_at IS NULL; SELECT ROW_COUNT() AS id;", sqlString(result), sqlString(strings.TrimSpace(actualResult)), actor.ID, id, actor.ID))
+	// Keep legacy single-case clients' duplicate rejection. The result and its
+	// activity must commit together even if the client loses the response.
+	rows, err := store.queryRows(fmt.Sprintf(`START TRANSACTION;
+SET @project=%d, @actor=%d, @id=%d, @result=%s;
+UPDATE test_cases SET status='execution_completed', execution_result=@result,
+  actual_result=%s, completed_at=UTC_TIMESTAMP(), updated_by=@actor
+WHERE id=@id AND project_id=@project AND assignee_id=@actor AND source_case_id>0
+  AND status='execution_pending' AND deleted_at IS NULL;
+SET @changed=ROW_COUNT();
+INSERT INTO activity_logs(project_id,actor_id,target_type,target_id,action,old_value,new_value)
+SELECT @project,@actor,'test_case',@id,'execution_completed','execution_pending',@result WHERE @changed=1;
+SELECT %s FROM test_cases WHERE id=@id AND @changed=1;
+COMMIT;`, item.ProjectID, actor.ID, id, sqlString(result), sqlString(strings.TrimSpace(actualResult)), testCaseProjection("")))
 	if err != nil {
-		return domain.TestCase{}, err
+		return domain.TestCase{}, normalizeMySQLError(err)
 	}
-	if affected != 1 {
+	if len(rows) != 1 {
 		return domain.TestCase{}, ErrInvalidState
 	}
-	store.appendActivity(item.ProjectID, actor.ID, "test_case", id, "execution_completed", executionPending, result)
-	item, _ = store.TestCaseByID(id)
-	return item, nil
+	return testCaseFromRow(rows[0]), nil
 }

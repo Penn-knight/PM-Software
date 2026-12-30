@@ -1,4 +1,5 @@
 const assert = require('node:assert/strict');
+const fs = require('node:fs/promises');
 const path = require('node:path');
 const JSZip = require('jszip');
 const {chromium} = require('playwright');
@@ -8,10 +9,14 @@ const {chromium} = require('playwright');
   try {
     const page=await browser.newPage(), errors=[];
     page.on('pageerror',err=>errors.push(err.message));
+    const root=path.resolve(__dirname,'..');
+    const styles=(await fs.readFile(path.join(root,'index.html'),'utf8'))
+      .match(/<link\b[^>]*rel="stylesheet"[^>]*>/g).join('\n');
     await page.route('http://base.test/**',route=>{
       const {pathname}=new URL(route.request().url());
-      if(pathname==='/')return route.fulfill({contentType:'text/html',body:'<meta charset="utf-8"><link href="/document-word-base.css" rel="stylesheet"><main><article contenteditable="true"></article></main>'});
-      return route.fulfill({path:path.join(__dirname,'..',pathname)});
+      if(pathname==='/')return route.fulfill({contentType:'text/html',body:'<!doctype html><meta charset="utf-8">'+styles+
+        '<body class="ui-a-theme"><main><article contenteditable="true"></article></main></body>'});
+      return route.fulfill({path:path.join(root,pathname)});
     });
     await page.goto('http://base.test/');
     await page.evaluate(async()=>{
@@ -29,9 +34,17 @@ const {chromium} = require('playwright');
     const add=name=>page.locator('main > button').filter({hasText:new RegExp('^'+name+'$')}).click();
     const blocks=page.locator('article > div[data-word-base]'),owner=blocks.nth(0),dialog=page.locator('dialog[open]');
     const ok=()=>dialog.getByRole('button',{name:'确定',exact:true}).click();
+    async function checkMenuItem(item){
+      assert.deepEqual(await item.evaluate(el=>{
+        const style=getComputedStyle(el);
+        return [el.offsetHeight,style.fontSize,style.paddingLeft,style.paddingRight];
+      }),[32,'14px','10px','10px']);
+    }
     async function viewOption(block,name){
       await block.locator('.base-view-picker > summary').click();
-      await block.getByRole('button',{name,exact:true}).click();
+      const option=block.getByRole('button',{name,exact:true});
+      await checkMenuItem(option);
+      await option.click();
     }
     async function appendRecord(block){
       await block.getByRole('button',{name:'添加记录',exact:true}).click();
@@ -117,8 +130,7 @@ const {chromium} = require('playwright');
     await page.evaluate(()=>document.querySelector('article').prepend(window.removedSource));
     await linked.getByRole('cell',{name:'联调',exact:true}).waitFor();
     await page.evaluate(async()=>{
-      document.body.innerHTML='<main id="office" style="height:90vh"></main>';document.body.className='ui-a-theme';
-      const css=document.createElement('link');css.rel='stylesheet';css.href='/document-office.css';document.head.append(css);
+      document.body.innerHTML='<main id="office" style="height:90vh"></main>';
       const {createWordEditor}=await import('/document-word.js');
       window.editor=await createWordEditor({root:document.querySelector('#office'),content:{html:'<p><br></p>'},onChange:()=>{},teamContext:{
         projectID:1,accountID:1,request:async()=>({members:[{user_id:1}],users:[{id:1,display_name:'文档成员'}]}),
@@ -170,7 +182,10 @@ const {chromium} = require('playwright');
     assert.deepEqual(schedule.filter(row=>row.title).map(row=>[row.title,(Date.parse(row.end)-Date.parse(row.start))/86400000]),[['任务 1',3],['任务 2',3],['任务 3',3]]);
     assert.equal(await chart.locator('.base-gantt-ticks > span').count(),13);
     assert.equal(await chart.locator('.base-axis .base-today').count(),6);
-    await gantt.getByLabel('甘特图设置').click();await gantt.getByRole('button',{name:'隐藏今日线'}).click();
+    await gantt.getByLabel('甘特图设置').click();
+    const hideToday=gantt.getByRole('button',{name:'隐藏今日线'});
+    await checkMenuItem(hideToday);
+    await hideToday.click();
     assert.equal(await chart.locator('.base-today').count(),0);
     await gantt.getByLabel('甘特图设置').click();await gantt.getByRole('button',{name:'显示今日线'}).click();
     const firstWeek=await chart.getAttribute('data-from');
@@ -225,7 +240,9 @@ const {chromium} = require('playwright');
       const menu=page.getByRole('menu',{name:'统计方式',exact:true});
       assert.equal(await menu.evaluate(el=>el.offsetWidth),180);
       assert.deepEqual(await menu.getByRole('menuitemradio').allTextContents(),['不展示','记录总数','未填写','已填写','唯一值','未填写占比','已填写占比','唯一值占比']);
-      await menu.getByRole('menuitemradio',{name:choice,exact:true}).click();
+      const option=menu.getByRole('menuitemradio',{name:choice,exact:true});
+      await checkMenuItem(option);
+      await option.click();
       return summary(column).locator('span').textContent();
     };
     await page.mouse.move(0,0);await page.locator('main').evaluate(el=>document.activeElement.blur());
@@ -255,7 +272,12 @@ const {chromium} = require('playwright');
     await tools.getByLabel('设置',{exact:true}).click();await tools.getByRole('button',{name:'隐藏网格线'}).click();
     assert.equal(await grid.locator('table.base-hide-grid').count(),1);
     await tools.getByLabel('批注',{exact:true}).click();
-    await page.getByRole('dialog',{name:'添加批注',exact:true}).getByRole('button',{name:'取消',exact:true}).click();
+    const composer=page.getByRole('article',{name:'添加评论',exact:true});
+    assert.equal(await composer.getAttribute('data-block-id'),await grid.getAttribute('data-block-id'));
+    await composer.getByRole('textbox',{name:'批注内容'}).fill('核对统计结果');
+    await composer.getByRole('button',{name:'取消',exact:true}).click();
+    await composer.waitFor({state:'detached'});
+    assert.equal(await page.evaluate(()=>editor.getContent().comments.length),0);
     const before=await page.evaluate(()=>editor.getContent().html);
     await page.evaluate(()=>editor.setReadingMode(true));
     assert.equal(await stat('title','记录总数'),'4 条记录');

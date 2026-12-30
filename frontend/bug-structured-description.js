@@ -76,11 +76,16 @@ export function formatBugStructuredSectionLines(raw) {
 }
 
 export function buildBugStructuredDescriptionHTML(bug = {}) {
-  const sections = [
+  const sections = [];
+  const preconditionPlain = bugRichTextToPlainText(String(bug?.precondition ?? "")).trim();
+  if (preconditionPlain) {
+    sections.push(["前置条件:", bug.precondition]);
+  }
+  sections.push(
     ["复现步骤:", bug?.reproduce_steps || ""],
     ["预期结果:", bug?.expected_result || ""],
     ["实际结果:", bug?.actual_result || ""],
-  ];
+  );
   const parts = [];
   sections.forEach(([heading, value], idx) => {
     if (idx > 0) parts.push("<p><br></p>");

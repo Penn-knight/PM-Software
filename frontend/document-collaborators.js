@@ -1,7 +1,7 @@
-import {copyShareLink} from './work-item-share.js?v=2';
+import {copyShareLink} from './work-item-share.js?v=3';
 import {applyMemberAvatarColor} from './member-avatar.js?v=2';
-import {openMacConfirm} from './mac-dialog.js?v=2';
-import {mountShareAccess} from './document-share-access.js?v=1';
+import {openMacConfirm} from './mac-dialog.js?v=4';
+import {mountShareAccess} from './document-share-access.js?v=2';
 import {
   collaboratorRoleNames,
   computeCollaboratorMenuPosition,
@@ -9,7 +9,7 @@ import {
   mountCollaboratorList,
   populateRoleMenuSection,
 } from './document-collaborator-list.js?v=3';
-import {hasMemberAccess,invitedMembers} from './document-collaborator-preview.js';
+import {hasMemberAccess,invitedMembers} from './document-collaborator-preview.js?v=1';
 
 const memberName = member => member.display_name || member.username || '项目成员';
 const errorText = (error, fallback) => /[\u3400-\u9fff]/.test(error?.message) ? error.message : fallback;
@@ -174,7 +174,6 @@ export function openDocumentCollaborators({path,linkPath,request,trigger,signal,
   dialog.className='document-collaborators';dialog.setAttribute('aria-labelledby','documentShareTitle');
   dialog.innerHTML=`<header class="document-share-heading">
     <button type="button" data-back aria-label="返回分享">‹</button><h2 id="documentShareTitle" tabindex="-1">分享文档</h2>
-    <button type="button" data-settings><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m9 4 .8-2h4.4l.8 2 2 .9 2.1-.3 2.1 3.7-1.4 1.6.2 2.1-.2 2.1 1.4 1.6-2.1 3.7-2.1-.3-2 .9-.8 2H9.8L9 20l-2-.9-2.1.3-2.1-3.7 1.4-1.6L4 12l.2-2.1-1.4-1.6 2.1-3.7 2.1.3Z"/><circle cx="12" cy="12" r="3.3"/></svg>权限设置</button>
     <button type="button" aria-label="关闭" data-close>×</button></header>
     <div class="document-share-main">
       <section data-invites>
@@ -204,7 +203,6 @@ export function openDocumentCollaborators({path,linkPath,request,trigger,signal,
         <div class="share-scroll" data-list></div>
         <button type="button" data-add-members><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="7" r="3.3"/><path d="M15 14a7 7 0 0 0-11 6h8m6-7v7m-3.5-3.5h7"/></svg>添加协作者</button>
       </section>
-      <section data-permissions hidden><div class="share-section-head"><h3>协作者权限</h3><button type="button" data-edit-members>管理协作者</button></div><p class="share-message">可为成员设置阅读、编辑和管理权限。</p></section>
       <p class="share-message" data-member-status role="status"></p><button data-member-retry type="button" hidden>重新加载协作者</button>
       <section data-link>
         <section data-link-settings hidden>
@@ -224,10 +222,7 @@ export function openDocumentCollaborators({path,linkPath,request,trigger,signal,
           <p data-password-status role="status"></p></form>
         <p class="share-message" data-access-error role="status"></p><button type="button" data-reload-link hidden>重新加载链接权限</button>
         <input type="text" aria-label="分享链接" readonly hidden>
-        <div class="share-link-buttons"><button type="button" data-copy><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 14 4-4m-1.5-2.8 2.1-2.1a4.3 4.3 0 0 1 6.1 6.1l-3.1 3.1a4.3 4.3 0 0 1-6.1 0M11.5 16.8l-2.1 2.1a4.3 4.3 0 0 1-6.1-6.1l3.1-3.1a4.3 4.3 0 0 1 6.1 0"/></svg>复制链接</button>
-          <button type="button" data-secure-link aria-label="加密分享" title="加密分享" hidden disabled><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
-            <g fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="m8.3 11.4 5.4-6.7a3.9 3.9 0 0 1 6.2 4.8l-2.6 3.2M13.8 10.4a3.9 3.9 0 0 0-5.5.6l-4.4 5.4a3.7 3.7 0 0 0 5.8 4.5l1.7-2.1"/><path d="M15.5 16v-1.6a2.5 2.5 0 0 1 5 0V16"/></g>
-            <rect x="13" y="15" width="10" height="8" rx="1.6" fill="currentColor"/></svg></button></div>
+        <div class="share-link-buttons"><button type="button" data-copy><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 14 4-4m-1.5-2.8 2.1-2.1a4.3 4.3 0 0 1 6.1 6.1l-3.1 3.1a4.3 4.3 0 0 1-6.1 0M11.5 16.8l-2.1 2.1a4.3 4.3 0 0 1-6.1-6.1l3.1-3.1a4.3 4.3 0 0 1 6.1 0"/></svg>复制链接</button></div>
         <p class="share-message" role="status" data-link-status></p>
       </section>
     </div>`;
@@ -243,7 +238,7 @@ export function openDocumentCollaborators({path,linkPath,request,trigger,signal,
   const link=dialog.querySelector('[aria-label="分享链接"]');
   const linkControls=mountShareAccess({dialog,link,linkPath,shareURL,request,canManage,paragraph,signal:own.signal});
   const selected=new Set(), pending=new Set();
-  let members=[],membersReady=false,membersLoading,inviting=false,mayGrantDelete=false,canTransferOwner=false,view,memberReturn='share',inviteReturn='members';
+  let members=[],membersReady=false,membersLoading,inviting=false,mayGrantDelete=false,canTransferOwner=false,view,inviteReturn='members';
   let inviteRole='reader';
   let activeContactPicker=null;
   const memberList=mountCollaboratorList({dialog,memberName,memberAvatar,change,transferOwner,signal:own.signal});
@@ -419,9 +414,15 @@ export function openDocumentCollaborators({path,linkPath,request,trigger,signal,
     el('choose').disabled=inviting;
     el('add-members').disabled=inviting;
   }
-  async function persist(member,role,canDelete,options={}) {
+  // A background directory read may finish after a change made from the cached list.
+  let directoryRevision=0;
+  function invalidateDirectory() {
+    directoryRevision++;
     collaboratorPreview?.invalidate();
     clearDirectoryCache(path);
+  }
+  async function persist(member,role,canDelete,options={}) {
+    invalidateDirectory();
     const body={user_id:member.id,role,can_delete:role!=='remove' && canDelete};
     if(role!=='remove' && options.notify){
       body.notify=true;
@@ -453,8 +454,7 @@ export function openDocumentCollaborators({path,linkPath,request,trigger,signal,
     if(!confirmed || !dialog.open || own.signal.aborted)return;
     pending.add(member.id);renderMembers();el('member-status').textContent='';
     try {
-      collaboratorPreview?.invalidate();
-      clearDirectoryCache(path);
+      invalidateDirectory();
       await request(path,{method:'PATCH',body:{user_id:member.id,transfer_owner:true},signal:own.signal});
       canTransferOwner=false;
       onOwnerChanged?.();
@@ -578,7 +578,7 @@ export function openDocumentCollaborators({path,linkPath,request,trigger,signal,
     linkControls.reset();
     dialog.dataset.shareView=next;
     el('back').hidden=next==='share';
-    el('back').setAttribute('aria-label',next==='invite'?(inviteReturn==='members'?'返回管理协作者':'返回分享'):next==='members' && memberReturn==='settings'?'返回权限设置':'返回分享');
+    el('back').setAttribute('aria-label',next==='invite' && inviteReturn==='members'?'返回管理协作者':'返回分享');
     el('close').hidden=next==='members' || next==='invite';
     el('invites').hidden=(next!=='share' && next!=='invite') || !canManage;
     el('members').hidden=next!=='members';
@@ -591,12 +591,13 @@ export function openDocumentCollaborators({path,linkPath,request,trigger,signal,
       manageBtn.hidden=false;
       invitesHead.append(manageBtn);
     }
-    el('settings').hidden=next!=='share' || !canManage;
-    el('permissions').hidden=next!=='settings';
-    el('link-settings').hidden=next!=='settings' || !linkPath;
-    el('link').hidden=(next!=='share' && next!=='settings') || !shareURL;
+    const manageLink=next==='members' && canManage && Boolean(linkPath);
+    el('link-settings').hidden=!manageLink;
+    el('link').hidden=!shareURL || (next!=='share' && !manageLink);
+    link.hidden=true;
+    el('link-status').textContent='';
     dialog.querySelector('.share-link-buttons').hidden=next!=='share';
-    dialog.querySelector('h2').textContent=({members:'管理协作者',settings:'权限设置',invite:'邀请协作者'})[next]||(isFolder?'分享文件夹':'分享文档');
+    dialog.querySelector('h2').textContent=({members:'管理协作者',invite:'邀请协作者'})[next]||(isFolder?'分享文件夹':'分享文档');
     displayCandidates(false);el('member-status').textContent='';
     renderSelection();
     if(next==='members' && dialog.open){
@@ -609,6 +610,7 @@ export function openDocumentCollaborators({path,linkPath,request,trigger,signal,
     return membersLoading;
   }
   async function fetchMembers({silent=false}={}) {
+    const revision=directoryRevision;
     if(!silent && !membersReady){
       el('manage').disabled=!collaboratorPreview;
       el('member-retry').hidden=true;
@@ -616,7 +618,8 @@ export function openDocumentCollaborators({path,linkPath,request,trigger,signal,
       el('member-status').textContent=view==='members'?'正在加载协作者…':'';
     }
     try {
-      const data=await request(path,{cache:'no-store',signal:own.signal});if(!dialog.open)return;
+      const data=await request(path,{cache:'no-store',signal:own.signal});
+      if(!dialog.open || revision!==directoryRevision)return;
       writeDirectoryCache(path,data);
       applyMemberPayload(data);
       collaboratorPreview?.update(members);
@@ -629,7 +632,7 @@ export function openDocumentCollaborators({path,linkPath,request,trigger,signal,
       if((view==='share' || view==='invite') && field===document.activeElement && !el('candidates').hidden)candidates();
       return true;
     }catch(error){
-      if(dialog.open){
+      if(dialog.open && revision===directoryRevision){
         const msg=errorText(error,'无法读取协作者');
         activeContactPicker?.update(members,false,msg);
         if(!silent){
@@ -645,15 +648,11 @@ export function openDocumentCollaborators({path,linkPath,request,trigger,signal,
     try {await copyShareLink(link);el('link-status').textContent='链接已复制';link.hidden=true;}
     catch {link.className='';link.focus();link.select();el('link-status').textContent='请按 Ctrl+C 或 ⌘C 复制链接。';}
   };
-  manageBtn.onclick=()=>{memberReturn=view==='invite'?'share':'share';show('members');};
-  el('edit-members').onclick=()=>{memberReturn='settings';show('members');};
-  el('settings').onclick=()=>show('settings');
+  manageBtn.onclick=()=>show('members');
   const back=()=>{
     if(view==='invite'){
       selected.clear();field.value='';inviteNote.value='';inviteNotify.checked=true;setInviteRole('reader');
       show(inviteReturn==='members'?'members':'share');
-    } else if(view==='members'){
-      show(memberReturn);
     } else {
       show('share');
     }

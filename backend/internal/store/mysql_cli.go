@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"project-management-system/backend/internal/database"
@@ -16,9 +17,11 @@ import (
 )
 
 type MySQLCLIStore struct {
-	config    database.MySQLConfig
-	mysqlPath string
-	queries   mysqlQueryLifecycle
+	config                  database.MySQLConfig
+	mysqlPath               string
+	queries                 mysqlQueryLifecycle
+	calendarEventsTableOnce   sync.Once
+	projectCalendarsTableOnce sync.Once
 }
 
 const taskSelectColumns = "id, project_id, parent_task_id, module_id, version_id, title, description, type, status, priority, assignee_id, reporter_id, start_date, due_date, task_list_id, task_group_id, custom_fields, estimate_hours, created_by, updated_by, completed_at, created_at, updated_at"
@@ -419,12 +422,17 @@ func (store *MySQLCLIStore) UpsertDateSetting(input domain.DateSettingInput, act
 	}
 	var canEdit bool
 	isDeadline := normalized.FieldKey == "start_date" || normalized.FieldKey == "due_date"
-	switch {
-	case isDeadline && entity.task.ID != 0:
-		canEdit = store.canEditWorkItemDates(actor, projectID, entity.task.CreatedBy, entity.task.AssigneeID)
-	case isDeadline && entity.bug.ID != 0:
-		canEdit = store.canEditWorkItemDates(actor, projectID, entity.bug.CreatedBy, entity.bug.AssigneeID)
-	default:
+	if isDeadline && (entity.task.ID != 0 || entity.bug.ID != 0) {
+		grants, err := store.ProjectPermissions(actor, projectID)
+		if err != nil {
+			return domain.DateSetting{}, err
+		}
+		creator, assignee := entity.task.CreatedBy, entity.task.AssigneeID
+		if entity.bug.ID != 0 {
+			creator, assignee = entity.bug.CreatedBy, entity.bug.AssigneeID
+		}
+		canEdit = store.canEditWorkItemDates(actor, grants, projectID, creator, assignee)
+	} else {
 		canEdit = store.canEditDateSettingEntity(actor, projectID, entity)
 	}
 	if !canEdit {
@@ -950,19 +958,7 @@ COMMIT;`, projectID, membership, permission, projectID, sqlString(fieldID),
 }
 
 func (store *MySQLCLIStore) ListVisibleProjectGroups(user domain.User) []domain.ProjectGroupSummary {
-	rows, err := store.queryRows("SELECT id, name, code, description, status, owner_id, created_at, updated_at FROM project_groups WHERE deleted_at IS NULL ORDER BY id")
-	if err != nil {
-		return nil
-	}
-	groups := make([]domain.ProjectGroupSummary, 0, len(rows))
-	for _, row := range rows {
-		group := projectGroupFromRow(row)
-		summary, _, err := store.ProjectGroupDetail(group.ID, user)
-		if err == nil {
-			groups = append(groups, summary)
-		}
-	}
-	return groups
+	return listVisibleProjectGroupsWithQuery(user, store.queryRows)
 }
 
 func (store *MySQLCLIStore) ProjectGroupDetail(groupID int64, user domain.User) (domain.ProjectGroupSummary, []domain.Project, error) {
@@ -991,17 +987,8 @@ func (store *MySQLCLIStore) ProjectGroupDetail(groupID int64, user domain.User) 
 	if !domain.IsCompanyAdmin(user.CompanyRole) && len(projects) == 0 {
 		return domain.ProjectGroupSummary{}, nil, ErrUnauthorized
 	}
-	summary := domain.ProjectGroupSummary{ProjectGroup: group, ProjectCount: len(projects)}
-	for _, project := range projects {
-		if project.Status == domain.ProjectStatusActive {
-			summary.ActiveProjectCount++
-		}
-		stats := store.ProjectStats(project.ID)
-		summary.OpenTaskCount += stats.TasksActive
-		summary.OpenBugCount += stats.BugsOpen
-		summary.CriticalBugCount += stats.CriticalBugs
-	}
-	return summary, projects, nil
+	summary, err := summarizeVisibleProjects(group, projects, store.queryRows)
+	return summary, projects, err
 }
 
 func (store *MySQLCLIStore) CreateProjectGroup(input CreateProjectGroupInput, actor domain.User) (domain.ProjectGroup, error) {
@@ -1785,6 +1772,9 @@ func (store *MySQLCLIStore) CreateTask(input CreateTaskInput, actor domain.User)
 	if creationGroup.ID > 0 {
 		insertTaskSQL += fmt.Sprintf(" AND EXISTS (SELECT id FROM task_groups WHERE id=%d AND name=%s LOCK IN SHARE MODE)", creationGroup.ID, sqlString(creationGroup.Name))
 	}
+	if input.AssigneeID != 0 {
+		insertTaskSQL += " AND " + assignmentGrantSQL(input.ProjectID, actor.ID, "task", true)
+	}
 	if input.TaskGroupID > 0 {
 		insertTaskSQL += fmt.Sprintf(" AND EXISTS (SELECT id FROM task_groups WHERE id=%d AND project_id=%d AND task_list_id=%d LOCK IN SHARE MODE)", input.TaskGroupID, input.ProjectID, taskListID)
 	}
@@ -1862,29 +1852,35 @@ func taskDeleteAffectedRows(rows []map[string]string) (int64, error) {
 	return affected, nil
 }
 
+func checkDeleteTaskResult(rows []map[string]string) error {
+	affected, err := taskDeleteAffectedRows(rows)
+	if err != nil {
+		return err
+	}
+	switch {
+	case rows[0]["entity_exists"] == "0" && rows[0]["permission_ok"] == "0" && affected == 0:
+		return ErrNotFound
+	case rows[0]["entity_exists"] == "1" && rows[0]["permission_ok"] == "0" && affected == 0:
+		return ErrUnauthorized
+	case rows[0]["entity_exists"] == "1" && rows[0]["permission_ok"] == "1" && affected == 1:
+		return nil
+	default:
+		return errors.New("inconsistent task delete result")
+	}
+}
+
 func (store *MySQLCLIStore) DeleteTask(taskID int64, actor domain.User) (domain.Task, error) {
 	task, ok := store.TaskByID(taskID)
 	if !ok {
 		return domain.Task{}, ErrNotFound
 	}
-	if !store.canUpdateTask(actor, task) {
-		return domain.Task{}, ErrUnauthorized
-	}
 	rows, err := store.queryRows(softDeleteTaskWithRemindersSQL(taskID, actor.ID))
 	if err != nil {
 		return domain.Task{}, normalizeMySQLError(err)
 	}
-	affected, err := taskDeleteAffectedRows(rows)
-	if err != nil {
+	if err := checkDeleteTaskResult(rows); err != nil {
 		return domain.Task{}, err
 	}
-	if affected == 0 {
-		return domain.Task{}, ErrNotFound
-	}
-	if affected != 1 {
-		return domain.Task{}, errors.New("unexpected task delete affected rows")
-	}
-	store.appendActivity(task.ProjectID, actor.ID, "task", task.ID, "deleted", task.Title, "")
 	return task, nil
 }
 
@@ -1905,7 +1901,12 @@ func (store *MySQLCLIStore) UpdateTask(taskID int64, input UpdateTaskInput, acto
 	if !ok {
 		return domain.Task{}, ErrNotFound
 	}
-	if !store.HasProjectPermission(actor, task.ProjectID, "field:update") {
+	grants, err := store.ProjectPermissions(actor, task.ProjectID)
+	if err != nil {
+		return domain.Task{}, err
+	}
+	assign := !input.KeepAssignee && input.AssigneeID != task.AssigneeID
+	if !grants["field:update"] || (assign && !grants["task:assign"]) {
 		return domain.Task{}, ErrUnauthorized
 	}
 	fieldConfigurations, err := store.ListProjectFieldConfigurations(task.ProjectID, actor)
@@ -1920,27 +1921,32 @@ func (store *MySQLCLIStore) UpdateTask(taskID int64, input UpdateTaskInput, acto
 	if err != nil {
 		return domain.Task{}, err
 	}
-	if input.AssigneeID != 0 {
+	if assign && input.AssigneeID != 0 {
 		assignee, ok := store.UserByID(input.AssigneeID)
-		if !ok || !store.CanViewProject(assignee, task.ProjectID) {
+		if !ok || assignee.Status != "active" || !store.CanViewProject(assignee, task.ProjectID) {
 			return domain.Task{}, ErrUnauthorized
 		}
 	}
+	assigneeClause, assignmentGrant := "", ""
+	if assign {
+		assigneeClause = fmt.Sprintf(", assignee_id = %d", input.AssigneeID)
+		assignmentGrant = assignmentGrantSQL(task.ProjectID, actor.ID, "task", false)
+	}
 	updated, err := store.updateTaskWithDesktopEvents(&task, fmt.Sprintf(
-		"UPDATE tasks SET module_id = %d, version_id = %d, title = %s, description = %s, type = %s, priority = %s, assignee_id = %d, updated_by = %d WHERE id = %d AND deleted_at IS NULL AND %s",
-		input.ModuleID, input.VersionID, sqlString(title), sqlString(strings.TrimSpace(input.Description)), sqlString(taskType), sqlString(priority), input.AssigneeID, actor.ID, taskID, priorityGuard,
-	), nil)
+		"UPDATE tasks SET module_id = %d, version_id = %d, title = %s, description = %s, type = %s, priority = %s%s, updated_by = %d WHERE id = %d AND deleted_at IS NULL AND %s",
+		input.ModuleID, input.VersionID, sqlString(title), sqlString(strings.TrimSpace(input.Description)), sqlString(taskType), sqlString(priority), assigneeClause, actor.ID, taskID, priorityGuard,
+	), nil, assignmentGrant)
 	if err != nil {
 		return domain.Task{}, err
 	}
-	if err := store.ensureAutomaticTaskFollowers(domain.Task{ID: task.ID, CreatedBy: task.CreatedBy, AssigneeID: input.AssigneeID}); err != nil {
+	if err := store.ensureAutomaticTaskFollowers(updated); err != nil {
 		return domain.Task{}, err
 	}
 	appendTaskFieldActivity(task, updated, actor, nil, store.appendActivity)
-	if task.AssigneeID != input.AssigneeID {
-		store.appendActivity(task.ProjectID, actor.ID, "task", task.ID, "assignee_changed", formatID(task.AssigneeID), formatID(input.AssigneeID))
-		if input.AssigneeID != 0 {
-			store.appendNotification(input.AssigneeID, "任务指派", "你被指派任务："+title, "task", task.ID, actor.ID)
+	if task.AssigneeID != updated.AssigneeID {
+		store.appendActivity(task.ProjectID, actor.ID, "task", task.ID, "assignee_changed", formatID(task.AssigneeID), formatID(updated.AssigneeID))
+		if updated.AssigneeID != 0 {
+			store.appendNotification(updated.AssigneeID, "任务指派", "你被指派任务："+title, "task", task.ID, actor.ID)
 		}
 	}
 	return store.mustTask(taskID)
@@ -1954,14 +1960,13 @@ func (store *MySQLCLIStore) UpdateTaskFields(taskID int64, input UpdateTaskField
 	if !ok {
 		return domain.Task{}, ErrNotFound
 	}
-	if ((input.DueDate != nil && *input.DueDate != task.DueDate) || (input.StartDate != nil && *input.StartDate != task.StartDate)) && !store.canEditWorkItemDates(actor, task.ProjectID, task.CreatedBy, task.AssigneeID) {
-		return domain.Task{}, ErrUnauthorized
-	}
 	grants, err := store.ProjectPermissions(actor, task.ProjectID)
 	if err != nil {
 		return domain.Task{}, err
 	}
-	if !grants["field:update"] {
+	input.StartDate, input.DueDate = changedWorkItemDates(task.StartDate, task.DueDate, input.StartDate, input.DueDate)
+	datesChanged := input.StartDate != nil || input.DueDate != nil
+	if !grants["field:update"] || (datesChanged && !store.canEditWorkItemDates(actor, grants, task.ProjectID, task.CreatedBy, task.AssigneeID)) {
 		return domain.Task{}, ErrUnauthorized
 	}
 	fieldConfigurations, err := store.ListProjectFieldConfigurations(task.ProjectID, actor)
@@ -1985,7 +1990,16 @@ func (store *MySQLCLIStore) UpdateTaskFields(taskID int64, input UpdateTaskField
 	}
 	var statusGroup domain.TaskGroup
 	groupLabels := make(map[int64]string)
-	if input.Status != nil && (task.TaskGroupID > 0 || strings.HasPrefix(*input.Status, "group:")) {
+	if input.Move != nil {
+		move := input.Move
+		if !move.matchesTask(task, input) {
+			return domain.Task{}, ErrInvalidState
+		}
+		statusGroup = domain.TaskGroup{ID: move.ToGroupID, ProjectID: task.ProjectID, TaskListID: move.ToListID, Name: move.ToName}
+		groupLabels[task.TaskGroupID] = move.FromName
+		status := taskGroupStatus(statusGroup)
+		input.Status = &status
+	} else if input.Status != nil && (task.TaskGroupID > 0 || strings.HasPrefix(*input.Status, "group:")) {
 		if input.TaskListID != nil && *input.TaskListID != task.TaskListID {
 			return domain.Task{}, ErrInvalidState
 		}
@@ -2020,6 +2034,7 @@ func (store *MySQLCLIStore) UpdateTaskFields(taskID int64, input UpdateTaskField
 			return domain.Task{}, ErrUnauthorized
 		}
 	}
+	patchGrant := workItemPatchGrantSQL(task.ProjectID, actor.ID, "task", input.AssigneeID != nil, datesChanged)
 	if input.TaskListID != nil && *input.TaskListID != 0 {
 		rows, err := store.queryRows(fmt.Sprintf("SELECT id FROM task_lists WHERE id = %d AND project_id = %d LIMIT 1", *input.TaskListID, task.ProjectID))
 		if err != nil {
@@ -2098,8 +2113,14 @@ func (store *MySQLCLIStore) UpdateTaskFields(taskID int64, input UpdateTaskField
 			completedAt = "COALESCE(completed_at, NOW())"
 		}
 		updateSQL = strings.Replace(updateSQL, "UPDATE tasks SET ", fmt.Sprintf("UPDATE tasks SET task_group_id=%d, completed_at=%s, ", statusGroup.ID, completedAt), 1)
-		updateSQL += fmt.Sprintf(" AND project_id=%d AND task_list_id=%d AND EXISTS(SELECT 1 FROM task_groups WHERE id=%d AND project_id=%d AND task_list_id=%d AND name=%s) AND %s", task.ProjectID, task.TaskListID, statusGroup.ID, task.ProjectID, task.TaskListID, sqlString(statusGroup.Name), groupWorkflowAllowedSQL("task_group_id", statusGroup.ID))
-		statements := []string{"START TRANSACTION", groupWorkflowLockSQL(task.ProjectID, "task"), desktopSnapshotSQL(taskID), taskAuditSnapshotSQL(taskID), updateSQL, "SET @desktop_affected=ROW_COUNT()", desktopEventsSQL(taskID)}
+		statements := []string{"START TRANSACTION", groupWorkflowLockSQL(task.ProjectID, "task")}
+		if input.Move != nil {
+			statements = append(statements, input.Move.lockSQL("task", actor.ID))
+			updateSQL += " AND " + input.Move.guardSQL("task")
+		} else {
+			updateSQL += fmt.Sprintf(" AND project_id=%d AND task_list_id=%d AND EXISTS(SELECT 1 FROM task_groups WHERE id=%d AND project_id=%d AND task_list_id=%d AND name=%s) AND %s", task.ProjectID, task.TaskListID, statusGroup.ID, task.ProjectID, task.TaskListID, sqlString(statusGroup.Name), groupWorkflowAllowedSQL("task_group_id", statusGroup.ID))
+		}
+		statements = append(statements, taskAuditMutationSQL(taskID, updateSQL, patchGrant)...)
 		statements = append(statements, followerChanges...)
 		if completedAt != "NULL" {
 			statements = append(statements, taskGroupReminderCancelSQL(task.ID, "@desktop_affected=1")...)
@@ -2107,7 +2128,7 @@ func (store *MySQLCLIStore) UpdateTaskFields(taskID int64, input UpdateTaskField
 		statements = append(statements, taskAuditResultSQL(taskID, "@desktop_affected"), "COMMIT")
 		updated, err = store.taskUpdateSnapshots(&task, statements)
 	} else {
-		updated, err = store.updateTaskWithDesktopEvents(&task, updateSQL, followerChanges)
+		updated, err = store.updateTaskWithDesktopEvents(&task, updateSQL, followerChanges, patchGrant)
 	}
 	if err != nil {
 		return domain.Task{}, err
@@ -2220,20 +2241,31 @@ func (store *MySQLCLIStore) UpdateTaskAssignee(taskID int64, assigneeID int64, a
 	if !ok {
 		return domain.Task{}, ErrNotFound
 	}
-	if !store.HasProjectPermission(actor, task.ProjectID, "field:update") {
+	grants, err := store.ProjectPermissions(actor, task.ProjectID)
+	if err != nil {
+		return domain.Task{}, err
+	}
+	if !grants["field:update"] || !grants["task:assign"] {
 		return domain.Task{}, ErrUnauthorized
 	}
 	if assigneeID != 0 && !store.canAssignProjectUser(task.ProjectID, assigneeID) {
 		return domain.Task{}, ErrUnauthorized
 	}
-	rows, err := store.queryRows(taskDesktopUpdateSQL(taskID, fmt.Sprintf("UPDATE tasks SET assignee_id = %d, updated_by = %d WHERE id = %d AND deleted_at IS NULL", assigneeID, actor.ID, taskID)))
+	mutation := fmt.Sprintf("UPDATE tasks SET assignee_id = %d, updated_by = %d WHERE id = %d AND deleted_at IS NULL", assigneeID, actor.ID, taskID)
+	rows, err := store.queryRows(taskDesktopUpdateSQL(taskID, mutation, assignmentGrantSQL(task.ProjectID, actor.ID, "task", false)))
 	if err != nil {
 		return domain.Task{}, err
 	}
 	if len(rows) != 1 {
 		return domain.Task{}, ErrInvalidState
 	}
+	if rows[0]["assignment_allowed"] != "1" {
+		return domain.Task{}, ErrUnauthorized
+	}
 	task.AssigneeID = toInt64(rows[0]["old_assignee"])
+	if task.AssigneeID != assigneeID && rows[0]["affected"] != "1" {
+		return domain.Task{}, ErrInvalidState
+	}
 	if err := store.ensureAutomaticTaskFollowers(domain.Task{ID: task.ID, CreatedBy: task.CreatedBy, AssigneeID: assigneeID}); err != nil {
 		return domain.Task{}, err
 	}
@@ -2414,9 +2446,13 @@ func buildUpdateBugSQL(bugID int64, input UpdateBugInput, actor domain.User, sta
 	if input.DueDate != nil {
 		dateClause += ", due_date = " + sqlNullableDate(strings.TrimSpace(*input.DueDate))
 	}
+	assigneeClause := ""
+	if !input.KeepAssignee {
+		assigneeClause = bugAssigneeClause(&input.AssigneeID)
+	}
 	return fmt.Sprintf(
-		"UPDATE bugs SET module_id = %d, found_version_id = %d, fixed_version_id = %d, related_task_id = %d, related_test_case_id = %d, title = %s, description = %s, bug_type = %s, is_reproducible = %d, platforms_json = %s, severity = %s, priority = %s, assignee_id = %d, reproduce_steps = %s, expected_result = %s, actual_result = %s, updated_by = %d%s%s WHERE id = %d AND deleted_at IS NULL",
-		input.ModuleID, input.FoundVersionID, input.FixedVersionID, input.RelatedTaskID, input.RelatedTestCaseID, sqlString(title), sqlString(strings.TrimSpace(input.Description)), sqlString(bugType), reproducible, sqlString(string(platformsJSON)), sqlString(severity), sqlString(priority), input.AssigneeID, sqlString(strings.TrimSpace(input.ReproduceSteps)), sqlString(strings.TrimSpace(input.ExpectedResult)), sqlString(strings.TrimSpace(input.ActualResult)), actor.ID, dateClause, statusClause, bugID,
+		"UPDATE bugs SET module_id = %d, found_version_id = %d, fixed_version_id = %d, related_task_id = %d, related_test_case_id = %d, title = %s, description = %s, bug_type = %s, is_reproducible = %d, platforms_json = %s, severity = %s, priority = %s%s, reproduce_steps = %s, expected_result = %s, actual_result = %s, updated_by = %d%s%s WHERE id = %d AND deleted_at IS NULL",
+		input.ModuleID, input.FoundVersionID, input.FixedVersionID, input.RelatedTaskID, input.RelatedTestCaseID, sqlString(title), sqlString(strings.TrimSpace(input.Description)), sqlString(bugType), reproducible, sqlString(string(platformsJSON)), sqlString(severity), sqlString(priority), assigneeClause, sqlString(strings.TrimSpace(input.ReproduceSteps)), sqlString(strings.TrimSpace(input.ExpectedResult)), sqlString(strings.TrimSpace(input.ActualResult)), actor.ID, dateClause, statusClause, bugID,
 	), nil
 }
 
@@ -2427,23 +2463,31 @@ func sqlNullableDate(value string) string {
 	return sqlString(strings.TrimSpace(value))
 }
 
-func buildAtomicBugUpdateSQL(bugID int64, updateSQL string) string {
+func buildAtomicBugUpdateSQL(bugID int64, updateSQL string, assignmentGrant ...string) string {
 	oldColumns := auditOldColumns(bugSelectColumns)
 	parts := []string{
 		"START TRANSACTION",
 		"SET @updated_bug_id = NULL",
 		fmt.Sprintf("SELECT id INTO @updated_bug_id FROM bugs WHERE id = %d AND deleted_at IS NULL FOR UPDATE", bugID),
 		fmt.Sprintf("SELECT %s INTO %s FROM bugs WHERE id = @updated_bug_id", bugSelectColumns, oldColumns),
-		strings.TrimSuffix(strings.TrimSpace(updateSQL), ";") + " AND @updated_bug_id IS NOT NULL",
 	}
-	parts = append(parts, bugLegacyDateSettingsSyncSQL(bugID)...)
-	parts = append(parts, fmt.Sprintf("SELECT %s,0 AS audit_stage FROM bugs WHERE id = @updated_bug_id AND deleted_at IS NULL UNION ALL SELECT %s,0,1 WHERE @updated_bug_id IS NOT NULL ORDER BY audit_stage", bugReadColumns, oldColumns), "COMMIT")
+	guard, grantColumn := "", ""
+	if len(assignmentGrant) > 0 && assignmentGrant[0] != "" {
+		parts = append(parts, "SET @assignment_allowed = "+assignmentGrant[0])
+		guard = " AND @assignment_allowed = 1"
+		grantColumn = ",@assignment_allowed AS assignment_allowed"
+	}
+	parts = append(parts, strings.TrimSuffix(strings.TrimSpace(updateSQL), ";")+" AND @updated_bug_id IS NOT NULL"+guard)
+	for _, statement := range bugLegacyDateSettingsSyncSQL(bugID) {
+		parts = append(parts, statement+guard)
+	}
+	parts = append(parts, fmt.Sprintf("SELECT %s,0 AS audit_stage%s FROM bugs WHERE id = @updated_bug_id AND deleted_at IS NULL UNION ALL SELECT %s,0,1%s WHERE @updated_bug_id IS NOT NULL ORDER BY audit_stage", bugReadColumns, grantColumn, oldColumns, grantColumn), "COMMIT")
 	return strings.Join(parts, ";\n") + ";"
 }
 
-func executeAtomicBugUpdate(before *domain.Bug, updateSQL string, queryRows func(string) ([]map[string]string, error)) (domain.Bug, error) {
+func executeAtomicBugUpdate(before *domain.Bug, updateSQL string, queryRows func(string) ([]map[string]string, error), assignmentGrant ...string) (domain.Bug, error) {
 	bugID := before.ID
-	rows, err := queryRows(buildAtomicBugUpdateSQL(bugID, updateSQL))
+	rows, err := queryRows(buildAtomicBugUpdateSQL(bugID, updateSQL, assignmentGrant...))
 	if err != nil {
 		return domain.Bug{}, normalizeMySQLError(err)
 	}
@@ -2452,6 +2496,9 @@ func executeAtomicBugUpdate(before *domain.Bug, updateSQL string, queryRows func
 	}
 	if len(rows) != 2 {
 		return domain.Bug{}, ErrInvalidState
+	}
+	if len(assignmentGrant) > 0 && assignmentGrant[0] != "" && rows[0]["assignment_allowed"] != "1" {
+		return domain.Bug{}, ErrUnauthorized
 	}
 	*before = bugFromRow(rows[1])
 	return bugFromRow(rows[0]), nil
@@ -2603,6 +2650,9 @@ func (store *MySQLCLIStore) CreateBug(input CreateBugInput, actor domain.User) (
 		}
 	}
 	guards := make([]string, 0, 4+len(platforms))
+	if input.AssigneeID != 0 {
+		guards = append(guards, assignmentGrantSQL(input.ProjectID, actor.ID, "bug", true))
+	}
 	for _, field := range []struct{ key, value, column string }{{"severity", severity, "severity"}, {"priority", priority, "priority"}, {"status", status, "status"}} {
 		if field.key == "status" && group.ID > 0 {
 			continue
@@ -2683,18 +2733,19 @@ func buildDeleteBugSQL(bugID int64, actor domain.User) string {
 		"SET @delete_bug_updated_at = NULL",
 		fmt.Sprintf("SELECT id, project_id, assignee_id, title, updated_by, updated_at INTO @delete_bug_id, @delete_bug_project_id, @delete_bug_assignee_id, @delete_bug_title, @delete_bug_updated_by, @delete_bug_updated_at FROM bugs WHERE id = %d AND deleted_at IS NULL FOR UPDATE", bugID),
 		"SET @delete_bug_entity_exists = IF(@delete_bug_id IS NULL, 0, 1)",
+		"SET @delete_bug_member_role = NULL",
 	}
 	if domain.IsCompanyAdmin(actor.CompanyRole) {
 		parts = append(parts, "SET @delete_bug_permission_ok = @delete_bug_entity_exists")
 	} else {
 		parts = append(parts,
-			"SET @delete_bug_member_role = NULL",
 			fmt.Sprintf("SELECT role INTO @delete_bug_member_role FROM project_members WHERE project_id = @delete_bug_project_id AND user_id = %d AND @delete_bug_entity_exists = 1 FOR UPDATE", actor.ID),
 			fmt.Sprintf("SET @delete_bug_permission_ok = IF(@delete_bug_entity_exists = 1 AND (COALESCE(@delete_bug_assignee_id = %d, 0) = 1 OR @delete_bug_member_role = 'owner'), 1, 0)", actor.ID),
 		)
 	}
-	parts = append(parts, fmt.Sprintf("SET @delete_bug_permission_ok = @delete_bug_permission_ok AND %s", projectGrantSQL("@delete_bug_project_id", sqlString(actor.CompanyRole), "@delete_bug_member_role", "policy:bug-delete", "TRUE")))
+	parts = append(parts, lockedDeleteGrantsSQL(actor.ID, "@delete_bug_project_id", "@delete_bug_member_role", "policy:bug-delete")...)
 	parts = append(parts,
+		"SET @delete_bug_permission_ok = @delete_bug_permission_ok AND @delete_grant_ok",
 		fmt.Sprintf("UPDATE bugs SET deleted_at = NOW(), updated_by = %d, updated_at = NOW() WHERE id = @delete_bug_id AND @delete_bug_permission_ok = 1 AND deleted_at IS NULL", actor.ID),
 		"SET @delete_bug_affected = ROW_COUNT()",
 		fmt.Sprintf("INSERT INTO activity_logs (project_id, actor_id, target_type, target_id, action, old_value, new_value) SELECT @delete_bug_project_id, %d, 'bug', @delete_bug_id, 'deleted', @delete_bug_title, '' WHERE @delete_bug_affected = 1", actor.ID),
@@ -2768,10 +2819,15 @@ func (store *MySQLCLIStore) UpdateBug(bugID int64, input UpdateBugInput, actor d
 	if !ok {
 		return domain.Bug{}, ErrNotFound
 	}
-	if input.DueDate != nil && *input.DueDate != bug.DueDate && !store.canEditWorkItemDates(actor, bug.ProjectID, bug.CreatedBy, bug.AssigneeID) {
-		return domain.Bug{}, ErrUnauthorized
+	grants, err := store.ProjectPermissions(actor, bug.ProjectID)
+	if err != nil {
+		return domain.Bug{}, err
 	}
-	if !store.HasProjectPermission(actor, bug.ProjectID, "field:update") {
+	input.KeepAssignee = input.KeepAssignee || input.AssigneeID == bug.AssigneeID
+	input.StartDate, input.DueDate = changedWorkItemDates(bug.StartDate, bug.DueDate, input.StartDate, input.DueDate)
+	datesChanged := input.StartDate != nil || input.DueDate != nil
+	if !grants["field:update"] || (!input.KeepAssignee && !grants["bug:assign"]) ||
+		(datesChanged && !store.canEditWorkItemDates(actor, grants, bug.ProjectID, bug.CreatedBy, bug.AssigneeID)) {
 		return domain.Bug{}, ErrUnauthorized
 	}
 	fieldConfigurations, err := store.ListProjectFieldConfigurations(bug.ProjectID, actor)
@@ -2795,7 +2851,7 @@ func (store *MySQLCLIStore) UpdateBug(bugID int64, input UpdateBugInput, actor d
 			return domain.Bug{}, err
 		}
 	}
-	if input.AssigneeID != 0 && !store.canAssignProjectUser(bug.ProjectID, input.AssigneeID) {
+	if !input.KeepAssignee && input.AssigneeID != 0 && !store.canAssignProjectUser(bug.ProjectID, input.AssigneeID) {
 		return domain.Bug{}, ErrUnauthorized
 	}
 	startDate, dueDate, err := normalizeBugUpdateDates(bug, input)
@@ -2846,7 +2902,8 @@ func (store *MySQLCLIStore) UpdateBug(bugID int64, input UpdateBugInput, actor d
 		}
 		guards = append(guards, guard)
 	}
-	if bug.BugListID == 0 && bug.Status == domain.BugStatusNew && input.AssigneeID != 0 && input.AssigneeID != bug.AssigneeID {
+	patchGrant := workItemPatchGrantSQL(bug.ProjectID, actor.ID, "bug", !input.KeepAssignee, datesChanged)
+	if !input.KeepAssignee && bug.BugListID == 0 && bug.Status == domain.BugStatusNew && input.AssigneeID != 0 {
 		if err := validateConfiguredBugStatusChange(fieldConfigurations, bug.Status, domain.BugStatusAssigned); err != nil {
 			return domain.Bug{}, err
 		}
@@ -2866,18 +2923,16 @@ func (store *MySQLCLIStore) UpdateBug(bugID int64, input UpdateBugInput, actor d
 		return domain.Bug{}, err
 	}
 	updateSQL += " AND " + strings.Join(guards, " AND ")
-	updated, err := executeAtomicBugUpdate(&bug, updateSQL, store.queryRows)
+	updated, err := executeAtomicBugUpdate(&bug, updateSQL, store.queryRows, patchGrant)
 	if err != nil {
 		return domain.Bug{}, err
 	}
-	if updated.Title != title || updated.Severity != severity || updated.Priority != priority || updated.Type != bugType || !reflect.DeepEqual(updated.Platforms, platforms) {
+	if updated.Title != title || updated.Severity != severity || updated.Priority != priority || updated.Type != bugType || !reflect.DeepEqual(updated.Platforms, platforms) || (!input.KeepAssignee && updated.AssigneeID != input.AssigneeID) {
 		return domain.Bug{}, ErrInvalidState
 	}
 	appendBugFieldActivity(bug, updated, actor, store.appendActivity)
-	if bug.AssigneeID != input.AssigneeID {
-		if input.AssigneeID != 0 {
-			store.appendNotification(input.AssigneeID, "缺陷指派", "你被指派缺陷："+title, "bug", bug.ID, actor.ID)
-		}
+	if bug.AssigneeID != updated.AssigneeID && updated.AssigneeID != 0 {
+		store.appendNotification(updated.AssigneeID, "缺陷指派", "你被指派缺陷："+title, "bug", bug.ID, actor.ID)
 	}
 	return updated, nil
 }
@@ -2887,18 +2942,39 @@ func (store *MySQLCLIStore) UpdateBugStatus(bugID int64, status string, actor do
 }
 
 func (store *MySQLCLIStore) UpdateBugStatusAndAssignee(bugID int64, status string, assigneeID *int64, actor domain.User) (domain.Bug, error) {
+	return store.updateBugStatusAndAssignee(bugID, status, assigneeID, actor, nil)
+}
+
+func (store *MySQLCLIStore) MoveBugToGroup(bugID int64, move ListStatusMove, assigneeID *int64, actor domain.User) (domain.Bug, error) {
+	return store.updateBugStatusAndAssignee(bugID, move.targetKey(), assigneeID, actor, &move)
+}
+
+func (store *MySQLCLIStore) updateBugStatusAndAssignee(bugID int64, status string, assigneeID *int64, actor domain.User, move *ListStatusMove) (domain.Bug, error) {
 	status = strings.TrimSpace(status)
 	bug, ok := store.BugByID(bugID)
 	if !ok {
 		return domain.Bug{}, ErrNotFound
 	}
-	if !store.HasProjectPermission(actor, bug.ProjectID, "field:update") {
+	grants, err := store.ProjectPermissions(actor, bug.ProjectID)
+	if err != nil {
+		return domain.Bug{}, err
+	}
+	if !grants["field:update"] {
 		return domain.Bug{}, ErrUnauthorized
 	}
-	if assigneeID != nil && (!store.HasProjectPermission(actor, bug.ProjectID, "bug:assign") || (*assigneeID != 0 && !store.canAssignProjectUser(bug.ProjectID, *assigneeID))) {
+	if assigneeID != nil && (!grants["bug:assign"] || (*assigneeID != 0 && !store.canAssignProjectUser(bug.ProjectID, *assigneeID))) {
 		return domain.Bug{}, ErrUnauthorized
 	}
-	updated, err := store.applyBugStatus(&bug, status, assigneeID, actor)
+	var updated domain.Bug
+	if move != nil {
+		if !move.matches(bug.ProjectID, bug.BugListID, bug.BugGroupID, bug.Status) {
+			return domain.Bug{}, ErrInvalidState
+		}
+		group := domain.BugGroup{ID: move.ToGroupID, ProjectID: bug.ProjectID, BugListID: move.ToListID, Name: move.ToName}
+		updated, err = store.writeBugGroupTransition(&bug, group, assigneeID, actor, move)
+	} else {
+		updated, err = store.applyBugStatus(&bug, status, assigneeID, actor)
+	}
 	if err == nil && assigneeID != nil && bug.AssigneeID != *assigneeID {
 		store.appendActivity(bug.ProjectID, actor.ID, "bug", bug.ID, "assignee_changed", formatID(bug.AssigneeID), formatID(*assigneeID))
 		if *assigneeID != 0 {
@@ -2909,9 +2985,13 @@ func (store *MySQLCLIStore) UpdateBugStatusAndAssignee(bugID int64, status strin
 }
 
 func (store *MySQLCLIStore) applyBugStatus(bug *domain.Bug, status string, assigneeID *int64, actor domain.User) (domain.Bug, error) {
+	assignmentGrant := ""
+	if assigneeID != nil {
+		assignmentGrant = assignmentGrantSQL(bug.ProjectID, actor.ID, "bug", false)
+	}
 	if status == "" && assigneeID != nil {
 		query := fmt.Sprintf("UPDATE bugs SET assignee_id = %d, updated_by = %d WHERE id = %d AND deleted_at IS NULL", *assigneeID, actor.ID, bug.ID)
-		return executeAtomicBugUpdate(bug, query, store.queryRows)
+		return executeAtomicBugUpdate(bug, query, store.queryRows, assignmentGrant)
 	}
 	if bug.BugListID > 0 {
 		return store.updateBugGroupStatus(bug, status, assigneeID, actor)
@@ -2942,7 +3022,7 @@ func (store *MySQLCLIStore) applyBugStatus(bug *domain.Bug, status string, assig
 		timestampClause += ", verified_at = NULL, closed_at = NULL"
 	}
 	updateSQL := fmt.Sprintf("UPDATE bugs SET status = %s, updated_by = %d%s%s WHERE id = %d AND deleted_at IS NULL AND %s", sqlString(status), actor.ID, timestampClause, bugAssigneeClause(assigneeID), bug.ID, guard)
-	updated, err := executeAtomicBugUpdate(bug, updateSQL, store.queryRows)
+	updated, err := executeAtomicBugUpdate(bug, updateSQL, store.queryRows, assignmentGrant)
 	if err != nil {
 		return domain.Bug{}, err
 	}
@@ -2961,7 +3041,11 @@ func (store *MySQLCLIStore) UpdateBugAssignee(bugID int64, assigneeID int64, act
 	if !ok {
 		return domain.Bug{}, ErrNotFound
 	}
-	if !store.HasProjectPermission(actor, bug.ProjectID, "field:update") {
+	grants, err := store.ProjectPermissions(actor, bug.ProjectID)
+	if err != nil {
+		return domain.Bug{}, err
+	}
+	if !grants["field:update"] || !grants["bug:assign"] {
 		return domain.Bug{}, ErrUnauthorized
 	}
 	if assigneeID != 0 && !store.canAssignProjectUser(bug.ProjectID, assigneeID) {
@@ -2986,7 +3070,7 @@ func (store *MySQLCLIStore) UpdateBugAssignee(bugID int64, assigneeID int64, act
 		statusGuard = " AND " + guard
 	}
 	updateSQL := fmt.Sprintf("UPDATE bugs SET assignee_id = %d, updated_by = %d%s WHERE id = %d AND deleted_at IS NULL%s", assigneeID, actor.ID, statusClause, bugID, statusGuard)
-	updated, err := executeAtomicBugUpdate(&bug, updateSQL, store.queryRows)
+	updated, err := executeAtomicBugUpdate(&bug, updateSQL, store.queryRows, assignmentGrantSQL(bug.ProjectID, actor.ID, "bug", false))
 	if err != nil {
 		return domain.Bug{}, err
 	}
@@ -3003,7 +3087,15 @@ func (store *MySQLCLIStore) UpdateBugAssignee(bugID int64, assigneeID int64, act
 }
 
 func (store *MySQLCLIStore) ListTestCases(projectID int64) []domain.TestCase {
-	rows, err := store.queryRows(fmt.Sprintf("SELECT %s FROM test_cases WHERE project_id = %d AND deleted_at IS NULL ORDER BY id", testCaseProjection(""), projectID))
+	return store.listProjectCases(projectID, "")
+}
+
+func (store *MySQLCLIStore) ListVisibleTestCases(projectID, userID int64) []domain.TestCase {
+	return store.listProjectCases(projectID, " AND "+testCaseVisibleSQL("", userID))
+}
+
+func (store *MySQLCLIStore) listProjectCases(projectID int64, visibility string) []domain.TestCase {
+	rows, err := store.queryRows(fmt.Sprintf("SELECT %s FROM test_cases WHERE project_id = %d AND deleted_at IS NULL%s ORDER BY id", testCaseProjection(""), projectID, visibility))
 	if err != nil {
 		return nil
 	}
@@ -3055,31 +3147,35 @@ func (store *MySQLCLIStore) CreateTestCase(input CreateTestCaseInput, actor doma
 		}
 		normalizedSteps = append(normalizedSteps, normalizedStep{order: order, action: action, expected: expected})
 	}
-	id, err := store.execInsert(fmt.Sprintf(
-		"INSERT INTO test_cases (project_id, module_id, import_feature, import_module, version_id, source_task_id, title, precondition, priority, case_type, remark, status, source, ai_job_id, assignee_id, created_by, updated_by) VALUES (%d, %d, %s, %s, %d, %d, %s, %s, %s, %s, %s, 'draft', %s, %d, %d, %d, %d); SELECT LAST_INSERT_ID() AS id;",
-		input.ProjectID, input.ModuleID, sqlString(input.ImportFeature), sqlString(input.ImportModule), input.VersionID, input.SourceTaskID, sqlString(title), sqlString(input.Precondition), sqlString(priority), sqlString(caseType), sqlStringPointer(input.Remark), sqlString(source), input.AIJobID, input.AssigneeID, actor.ID, actor.ID,
-	))
-	if err != nil {
-		return domain.TestCase{}, nil, err
-	}
 	stepValues := make([]string, 0, len(normalizedSteps))
 	for _, step := range normalizedSteps {
-		stepValues = append(stepValues, fmt.Sprintf("(%d, %d, %s, %s)", id, step.order, sqlString(step.action), sqlString(step.expected)))
+		stepValues = append(stepValues, fmt.Sprintf("(@new_case_id, %d, %s, %s)", step.order, sqlString(step.action), sqlString(step.expected)))
 	}
-	if err := store.execOnly(
-		"INSERT INTO test_case_steps (test_case_id, step_order, action, expected_result) VALUES " + strings.Join(stepValues, ","),
-	); err != nil {
-		return domain.TestCase{}, nil, err
+	sql := fmt.Sprintf(
+		"START TRANSACTION;\n"+
+			"INSERT INTO test_cases (project_id, module_id, import_feature, import_module, version_id, source_task_id, title, precondition, priority, case_type, remark, status, source, ai_job_id, assignee_id, created_by, updated_by) VALUES (%d, %d, %s, %s, %d, %d, %s, %s, %s, %s, %s, 'draft', %s, %d, %d, %d, %d);\n"+
+			"SET @new_case_id = LAST_INSERT_ID();\n"+
+			"INSERT INTO test_case_steps (test_case_id, step_order, action, expected_result) VALUES %s;\n"+
+			"INSERT INTO activity_logs (project_id, actor_id, target_type, target_id, action, old_value, new_value) VALUES (%d, %d, 'test_case', @new_case_id, 'created', '', %s);\n"+
+			"SELECT %s, s.id AS step_id, s.step_order, s.action, s.expected_result, s.created_at AS step_created_at, s.updated_at AS step_updated_at FROM test_cases t JOIN test_case_steps s ON s.test_case_id = t.id WHERE t.id = @new_case_id ORDER BY s.step_order, s.id;\n"+
+			"COMMIT;",
+		input.ProjectID, input.ModuleID, sqlString(input.ImportFeature), sqlString(input.ImportModule), input.VersionID, input.SourceTaskID, sqlString(title), sqlString(input.Precondition), sqlString(priority), sqlString(caseType), sqlStringPointer(input.Remark), sqlString(source), input.AIJobID, input.AssigneeID, actor.ID, actor.ID,
+		strings.Join(stepValues, ","),
+		input.ProjectID, actor.ID, sqlString(title),
+		testCaseProjection("t."),
+	)
+	rows, err := store.queryRows(sql)
+	if err != nil {
+		return domain.TestCase{}, nil, normalizeMySQLError(err)
 	}
-	store.appendActivity(input.ProjectID, actor.ID, "test_case", id, "created", "", title)
-	if input.AssigneeID != 0 {
-		store.appendNotification(input.AssigneeID, "用例指派", "你被分配测试用例："+title, "test_case", id, actor.ID)
-	}
-	testCase, ok := store.TestCaseByID(id)
-	if !ok {
+	cases, steps := testCaseBatchFromRows(rows, 1)
+	if len(cases) != 1 {
 		return domain.TestCase{}, nil, ErrNotFound
 	}
-	return testCase, store.ListTestCaseSteps(id), nil
+	if input.AssigneeID != 0 {
+		store.appendNotification(input.AssigneeID, "用例指派", "你被分配测试用例："+title, "test_case", cases[0].ID, actor.ID)
+	}
+	return cases[0], steps[0], nil
 }
 
 func (store *MySQLCLIStore) TestCaseByID(id int64) (domain.TestCase, bool) {
@@ -3104,7 +3200,7 @@ func (store *MySQLCLIStore) UpdateTestCase(testCaseID int64, input UpdateTestCas
 		caseType = "functional"
 	}
 	testCase, ok := store.TestCaseByID(testCaseID)
-	if !ok {
+	if !ok || !testCase.VisibleTo(actor.ID) {
 		return domain.TestCase{}, ErrNotFound
 	}
 	if !store.CanManageTestCases(actor, testCase.ProjectID) {
@@ -3112,6 +3208,9 @@ func (store *MySQLCLIStore) UpdateTestCase(testCaseID int64, input UpdateTestCas
 	}
 	if input.AssigneeID != 0 && !store.canAssignProjectUser(testCase.ProjectID, input.AssigneeID) {
 		return domain.TestCase{}, ErrUnauthorized
+	}
+	if testCase.PrivateGeneration() && input.AssigneeID != 0 && input.AssigneeID != actor.ID {
+		return domain.TestCase{}, ErrInvalidState
 	}
 	extra := ""
 	if input.ImportModule != nil {
@@ -3154,7 +3253,7 @@ func (store *MySQLCLIStore) UpdateTestCaseSteps(testCaseID int64, input UpdateTe
 		return nil, errors.New("at least one test step is required")
 	}
 	testCase, ok := store.TestCaseByID(testCaseID)
-	if !ok {
+	if !ok || !testCase.VisibleTo(actor.ID) {
 		return nil, ErrNotFound
 	}
 	if !store.CanManageTestCases(actor, testCase.ProjectID) {
@@ -3192,11 +3291,14 @@ func (store *MySQLCLIStore) ReviewTestCase(testCaseID int64, status string, acto
 		return domain.TestCase{}, errors.New("invalid test case status")
 	}
 	testCase, ok := store.TestCaseByID(testCaseID)
-	if !ok {
+	if !ok || !testCase.VisibleTo(actor.ID) {
 		return domain.TestCase{}, ErrNotFound
 	}
 	if !store.CanManageTestCases(actor, testCase.ProjectID) {
 		return domain.TestCase{}, ErrUnauthorized
+	}
+	if err := validateTestCaseTransition(testCase.Status, status); err != nil {
+		return domain.TestCase{}, err
 	}
 	if err := store.execOnly(fmt.Sprintf("UPDATE test_cases SET status = %s, updated_by = %d WHERE id = %d", sqlString(status), actor.ID, testCaseID)); err != nil {
 		return domain.TestCase{}, err
@@ -3208,7 +3310,7 @@ func (store *MySQLCLIStore) ReviewTestCase(testCaseID int64, status string, acto
 
 func (store *MySQLCLIStore) DeprecateTestCase(testCaseID int64, actor domain.User) (domain.TestCase, error) {
 	testCase, ok := store.TestCaseByID(testCaseID)
-	if !ok {
+	if !ok || !testCase.VisibleTo(actor.ID) {
 		return domain.TestCase{}, ErrNotFound
 	}
 	if testCase.Status == domain.TestCaseStatusInLibrary && !store.HasProjectPermission(actor, testCase.ProjectID, "policy:testcase-delete") {
@@ -3229,7 +3331,7 @@ func (store *MySQLCLIStore) DeprecateTestCase(testCaseID int64, actor domain.Use
 
 func (store *MySQLCLIStore) AssignTestCase(testCaseID int64, assigneeID int64, actor domain.User) (domain.TestCase, error) {
 	testCase, ok := store.TestCaseByID(testCaseID)
-	if !ok {
+	if !ok || !testCase.VisibleTo(actor.ID) {
 		return domain.TestCase{}, ErrNotFound
 	}
 	if !store.HasProjectPermission(actor, testCase.ProjectID, "testcase:assign") {
@@ -3237,6 +3339,9 @@ func (store *MySQLCLIStore) AssignTestCase(testCaseID int64, assigneeID int64, a
 	}
 	if assigneeID != 0 && !store.canAssignProjectUser(testCase.ProjectID, assigneeID) {
 		return domain.TestCase{}, ErrUnauthorized
+	}
+	if testCase.PrivateGeneration() && assigneeID != 0 && assigneeID != actor.ID {
+		return domain.TestCase{}, ErrInvalidState
 	}
 	if testCase.SourceCaseID != 0 {
 		return domain.TestCase{}, ErrInvalidState
@@ -3296,8 +3401,8 @@ func (store *MySQLCLIStore) AIGenerationJobByID(id int64) (domain.AIGenerationJo
 	return aiGenerationJobFromRow(rows[0]), true
 }
 
-func (store *MySQLCLIStore) ListAIGenerationJobs(projectID int64) []domain.AIGenerationJob {
-	rows, err := store.queryRows(fmt.Sprintf("SELECT id, project_id, module_id, version_id, source_type, source_id, prompt_input, status, result_summary, error_message, created_by, started_at, finished_at, created_at, updated_at FROM ai_generation_jobs WHERE project_id = %d ORDER BY id", projectID))
+func (store *MySQLCLIStore) ListAIGenerationJobs(projectID, creatorID int64) []domain.AIGenerationJob {
+	rows, err := store.queryRows(fmt.Sprintf("SELECT id, project_id, module_id, version_id, source_type, source_id, prompt_input, status, result_summary, error_message, created_by, started_at, finished_at, created_at, updated_at FROM ai_generation_jobs WHERE project_id = %d AND created_by = %d ORDER BY id", projectID, creatorID))
 	if err != nil {
 		return nil
 	}
@@ -3400,8 +3505,8 @@ func (store *MySQLCLIStore) UpdateTestRunStatus(testRunID int64, status string, 
 	return updated, nil
 }
 
-func (store *MySQLCLIStore) ListTestRunResults(testRunID int64) []domain.TestRunResult {
-	rows, err := store.queryRows(fmt.Sprintf("SELECT id, test_run_id, test_case_id, executor_id, result, actual_result, bug_id, executed_at, created_at, updated_at FROM test_run_results WHERE test_run_id = %d ORDER BY id", testRunID))
+func (store *MySQLCLIStore) ListTestRunResults(testRunID, viewerID int64) []domain.TestRunResult {
+	rows, err := store.queryRows(fmt.Sprintf("SELECT id, test_run_id, test_case_id, executor_id, result, actual_result, bug_id, executed_at, created_at, updated_at FROM test_run_results rr WHERE test_run_id = %d AND %s ORDER BY id", testRunID, testResultVisibleSQL(viewerID)))
 	if err != nil {
 		return nil
 	}
@@ -3421,7 +3526,7 @@ func (store *MySQLCLIStore) CreateTestRunResult(input CreateTestRunResultInput, 
 		return domain.TestRunResult{}, ErrNotFound
 	}
 	testCase, ok := store.TestCaseByID(input.TestCaseID)
-	if !ok || testCase.ProjectID != run.ProjectID {
+	if !ok || testCase.ProjectID != run.ProjectID || testCase.PrivateGeneration() {
 		return domain.TestRunResult{}, ErrNotFound
 	}
 	if testCase.Status == domain.TestCaseStatusDeprecated {
@@ -3462,6 +3567,9 @@ func (store *MySQLCLIStore) TestRunResultByID(id int64) (domain.TestRunResult, b
 func (store *MySQLCLIStore) UpdateTestRunResult(resultID int64, input UpdateTestRunResultInput, actor domain.User) (domain.TestRunResult, error) {
 	current, ok := store.TestRunResultByID(resultID)
 	if !ok {
+		return domain.TestRunResult{}, ErrNotFound
+	}
+	if item, exists := store.TestCaseByID(current.TestCaseID); !exists || !item.VisibleTo(actor.ID) {
 		return domain.TestRunResult{}, ErrNotFound
 	}
 	run, ok := store.TestRunByID(current.TestRunID)
@@ -3548,7 +3656,7 @@ func (store *MySQLCLIStore) CreateBugFromTestRunResult(resultID int64, input Cre
 		return domain.Bug{}, domain.TestRunResult{}, ErrNotFound
 	}
 	testCase, ok := store.TestCaseByID(current.TestCaseID)
-	if !ok || testCase.ProjectID != run.ProjectID {
+	if !ok || testCase.ProjectID != run.ProjectID || testCase.PrivateGeneration() {
 		return domain.Bug{}, domain.TestRunResult{}, ErrNotFound
 	}
 	if current.Result != domain.TestResultFailed {
@@ -3647,7 +3755,9 @@ func (store *MySQLCLIStore) CreateComment(input CreateCommentInput, actor domain
 	}
 
 	return createCommentWithDependencies(input, actor, createCommentDependencies{
-		targetExists:   store.commentTargetExists,
+		targetExists: func(kind string, id, projectID int64) bool {
+			return store.commentTargetExists(kind, id, projectID, actor.ID)
+		},
 		queryRows:      store.queryRows,
 		appendActivity: store.appendActivity,
 		appendMentions: store.appendMentionNotifications,
@@ -3698,7 +3808,7 @@ func (store *MySQLCLIStore) CreateAttachment(input CreateAttachmentInput, actor 
 	if input.TargetType != "document" && !validCommentTarget(input.TargetType) {
 		return domain.Attachment{}, errors.New("invalid attachment target type")
 	}
-	if !store.commentTargetExists(input.TargetType, input.TargetID, input.ProjectID) {
+	if !store.commentTargetExists(input.TargetType, input.TargetID, input.ProjectID, actor.ID) {
 		return domain.Attachment{}, ErrNotFound
 	}
 	id, err := store.execInsert(buildCreateAttachmentSQL(input, actor))
@@ -4088,49 +4198,12 @@ func readVisibleActivityLogs(projectID, userID int64, order string, query func(s
 }
 
 func (store *MySQLCLIStore) ProjectStats(projectID int64) domain.ProjectStats {
-	stats := newProjectStats(projectID)
-	for _, task := range store.ListTasks(projectID) {
-		stats.TasksTotal++
-		stats.TaskStatusDistribution[task.Status]++
-		stats.TaskReportStatuses[reportStatusKey(task.TaskListID, task.TaskGroupID, task.Status)]++
-		if task.Status == domain.TaskStatusDone || task.Status == domain.TaskStatusClosed {
-			stats.TasksDone++
-		} else {
-			stats.TasksActive++
-		}
-	}
-	for _, bug := range store.ListBugs(projectID) {
-		stats.BugsTotal++
-		stats.BugStatusDistribution[bug.Status]++
-		stats.BugReportStatuses[reportStatusKey(bug.BugListID, bug.BugGroupID, bug.Status)]++
-		stats.BugSeverityDistribution[bug.Severity]++
-		if bug.Status == domain.BugStatusClosed {
-			stats.BugsClosed++
-		} else {
-			stats.BugsOpen++
-		}
-		if bug.Severity == domain.BugSeverityBlocker || bug.Severity == domain.BugSeverityCritical {
-			stats.CriticalBugs++
-		}
-	}
-	for _, testCase := range store.ListTestCases(projectID) {
-		countReportTestCase(&stats, testCase)
-	}
-	for _, run := range store.ListTestRuns(projectID) {
-		stats.TestRunsTotal++
-		for _, result := range store.ListTestRunResults(run.ID) {
-			countExecutionResult(&stats, result.Result)
-		}
-	}
-	rows, err := store.queryRows(fmt.Sprintf("SELECT COALESCE(SUM(minutes), 0) AS minutes FROM task_work_logs WHERE project_id = %d", projectID))
-	if err == nil && len(rows) > 0 {
-		stats.WorkLogMinutesTotal = int(toInt64(rows[0]["minutes"]))
-	}
+	stats, _ := readProjectStats(projectID, store.queryRows)
 	return stats
 }
 
 func (store *MySQLCLIStore) ListNotifications(receiverID int64) []domain.Notification {
-	rows, err := store.queryRows(fmt.Sprintf("SELECT n.id,n.actor_id,n.receiver_id,n.title,n.content,n.target_type,n.target_id,n.read_at,n.created_at FROM notifications n WHERE n.receiver_id=%d AND %s ORDER BY n.id DESC", receiverID, visibleNotificationSQL()))
+	rows, err := store.queryRows(fmt.Sprintf("SELECT n.id,n.actor_id,n.receiver_id,n.title,n.content,n.target_type,n.target_id,n.read_at,n.created_at FROM notifications n WHERE n.receiver_id=%d AND %s ORDER BY n.id DESC", receiverID, visibleNotificationSQL(receiverID)))
 	if err != nil {
 		return nil
 	}
@@ -4142,7 +4215,7 @@ func (store *MySQLCLIStore) ListNotifications(receiverID int64) []domain.Notific
 }
 
 func (store *MySQLCLIStore) MarkNotificationRead(notificationID int64, receiverID int64) (domain.Notification, error) {
-	query := fmt.Sprintf("SELECT n.id,n.actor_id,n.receiver_id,n.title,n.content,n.target_type,n.target_id,n.read_at,n.created_at FROM notifications n WHERE n.id=%d AND %s LIMIT 1", notificationID, visibleNotificationSQL())
+	query := fmt.Sprintf("SELECT n.id,n.actor_id,n.receiver_id,n.title,n.content,n.target_type,n.target_id,n.read_at,n.created_at FROM notifications n WHERE n.id=%d AND %s LIMIT 1", notificationID, visibleNotificationSQL(receiverID))
 	rows, err := store.queryRows(query)
 	if err != nil || len(rows) == 0 {
 		return domain.Notification{}, ErrNotFound
@@ -4164,7 +4237,7 @@ func (store *MySQLCLIStore) MarkNotificationRead(notificationID int64, receiverI
 }
 
 func (store *MySQLCLIStore) MarkAllNotificationsRead(receiverID int64) []domain.Notification {
-	_ = store.execOnly(fmt.Sprintf("UPDATE notifications SET read_at = NOW() WHERE receiver_id = %d AND read_at IS NULL", receiverID))
+	_ = store.execOnly(fmt.Sprintf("UPDATE notifications n SET read_at = NOW() WHERE n.receiver_id = %d AND n.read_at IS NULL AND %s", receiverID, visibleNotificationSQL(receiverID)))
 	return store.ListNotifications(receiverID)
 }
 
@@ -4235,7 +4308,7 @@ func (store *MySQLCLIStore) canUpdateWorkItem(user domain.User, projectID int64,
 	return store.CanManageProject(user, projectID) || assigneeID == user.ID
 }
 
-func (store *MySQLCLIStore) commentTargetExists(targetType string, targetID int64, projectID int64) bool {
+func (store *MySQLCLIStore) commentTargetExists(targetType string, targetID, projectID, userID int64) bool {
 	switch targetType {
 	case "document":
 		_, ok := store.ProjectByID(projectID)
@@ -4248,10 +4321,13 @@ func (store *MySQLCLIStore) commentTargetExists(targetType string, targetID int6
 		return ok && bug.ProjectID == projectID
 	case "test_case":
 		testCase, ok := store.TestCaseByID(targetID)
-		return ok && testCase.ProjectID == projectID
+		return ok && testCase.ProjectID == projectID && testCase.VisibleTo(userID)
 	case "test_run_result":
 		result, ok := store.TestRunResultByID(targetID)
 		if !ok {
+			return false
+		}
+		if testCase, ok := store.TestCaseByID(result.TestCaseID); !ok || !testCase.VisibleTo(userID) {
 			return false
 		}
 		run, ok := store.TestRunByID(result.TestRunID)
@@ -4782,10 +4858,37 @@ func reminderCancelStatements(entityType string, entityID int64) []string {
 }
 
 func softDeleteTaskWithRemindersSQL(taskID, actorID int64) string {
-	parts := []string{"START TRANSACTION", "SET @task_delete_lock = NULL", fmt.Sprintf("SELECT id INTO @task_delete_lock FROM tasks WHERE id = %d AND deleted_at IS NULL FOR UPDATE", taskID), fmt.Sprintf("UPDATE tasks SET deleted_at = NOW(), updated_by = %d, updated_at = NOW() WHERE id = %d AND deleted_at IS NULL", actorID, taskID), "SET @task_affected = ROW_COUNT()"}
-	parts = append(parts, reminderCancelStatements("task", taskID)...)
-	parts = append(parts, "SELECT @task_affected AS affected", "COMMIT")
+	parts := []string{
+		"START TRANSACTION",
+		"SET @task_delete_lock = NULL, @delete_task_project_id = NULL, @delete_task_assignee_id = NULL, @delete_task_title = NULL, @delete_task_member_role = NULL",
+		fmt.Sprintf("SELECT id, project_id, assignee_id, title INTO @task_delete_lock, @delete_task_project_id, @delete_task_assignee_id, @delete_task_title FROM tasks WHERE id = %d AND deleted_at IS NULL FOR UPDATE", taskID),
+		fmt.Sprintf("SELECT role INTO @delete_task_member_role FROM project_members WHERE project_id = @delete_task_project_id AND user_id = %d FOR UPDATE", actorID),
+	}
+	parts = append(parts, lockedDeleteGrantsSQL(actorID, "@delete_task_project_id", "@delete_task_member_role", "task:update")...)
+	parts = append(parts,
+		fmt.Sprintf("SET @delete_task_permission_ok = IF(@task_delete_lock IS NOT NULL AND @delete_grant_ok AND (@delete_company_role IN ('admin','super_admin') OR @delete_task_member_role = 'owner' OR @delete_task_assignee_id = %d), 1, 0)", actorID),
+		fmt.Sprintf("UPDATE tasks SET deleted_at = NOW(), updated_by = %d, updated_at = NOW() WHERE id = @task_delete_lock AND @delete_task_permission_ok = 1 AND deleted_at IS NULL", actorID),
+		"SET @task_affected = ROW_COUNT()",
+	)
+	parts = append(parts, guardedTaskReminderCancellationSQL(taskID, "@task_affected")...)
+	parts = append(parts,
+		fmt.Sprintf("INSERT INTO activity_logs (project_id, actor_id, target_type, target_id, action, old_value, new_value) SELECT @delete_task_project_id, %d, 'task', @task_delete_lock, 'deleted', @delete_task_title, '' WHERE @task_affected = 1", actorID),
+		"SELECT @task_affected AS affected, (@task_delete_lock IS NOT NULL) AS entity_exists, @delete_task_permission_ok AS permission_ok",
+		"COMMIT",
+	)
 	return strings.Join(parts, ";\n") + ";"
+}
+
+func guardedTaskReminderCancellationSQL(taskID int64, affected string) []string {
+	parts := reminderCancelStatements("task", taskID)
+	for i, statement := range parts {
+		base, locked := strings.CutSuffix(statement, " FOR UPDATE")
+		parts[i] = base + " AND " + affected + " = 1"
+		if locked {
+			parts[i] += " FOR UPDATE"
+		}
+	}
+	return parts
 }
 
 func updateTaskStatusWithRemindersSQL(taskID int64, status string, actorID int64) string {
@@ -4804,14 +4907,7 @@ func updateTaskStatusWithRemindersGuardSQL(taskID int64, status string, actorID 
 		"SET @task_status_affected = ROW_COUNT()", desktopEventsSQL(taskID),
 	}
 	if dateReminderTaskComplete(domain.Task{Status: status}) {
-		for _, statement := range reminderCancelStatements("task", taskID) {
-			if strings.HasSuffix(statement, " FOR UPDATE") {
-				statement = strings.TrimSuffix(statement, " FOR UPDATE") + " AND @task_status_affected = 1 FOR UPDATE"
-			} else {
-				statement += " AND @task_status_affected = 1"
-			}
-			parts = append(parts, statement)
-		}
+		parts = append(parts, guardedTaskReminderCancellationSQL(taskID, "@task_status_affected")...)
 	}
 	parts = append(parts, "SELECT @task_status_affected AS affected,@desktop_previous_status AS old_status", "COMMIT")
 	return strings.Join(parts, ";\n") + ";"
@@ -4939,14 +5035,13 @@ func buildDateSettingUpsertSQL(setting domain.DateSetting, expectedVersion int64
 		siblingLock = strings.ReplaceAll(siblingLock, "entity_type = 'task'", "entity_type = 'bug'")
 	}
 	permissionSQL := "SET @date_permission_ok = 1"
-	if !domain.IsCompanyAdmin(actor.CompanyRole) {
+	if (setting.EntityType == "task" || setting.EntityType == "bug") && (setting.FieldKey == "start_date" || setting.FieldKey == "due_date") {
+		permissionSQL = "SET @date_permission_ok = " + deadlineGrantSQL(actor.ID, "@date_project_id", "@date_entity_creator_id", "@date_entity_user_id")
+	} else if !domain.IsCompanyAdmin(actor.CompanyRole) {
 		permissionCheck := "@date_role = 'owner'"
 		switch setting.EntityType {
 		case "task", "bug":
 			permissionCheck = fmt.Sprintf("((@date_entity_user_id = %d AND @date_role IS NOT NULL) OR @date_role = 'owner')", actor.ID)
-			if setting.FieldKey == "start_date" || setting.FieldKey == "due_date" {
-				permissionCheck = fmt.Sprintf("(((@date_entity_user_id = %d OR @date_entity_creator_id = %d) AND @date_role IS NOT NULL) OR @date_role = 'owner')", actor.ID, actor.ID)
-			}
 		case "worklog":
 			permissionCheck = fmt.Sprintf("(@date_entity_user_id = %d AND @date_role IS NOT NULL)", actor.ID)
 		}

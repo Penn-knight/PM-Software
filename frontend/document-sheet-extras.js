@@ -1,5 +1,5 @@
 import { address, position } from './document-sheet-address.js?v=1';
-import { openMacPrompt } from './mac-dialog.js?v=2';
+import { openMacPrompt } from './mac-dialog.js?v=4';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const SPARKLINE_COLORS = [

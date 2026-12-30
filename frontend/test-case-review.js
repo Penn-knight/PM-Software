@@ -1,5 +1,5 @@
 import { bindCaseSelection } from './table-selection.js?v=2';
-import { paginateCaseItems } from './work-item-pagination.js?v=6';
+import { paginateCaseItems } from './work-item-pagination.js?v=8';
 
 export function caseRemark(item) {
   if (item.remark != null) return item.remark;
@@ -143,6 +143,12 @@ export function renderCaseReview(options) {
   bindCaseSelection(table, JSON.stringify([scope, group]), {
     allIds: items.map(item => Number(item.id)),
     summaryEl: document.getElementById('reviewSelectionSummary'),
+    onChange: payload => {
+      table?.querySelectorAll('[data-case-select]').forEach(input => {
+        input.closest('tr')?.classList.toggle('is-bulk-selected', input.checked);
+      });
+      options.onSelectionChange?.(payload);
+    },
   });
   const targetID = revealID || focusedID;
   if (targetID) {

@@ -56,6 +56,16 @@ func TestBugCSVImportExportRoundTrip(t *testing.T) {
 	}
 }
 
+func TestBugCSVSeverityLabels(t *testing.T) {
+	server := app.NewTestServer()
+	token := login(t, server, "alice", "alice123")
+	csv := "缺陷名称,严重程度\n新版缺陷,致命\n历史缺陷,阻塞\n"
+	response := multipartRequest(t, server, "/api/v1/projects/1/bugs/import.csv", "bugs.csv", "text/csv", csv, token)
+	if response.Code != http.StatusOK || strings.Count(response.Body.String(), `"severity":"blocker"`) != 2 {
+		t.Fatalf("expected both labels to import as blocker: %d %s", response.Code, response.Body.String())
+	}
+}
+
 func TestBugCSVImportValidationAndPermissions(t *testing.T) {
 	server := app.NewTestServer()
 	token := login(t, server, "alice", "alice123")

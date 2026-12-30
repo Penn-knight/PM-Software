@@ -32,16 +32,17 @@ function timestampParts(value) {
 
   const text = value.trim();
   const timestampMatch = text.match(
-    /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})(?::\d{2}(?:\.\d+)?)?(Z|[+-]\d{2}:\d{2})?$/,
+    /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})(?::(\d{2})(?:\.\d+)?)?(Z|[+-]\d{2}:\d{2})?$/,
   );
   if (!timestampMatch) return { date: text, time: "" };
 
-  const [, date, time, offset = ""] = timestampMatch;
+  const [, date, minutes, seconds, offset = ""] = timestampMatch;
+  const suffix = seconds && seconds !== "00" ? `:${seconds}` : "";
+  const time = minutes + suffix;
   if (!validDate(date) || !validTime(time)) return { date: text, time: "" };
 
   // A timestamp with seconds must be RFC3339 and therefore carry an offset.
-  const hasSeconds = text.length > `${date}T${time}`.length && offset === "";
-  if (hasSeconds) return { date: text, time: "" };
+  if (seconds && !offset) return { date: text, time: "" };
 
   // Values persisted by the date-settings API already use +08:00. Convert any
   // other explicit offset before presenting it as Shanghai-local form fields.
@@ -60,7 +61,7 @@ function timestampParts(value) {
       const byType = Object.fromEntries(parts.map((part) => [part.type, part.value]));
       return {
         date: `${byType.year}-${byType.month}-${byType.day}`,
-        time: `${byType.hour}:${byType.minute}`,
+        time: `${byType.hour}:${byType.minute}${suffix}`,
       };
     }
     return { date: text, time: "" };
@@ -249,6 +250,26 @@ function element(doc, tagName, className = "", text = "") {
   return node;
 }
 
+function navChevronIcon(doc, direction) {
+  if (typeof doc?.createElementNS !== "function") return null;
+  const svgNS = "http://www.w3.org/2000/svg";
+  const svg = doc.createElementNS(svgNS, "svg");
+  svg.setAttribute("class", "global-date-panel-nav-icon");
+  svg.setAttribute("viewBox", "0 0 16 16");
+  svg.setAttribute("width", "14");
+  svg.setAttribute("height", "14");
+  svg.setAttribute("fill", "none");
+  svg.setAttribute("stroke", "currentColor");
+  svg.setAttribute("stroke-width", "1.65");
+  svg.setAttribute("stroke-linecap", "round");
+  svg.setAttribute("stroke-linejoin", "round");
+  svg.setAttribute("aria-hidden", "true");
+  const path = doc.createElementNS(svgNS, "path");
+  path.setAttribute("d", direction === "prev" ? "M10.25 3.75 5.75 8l4.5 4.25" : "M5.75 3.75 10.25 8l-4.5 4.25");
+  svg.appendChild(path);
+  return svg;
+}
+
 function monthFromDraft(draft, today, primaryDateField) {
   const selectedDate = primaryDateField ? draft[primaryDateField] : (draft.startDate || draft.endDate);
   const source = selectedDate || today || dateText(
@@ -261,6 +282,24 @@ function monthFromDraft(draft, today, primaryDateField) {
 function moveMonth(view, offset) {
   const value = new Date(Date.UTC(view.year, view.month - 1 + offset, 1));
   return { year: value.getUTCFullYear(), month: value.getUTCMonth() + 1 };
+}
+
+// A blank click dismisses only the picker. Its pointerdown can finish saving
+// before click reaches a parent that autosubmits a draft or closes a drawer.
+function consumeOutsideBlankClick(event, win) {
+  if (!win?.addEventListener || event.button !== 0) return;
+  if (event.target.closest?.('button, a, input, select, textarea, label, [role="button"], [role="option"], [contenteditable="true"]')) return;
+  event.stopPropagation();
+  const gesture = new AbortController();
+  const options = { capture: true, signal: gesture.signal };
+  win.addEventListener("pointerdown", () => gesture.abort(), options);
+  win.addEventListener("pointercancel", () => gesture.abort(), options);
+  win.addEventListener("click", click => {
+    gesture.abort();
+    if (!click.detail || (click.target !== event.target && !click.target.contains?.(event.target))) return;
+    click.preventDefault();
+    click.stopPropagation();
+  }, options);
 }
 
 export function createGlobalDatePanel(options = {}) {
@@ -287,6 +326,7 @@ export function createGlobalDatePanel(options = {}) {
   let reminderExpanded = false;
   let activeDateField = "startDate";
   let focusDateFieldAfterRender = "";
+  let focusCalendarDateAfterRender = "";
   let renderedInputs = new Map();
   const panelID = `global-date-panel-${++globalDatePanelID}`;
 
@@ -297,6 +337,7 @@ export function createGlobalDatePanel(options = {}) {
   function removeListeners() {
     if (outsideListener) doc.removeEventListener("pointerdown", outsideListener, true);
     if (keyListener) doc.removeEventListener("keydown", keyListener, true);
+    session?.dialog?.removeEventListener("close", close);
     outsideListener = null;
     keyListener = null;
   }
@@ -306,6 +347,7 @@ export function createGlobalDatePanel(options = {}) {
     openToken += 1;
     removeListeners();
     portal?.remove();
+    doc.body?.classList?.remove("has-global-date-panel");
     portal = null;
     errorNode = null;
     session = null;
@@ -314,15 +356,22 @@ export function createGlobalDatePanel(options = {}) {
     if (restore) restoreFocus(anchor);
   }
 
-  function completeDateSelection(field) {
-    if (!session?.primaryDateField || session.mode === "filter" || !validDate(draft[field])) return;
-    const needsEnd = field === "startDate" && !initialDraft.startDate && !initialDraft.endDate && !draft.endDate;
-    if (needsEnd) {
-      activeDateField = "endDate";
-      renderedInputs.get("endDate")?.focus?.();
+  function handleDateEdit(field, afterRender = false) {
+    // Remember a manual deadline across time/reminder edits until outside save.
+    if (field === "endDate" || field === "endTime") {
+      session.endSelected = true;
       return;
     }
-    void saveFromOutside(openToken);
+    if (field !== "startDate" || !validDate(draft.startDate)) return;
+    if (!session.endSelected && session.defaultEndForStart) {
+      draft.endDate = session.defaultEndForStart(draft.startDate);
+      const end = renderedInputs.get("endDate");
+      if (end) end.value = draft.endDate.replaceAll("-", "/");
+    }
+    if (draft.endDate && !afterRender && (!session.primaryDateField || session.mode === "filter")) return;
+    activeDateField = "endDate";
+    if (afterRender) focusDateFieldAfterRender = "endDate";
+    else renderedInputs.get("endDate")?.focus?.();
   }
 
   function inputControl(labelText, field, type, attributes = {}, valueOptions = {}) {
@@ -342,16 +391,8 @@ export function createGlobalDatePanel(options = {}) {
       const value = valueOptions.parse?.(input.value) ?? input.value;
       draft = reduceGlobalDateDraft(draft, { type: "set-field", field, value });
       if (errorNode) errorNode.textContent = "";
-      if (field === "startDate" && validDate(value)) {
-        if (!draft.endDate) {
-          activeDateField = "endDate";
-          renderedInputs.get("endDate")?.focus?.();
-        }
-      }
+      handleDateEdit(field);
     });
-    if (["startDate", "endDate"].includes(field)) {
-      input.addEventListener("change", () => completeDateSelection(field));
-    }
     if (valueOptions.hideLabel) caption.hidden = true;
     label.append(caption, input);
     return label;
@@ -377,10 +418,11 @@ export function createGlobalDatePanel(options = {}) {
     panel.setAttribute("aria-label", "日期设置");
     const rect = session.anchor?.getBoundingClientRect?.() ?? { left: 0, bottom: 0 };
     const win = doc.defaultView ?? {};
-    const scrollX = win.scrollX ?? 0;
-    const scrollY = win.scrollY ?? 0;
+    const inDialog = Boolean(session.dialog);
+    const scrollX = inDialog ? 0 : win.scrollX ?? 0;
+    const scrollY = inDialog ? 0 : win.scrollY ?? 0;
     const panelWidth = 280;
-    const panelHeight = 520;
+    const panelHeight = session.mode === "single" ? (session.withTime ? 435 : 395) : 520;
     panel.style.left = `${Math.max(8, Math.min(rect.left, (win.innerWidth ?? panelWidth + 16) - panelWidth - 8)) + scrollX}px`;
     const below = rect.bottom + 6;
     const top = below + panelHeight <= (win.innerHeight ?? below + panelHeight)
@@ -404,15 +446,21 @@ export function createGlobalDatePanel(options = {}) {
       view = { year: Number(match[1]), month: Number(match[2]) };
       render();
     });
-    const previous = element(doc, "button", "global-date-panel-nav", "‹");
+    const tzBadge = element(doc, "span", "global-date-panel-tz", SHANGHAI_TIMEZONE);
+    tzBadge.setAttribute("title", "统一按北京时间（Asia/Shanghai）计算");
+    const previousIcon = navChevronIcon(doc, "prev");
+    const previous = element(doc, "button", "global-date-panel-nav", previousIcon ? "" : "‹");
+    if (previousIcon) previous.append(previousIcon);
     previous.type = "button";
     previous.setAttribute("aria-label", "上个月");
     previous.addEventListener("click", () => { view = moveMonth(view, -1); render(); });
-    const next = element(doc, "button", "global-date-panel-nav", "›");
+    const nextIcon = navChevronIcon(doc, "next");
+    const next = element(doc, "button", "global-date-panel-nav", nextIcon ? "" : "›");
+    if (nextIcon) next.append(nextIcon);
     next.type = "button";
     next.setAttribute("aria-label", "下个月");
     next.addEventListener("click", () => { view = moveMonth(view, 1); render(); });
-    header.append(title, previous, next);
+    header.append(title, tzBadge, previous, next);
 
     const weekdays = element(doc, "div", "global-date-panel-weekdays");
     WEEKDAY_LABELS.forEach((label) => weekdays.append(element(doc, "span", "global-date-panel-weekday", label)));
@@ -441,34 +489,103 @@ export function createGlobalDatePanel(options = {}) {
       button.setAttribute("role", "gridcell");
       button.setAttribute("aria-label", `${cell.year}年${cell.month}月${cell.day}日`);
       button.addEventListener("keydown", (event) => {
+        const currentIndex = dayButtons.findIndex((item) => item.button === button);
+        if (currentIndex < 0) return;
         const offsets = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
-        const offset = offsets[event.key];
-        if (!offset) return;
-        event.preventDefault?.();
-        const target = dayButtons[dayButtons.findIndex((item) => item.button === button) + offset]?.button;
-        target?.focus?.();
+        if (event.key in offsets) {
+          event.preventDefault?.();
+          const offset = offsets[event.key];
+          const inGrid = dayButtons[currentIndex + offset]?.button;
+          if (inGrid) {
+            inGrid.focus?.();
+            return;
+          }
+          const nextDate = shiftDate(cell.date, offset);
+          if (nextDate) {
+            const [y, m] = nextDate.split("-").map(Number);
+            view = { year: y, month: m };
+            focusCalendarDateAfterRender = nextDate;
+            render();
+          }
+          return;
+        }
+        if (event.key === "Home") {
+          event.preventDefault?.();
+          dayButtons[currentIndex - (currentIndex % 7)]?.button?.focus?.();
+          return;
+        }
+        if (event.key === "End") {
+          event.preventDefault?.();
+          dayButtons[currentIndex + (6 - (currentIndex % 7))]?.button?.focus?.();
+          return;
+        }
+        if (event.key === "PageUp" || event.key === "PageDown") {
+          event.preventDefault?.();
+          const monthDelta = (event.key === "PageUp" ? -1 : 1) * (event.shiftKey ? 12 : 1);
+          const nextView = moveMonth({ year: cell.year, month: cell.month }, monthDelta);
+          const maxDay = new Date(Date.UTC(nextView.year, nextView.month, 0)).getUTCDate();
+          view = nextView;
+          focusCalendarDateAfterRender = dateText(nextView.year, nextView.month, Math.min(cell.day, maxDay));
+          render();
+        }
       });
       button.addEventListener("click", () => {
         const field = activeDateField;
         draft = reduceGlobalDateDraft(draft, { type: "select-date", field, value: cell.date });
-        if (field === "startDate" && !draft.endDate) {
-          activeDateField = "endDate";
-          focusDateFieldAfterRender = "endDate";
-        }
+        handleDateEdit(field, true);
         view = { year: cell.year, month: cell.month };
         render();
-        completeDateSelection(field);
       });
       dayButtons.push({ button, cell });
       grid.append(button);
     });
 
+    let presetBar = null;
+    if (session.mode !== "single" && validDate(session.today)) {
+      const todayDate = session.today;
+      const todayDow = new Date(`${todayDate}T00:00:00Z`).getUTCDay();
+      const daysUntilSunday = todayDow === 0 ? 0 : 7 - todayDow;
+      const quickPresets = [
+        { id: "today", label: "今天", startDate: todayDate, endDate: todayDate },
+        { id: "week", label: "本周", startDate: todayDate, endDate: shiftDate(todayDate, daysUntilSunday) },
+        { id: "sprint7", label: "+7天", startDate: todayDate, endDate: shiftDate(todayDate, 6) },
+      ];
+      presetBar = element(doc, "div", "global-date-panel-presets");
+      presetBar.setAttribute("role", "group");
+      presetBar.setAttribute("aria-label", "快捷日期区间");
+      quickPresets.forEach((preset) => {
+        const isActive = draft.startDate === preset.startDate && draft.endDate === preset.endDate;
+        const btn = element(doc, "button", `global-date-panel-preset${isActive ? " is-active" : ""}`, preset.label);
+        btn.type = "button";
+        btn.setAttribute("data-date-preset", preset.id);
+        btn.setAttribute("aria-pressed", String(isActive));
+        btn.addEventListener("click", () => {
+          draft = reduceGlobalDateDraft(draft, { type: "set-field", field: "startDate", value: preset.startDate });
+          draft = reduceGlobalDateDraft(draft, { type: "set-field", field: "endDate", value: preset.endDate });
+          session.endSelected = true;
+          if (errorNode) errorNode.textContent = "";
+          const [y, m] = preset.startDate.split("-").map(Number);
+          view = { year: y, month: m };
+          focusCalendarDateAfterRender = preset.endDate;
+          render();
+        });
+        presetBar.append(btn);
+      });
+    }
+
     const controls = element(doc, "div", "global-date-panel-controls");
     const dateFields = element(doc, "div", "global-date-panel-date-fields");
-    dateFields.append(
-      dateInputControl("startDate", "开始日期（选填）"),
-      dateInputControl("endDate", "结束日期（选填）"),
-    );
+    if (session.mode === "single") {
+      dateFields.append(dateInputControl("endDate", "日期"));
+      if (session.withTime) {
+        dateFields.append(inputControl("时间", "endTime", "time", { step: "60" }, { hideLabel: true }));
+      }
+    } else {
+      dateFields.append(
+        dateInputControl("startDate", "开始日期（选填）"),
+        dateInputControl("endDate", "结束日期（选填）"),
+      );
+    }
     controls.append(dateFields);
     if (session.mode === "full") {
       const specific = element(doc, "label", "global-date-panel-specific-time");
@@ -536,6 +653,9 @@ export function createGlobalDatePanel(options = {}) {
     clear.prepend(element(doc, "span", "global-date-panel-reset-icon"));
     clear.addEventListener("click", () => {
       draft = createGlobalDateDraft();
+      session.endSelected = true;
+      activeDateField = session.primaryDateField || "startDate";
+      focusDateFieldAfterRender = activeDateField;
       specificTime = false;
       reminderExpanded = false;
       render();
@@ -545,14 +665,24 @@ export function createGlobalDatePanel(options = {}) {
     cancel.setAttribute("aria-label", "取消日期修改");
     cancel.addEventListener("click", () => close());
     footer.append(cancel, clear);
-    panel.append(header, weekdays, grid, controls, errorNode, footer);
+    panel.append(header, weekdays, grid, presetBar, controls, errorNode, footer);
     portal?.remove();
     portal = panel;
-    root.append(panel);
+    // A modal dialog makes body siblings inert. Mount inside the dialog and
+    // use the top layer so a short, scrollable dialog cannot crop the calendar.
+    if (inDialog && panel.showPopover) panel.setAttribute("popover", "manual");
+    (session.dialog || root).append(panel);
+    if (inDialog) panel.showPopover?.();
     if (focusDateFieldAfterRender) {
       const field = focusDateFieldAfterRender;
       focusDateFieldAfterRender = "";
       renderedInputs.get(field)?.focus?.();
+    } else if (focusCalendarDateAfterRender) {
+      const targetDate = focusCalendarDateAfterRender;
+      focusCalendarDateAfterRender = "";
+      const targetBtn = dayButtons.find(({ cell }) => cell.date === targetDate)?.button
+        ?? dayButtons.find(({ cell }) => !cell.outsideMonth)?.button;
+      targetBtn?.focus?.();
     } else {
       const focusTarget = dayButtons.find(({ cell }) => cell.date === draft.endDate)?.button
         ?? dayButtons.find(({ cell }) => cell.date === draft.startDate)?.button
@@ -562,7 +692,7 @@ export function createGlobalDatePanel(options = {}) {
     }
   }
 
-  async function saveFromOutside(token) {
+  async function saveDraft(token) {
     if (!session || token !== openToken) return;
     if (savingPromise) return;
     const validation = validateGlobalDateDraft(draft, now());
@@ -572,7 +702,7 @@ export function createGlobalDatePanel(options = {}) {
     }
     let pending;
     try {
-      pending = Promise.resolve(session.onSave?.(serializeGlobalDateDraft(draft)));
+      pending = Promise.resolve(session.onSave?.(serializeGlobalDateDraft(draft), { endSelected: session.endSelected }));
     } catch (error) {
       pending = Promise.reject(error);
     }
@@ -604,7 +734,9 @@ export function createGlobalDatePanel(options = {}) {
 
   function open(options = {}) {
     if (!options.anchor) throw new TypeError("open requires an anchor");
+    if (session?.anchor === options.anchor) return;
     if (portal) close({ restore: false });
+    if (options.mode === "single") options = { ...options, primaryDateField: "endDate" };
     const token = ++openToken;
     savingPromise = null;
     draft = createGlobalDateDraft(options.value);
@@ -619,19 +751,25 @@ export function createGlobalDatePanel(options = {}) {
     focusDateFieldAfterRender = options.primaryDateField ? activeDateField : "";
     const current = now();
     const today = options.today || dateText(current.getFullYear(), current.getMonth() + 1, current.getDate());
-    session = { ...options, today, mode: options.mode === "filter" ? "filter" : "full" };
+    const dialog = options.anchor.closest?.("dialog[open]");
+    session = { ...options, dialog, today, mode: options.mode || "full", endSelected: false };
+    dialog?.addEventListener("close", close);
     session.anchor?.setAttribute?.("aria-controls", panelID);
     session.anchor?.setAttribute?.("aria-expanded", "true");
     view = monthFromDraft(draft, today, options.primaryDateField);
     render();
+    doc.body?.classList?.add("has-global-date-panel");
     outsideListener = (event) => {
       if (portal?.contains(event.target) || session?.anchor?.contains?.(event.target)) return;
+      if (event.button != null && event.button !== 0) return;
+      consumeOutsideBlankClick(event, doc.defaultView);
       if (JSON.stringify(draft) === JSON.stringify(initialDraft)) { close(); return; }
-      void saveFromOutside(token);
+      void saveDraft(token);
     };
     keyListener = (event) => {
       if (event.key !== "Escape" || token !== openToken) return;
       event.preventDefault?.();
+      event.stopPropagation?.();
       if (savingPromise) return;
       draft = createGlobalDateDraft(initialDraft);
       close();
@@ -644,9 +782,45 @@ export function createGlobalDatePanel(options = {}) {
     open,
     close,
     isOpen: () => portal !== null,
+    activeTrigger: () => session?.anchor,
     updateDraft(value) {
       draft = { ...draft, ...value };
       if (errorNode) errorNode.textContent = "";
     },
   };
+}
+
+// Office forms create these inputs dynamically (some switch between number
+// and date). Keep their native values, constraints and form submit handlers.
+export function installDateInputPanels(doc = document) {
+  const selector = 'input[type="date"], input[type="datetime-local"]';
+  let picker;
+  function activate(event) {
+    const input = event.target;
+    if (!input.matches?.(selector) || input.disabled || input.readOnly) return;
+    if (event.type === "keydown") {
+      if (event.ctrlKey || event.metaKey || ["Tab", "Escape", "Shift", "Control", "Alt", "Meta"].includes(event.key)) return;
+      if (!/^(Enter| |Arrow\w+|F4|Backspace|Delete|\d)$/.test(event.key)) return;
+    }
+    event.preventDefault();
+    const withTime = input.type === "datetime-local";
+    picker ??= createGlobalDatePanel({ document: doc });
+    picker.open({
+      anchor: input, mode: "single", withTime,
+      value: { end_at: input.value.slice(0, 16) },
+      onSave({ end_at }) {
+        if (!input.isConnected || input.disabled || input.readOnly || !input.matches(selector)) return;
+        const value = end_at.slice(0, withTime ? 16 : 10);
+        if (input.value === value) return;
+        const check = input.cloneNode();
+        check.value = value;
+        if (!check.validity.valid) throw new Error(check.validationMessage);
+        input.value = value;
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+        input.dispatchEvent(new Event("change", { bubbles: true }));
+      },
+    });
+  }
+  doc.addEventListener("click", activate, true);
+  doc.addEventListener("keydown", activate, true);
 }

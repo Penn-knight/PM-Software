@@ -1,34 +1,44 @@
 /* Application palette. Component themes and native controls share the resolved appearance. */
 :root, body.ui-a-theme {
   color-scheme: light;
-  --bg-canvas: #EEF7F6;
+  --bg-canvas: #EEF2F7;
   --bg-surface: #FFFFFF;
-  --bg-surface-hover: #E2EFED;
-  --bg-surface-sunken: #EEF7F6;
-  --text-primary: #090B10;
-  --text-secondary: #4B5366;
-  --text-muted: #949EB2;
-  --border-subtle: #DAE2E1;
-  --border-strong: #C3D0CE;
+  --bg-surface-hover: #F1F5F9;
+  --bg-surface-sunken: #F6F8FB;
+  --text-primary: #0F172A;
+  --text-secondary: #475569;
+  --text-muted: #64748B;
+  --border-subtle: #E2E8F0;
+  --border-strong: #CBD5E1;
   --accent-primary: #2563EB;
   --accent-hover: #1D4ED8;
-  --accent-subtle: #D5E4FF;
-  --accent-text: #1A45C2;
+  --accent-subtle: #E0ECFF;
+  --accent-wash: #EFF6FF;
+  --accent-text: #1D4ED8;
   --success-base: #16A34A;
-  --success-subtle: #ECFDF3;
+  --success-subtle: #DCFCE7;
   --success-strong: #15803D;
+  --teal-base: #0D9488;
+  --teal-subtle: #CCFBF1;
+  --teal-strong: #0F766E;
+  --purple-base: #7C3AED;
+  --purple-subtle: #EDE9FE;
+  --purple-strong: #6D28D9;
   --lime-base: #69B800;
   --lime-subtle: #E3F6C8;
   --lime-strong: #2B6100;
   --warning-base: #D97706;
-  --warning-subtle: #FFFBEB;
+  --warning-subtle: #FEF3C7;
   --warning-strong: #B45309;
   --danger-base: #DC2626;
-  --danger-subtle: #FEF2F2;
+  --danger-subtle: #FEE2E2;
   --danger-strong: #B91C1C;
+  --blocker-base: #DC2626;
+  --blocker-subtle: #FFD6DA;
+  --blocker-strong: #991B1B;
   --on-accent: #FFFFFF;
-  --card-shadow: 0 1px 3px rgb(35 52 85 / 6%);
-  --overlay-shadow: 0 6px 24px rgb(35 52 85 / 12%);
+  --card-shadow: 0 1px 3px rgb(15 23 42 / 5%);
+  --overlay-shadow: 0 10px 28px rgb(15 23 42 / 10%), 0 1px 3px rgb(15 23 42 / 6%);
 }
 
 /* Existing base styles, workspace components and macOS-style controls consume these aliases. */
@@ -180,8 +190,8 @@
   --ui-priority-low: var(--success-base);
   --ui-priority-medium: var(--accent-primary);
   --ui-priority-lowest: var(--lime-base);
-  --board-border-high: color-mix(in srgb, var(--warning-base) 14%, var(--border-subtle));
-  --board-border-urgent: color-mix(in srgb, var(--danger-base) 14%, var(--border-subtle));
+  --board-border-high: color-mix(in srgb, var(--warning-base) 80%, var(--border-subtle));
+  --board-border-urgent: color-mix(in srgb, var(--danger-base) 74%, var(--border-subtle));
   --mac-icon-green: var(--success-base);
   --status-green: var(--success-base);
   --success-bg: var(--success-subtle);
@@ -235,21 +245,21 @@
   --mac-tag-blue-bg: var(--accent-subtle);
   --mac-tag-blue-fg: var(--accent-text);
   --mac-tag-blue-dot: var(--accent-primary);
-  --mac-tag-teal-bg: var(--success-subtle);
-  --mac-tag-teal-fg: var(--success-strong);
-  --mac-tag-teal-dot: var(--success-base);
-  --mac-tag-purple-bg: var(--accent-subtle);
-  --mac-tag-purple-fg: var(--accent-text);
-  --mac-tag-purple-dot: var(--accent-primary);
+  --mac-tag-teal-bg: var(--teal-subtle);
+  --mac-tag-teal-fg: var(--teal-strong);
+  --mac-tag-teal-dot: var(--teal-base);
+  --mac-tag-purple-bg: var(--purple-subtle);
+  --mac-tag-purple-fg: var(--purple-strong);
+  --mac-tag-purple-dot: var(--purple-base);
   --mac-tag-amber-bg: var(--warning-subtle);
   --mac-tag-amber-fg: var(--warning-strong);
   --mac-tag-amber-dot: var(--warning-base);
   --mac-tag-red-bg: var(--danger-subtle);
   --mac-tag-red-fg: var(--danger-strong);
   --mac-tag-red-dot: var(--danger-base);
-  --mac-tag-blocker-bg: var(--danger-subtle);
-  --mac-tag-blocker-fg: var(--danger-strong);
-  --mac-tag-blocker-dot: var(--danger-base);
+  --mac-tag-blocker-bg: var(--blocker-subtle);
+  --mac-tag-blocker-fg: var(--blocker-strong);
+  --mac-tag-blocker-dot: var(--blocker-base);
   --mac-tag-gray-bg: var(--bg-surface-hover);
   --mac-tag-gray-fg: var(--text-secondary);
   --mac-tag-gray-dot: var(--text-muted);
@@ -284,7 +294,7 @@ body.ui-a-theme[data-appearance] .side-panel .menu-item.active .menu-icon {
 
 body.ui-a-theme[data-appearance="light"] :is(#taskStructureSection, #bugStructureSection)
   :is(.task-tree-heading > span, .task-tree-item:not(.active)) {
-  color: #000 !important;
+  color: #1E293B !important;
 }
 
 body.ui-a-theme[data-appearance] :is(input, textarea, select) {
@@ -301,14 +311,33 @@ body.ui-a-theme[data-appearance] ::placeholder {
   width: fit-content;
   max-width: calc(100vw - 32px);
   margin: 0 auto;
-  padding: 10px 18px;
-  border: 1px solid var(--danger-strong);
-  border-radius: 8px;
-  background: var(--danger-strong);
-  color: var(--on-accent);
+  padding: 10px 16px 10px 42px;
+  border: 1px solid rgba(220, 38, 38, 0.28);
+  border-radius: 10px;
+  background: var(--bg-surface);
+  color: var(--text-primary);
   box-shadow: var(--overlay-shadow);
-  font-size: 14px;
-  font-weight: 600;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.45;
   pointer-events: none;
   z-index: 10000;
+}
+
+#sessionExpiredNotice::before {
+  content: "!";
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  background: var(--danger-subtle);
+  color: var(--danger-base);
+  font-size: 12px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }

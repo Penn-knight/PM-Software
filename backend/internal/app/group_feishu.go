@@ -420,7 +420,7 @@ func (app *App) processFeishuEvent(ctx context.Context, id int64, raw map[string
 					return errors.New("暂时无法处理飞书附件")
 				}
 			} else {
-				reply, err = app.processGroupMessage(id, raw, msg)
+				reply, err = app.processStyledGroupMessage(id, raw, msg)
 				if err != nil {
 					return errors.New("暂时无法处理飞书指令")
 				}
@@ -435,14 +435,14 @@ func (app *App) processFeishuEvent(ctx context.Context, id int64, raw map[string
 	}
 	if reply != "" {
 		replyUUID := groupKey("feishu-reply", event.Header.AppID, m.ID)[:32]
-		if cardJSON, cardErr := buildFeishuReplyCard(reply); cardErr == nil && cardJSON != "" {
+		if cardJSON, cardErr := buildFeishuReplyCard(reply, conf); cardErr == nil && cardJSON != "" {
 			err = app.feishu.request(ctx, "POST", "im/v1/messages/"+m.ID+"/reply", identity.token, map[string]string{
 				"msg_type": "interactive",
 				"content":  cardJSON,
 				"uuid":     replyUUID,
 			}, nil)
 			if err != nil {
-				text, _ := json.Marshal(map[string]string{"text": reply})
+				text, _ := json.Marshal(map[string]string{"text": groupPlainReply(reply)})
 				fallbackUUID := groupKey("feishu-reply-text", event.Header.AppID, m.ID)[:32]
 				err = app.feishu.request(ctx, "POST", "im/v1/messages/"+m.ID+"/reply", identity.token, map[string]string{
 					"msg_type": "text",
@@ -451,7 +451,7 @@ func (app *App) processFeishuEvent(ctx context.Context, id int64, raw map[string
 				}, nil)
 			}
 		} else {
-			text, _ := json.Marshal(map[string]string{"text": reply})
+			text, _ := json.Marshal(map[string]string{"text": groupPlainReply(reply)})
 			err = app.feishu.request(ctx, "POST", "im/v1/messages/"+m.ID+"/reply", identity.token, map[string]string{
 				"msg_type": "text",
 				"content":  string(text),

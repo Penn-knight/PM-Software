@@ -1,4 +1,4 @@
-import {createSheetDialog} from './mac-dialog.js?v=2';
+import {createSheetDialog} from './mac-dialog.js?v=4';
 import {DROPDOWN_TAG_PALETTE, resolveDropdownRange} from './document-sheet-dropdowns.js?v=4';
 
 const separators = /[,，\r\n\t]+/;

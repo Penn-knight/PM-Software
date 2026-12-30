@@ -8,7 +8,7 @@ const assert = require('node:assert/strict');
   const source = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
   const helpers = source.slice(source.indexOf('var tableRowExtensionObservers;'), source.indexOf('function setBugTableRowExtensionHover'));
   const keys = [...fs.readFileSync(path.join(root, 'index.html'), 'utf8').matchAll(/data-global-column-resize-table="([^"]+)"/g)].map(match => match[1]);
-  const browser = await chromium.launch({ channel: 'msedge', headless: true });
+  const browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL || 'msedge', headless: true });
   try {
     const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } });
     const errors = [];
@@ -86,7 +86,10 @@ const assert = require('node:assert/strict');
       assert.ok(await page.locator('.table-wrap').evaluate(wrap => wrap.scrollTop > 0));
       assert.ok(headerEnd.equals(await page.screenshot({ clip })), 'header extension moved during vertical scroll');
     }
-    await page.addStyleTag({ content: fs.readFileSync(path.join(root, 'mac-interface.css'), 'utf8') });
+    // Match the app's stylesheet order so the group and extension use the same theme tokens.
+    for (const file of ['mac-interface.css', 'account-theme.css']) {
+      await page.addStyleTag({ content: fs.readFileSync(path.join(root, file), 'utf8') });
+    }
     for (const [view, rowClass] of [['tasks', 'task-group-heading-row'], ['bugs', 'bug-group-row']]) {
       await page.evaluate(({view, rowClass}) => {
         const table = document.querySelector('table');

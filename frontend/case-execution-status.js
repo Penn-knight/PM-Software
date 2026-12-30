@@ -17,3 +17,9 @@ export function writeExecutionStatus(userID, projectID, id, value) {
   else delete values[id];
   localStorage.setItem(storageKey(userID, projectID), JSON.stringify(values));
 }
+
+export function clearExecutionStatuses(userID, projectID, ids) {
+  const values = readExecutionStatuses(userID, projectID);
+  for (const id of ids) delete values[id];
+  localStorage.setItem(storageKey(userID, projectID), JSON.stringify(values));
+}

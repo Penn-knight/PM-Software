@@ -551,10 +551,18 @@ type Attachment struct {
 	CreatedAt        time.Time  `json:"created_at"`
 }
 
+// ReportStatus retains the workflow value until the matching project's
+// list and group have been resolved, including when a group was removed.
+type ReportStatus struct {
+	ListID, GroupID int64
+	Status          string
+}
+
 type ProjectStats struct {
 	// Report buckets distinguish a list's visible group from the underlying workflow code.
-	TaskReportStatuses      map[string]int `json:"-"`
-	BugReportStatuses       map[string]int `json:"-"`
+	TaskReportStatuses map[ReportStatus]int `json:"-"`
+	BugReportStatuses  map[ReportStatus]int `json:"-"`
+
 	CaseExecutionStatuses   map[string]int `json:"-"`
 	ProjectID               int64          `json:"project_id"`
 	TasksTotal              int            `json:"tasks_total"`

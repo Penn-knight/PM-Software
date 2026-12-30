@@ -180,12 +180,12 @@ func (s *MemoryStore) visibleNotificationLocked(n domain.Notification) bool {
 		}
 		return false
 	}
-	return true
+	return s.testEventVisibleLocked(n.TargetType, n.TargetID, n.ReceiverID, 0)
 }
 
-func visibleNotificationSQL() string {
+func visibleNotificationSQL(receiverID int64) string {
 	return fmt.Sprintf(`((n.target_type<>'document' OR EXISTS(SELECT 1 FROM attachments a
  JOIN projects p ON p.id=a.project_id JOIN users u ON u.id=n.receiver_id LEFT JOIN project_members m ON m.project_id=a.project_id AND m.user_id=u.id
  WHERE a.id=n.target_id AND %s)) AND (n.target_type<>'document_folder' OR EXISTS(SELECT 1 FROM document_folders f
- WHERE f.id=n.target_id AND (%s & 1)<>0)))`, documentReaderSQL(), folderBitsSQL("f", "n.receiver_id"))
+ WHERE f.id=n.target_id AND (%s & 1)<>0))) AND %s`, documentReaderSQL(), folderBitsSQL("f", "n.receiver_id"), testEventVisibleSQL("n", receiverID))
 }

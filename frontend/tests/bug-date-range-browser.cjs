@@ -8,15 +8,16 @@ const http = require('node:http');
   const root = path.resolve(__dirname, '..');
   const server = http.createServer((req, res) => {
     const file = path.join(root, new URL(req.url, 'http://localhost').pathname === '/' ? 'index.html' : new URL(req.url, 'http://localhost').pathname);
-    const type = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' }[path.extname(file)];
+    const type = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' }[path.extname(file)];
     try { res.setHeader('Content-Type', type || 'application/octet-stream'); res.end(fs.readFileSync(file)); }
     catch { res.statusCode = 404; res.end(); }
   });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   let browser;
   try {
-    browser = await chromium.launch({ channel: 'msedge', headless: true });
+    browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL || 'msedge', headless: true });
     const page = await browser.newPage({ viewport: { width: 1800, height: 1000 } });
+    page.setDefaultTimeout(8000);
     const user = { id: 1, username: 'alice', display_name: '测试用户', company_role: 'admin' };
     const tasks = [
       { id: 101, title: '父任务', parent_task_id: 0, project_id: 1, status: 'new', priority: 'P2', created_by: 1, assignee_id: 1, task_list_id: 7 },
@@ -57,7 +58,7 @@ const http = require('node:http');
     const dateWrites=[];
     const dateSettings={start_date:{entity_type:'bug',entity_id:201,field_key:'start_date',start_at:null,end_at:null,version:0},due_date:{entity_type:'bug',entity_id:201,field_key:'due_date',start_at:null,end_at:'2026-09-30T00:00:00+08:00',version:1}};
     bugs[0].start_date='';bugs[0].due_date='2026-09-30';
-    await page.route('**/api/v1/date-settings/bug/201/*',async route=>{
+    await page.route(/\/api\/v1\/date-settings\/(?:bug\/201|task\/101)\//,async route=>{
       const key=new URL(route.request().url()).pathname.split('/').pop();
       if(route.request().method()==='PUT'){const body=route.request().postDataJSON();dateWrites.push(body);dateSettings[key]={...dateSettings[key],...body,version:dateSettings[key].version+1};}
       await route.fulfill({contentType:'application/json',body:JSON.stringify({date_setting:dateSettings[key]})});
@@ -66,21 +67,33 @@ const http = require('node:http');
     const startInput=page.locator('[data-global-date-field="startDate"]');
     const endInput=page.locator('[data-global-date-field="endDate"]');
     for (const scenario of [
-      {field:'start_date',start:'',end:'',two:true},
-      {field:'start_date',start:'',end:'',two:true,timeFirst:true},
-      {field:'due_date',start:'',end:''},
+      {kind:'task',field:'start_date',start:'2026-09-02',end:'2026-09-10',editAfter:true},
+      {kind:'task',field:'start_date',start:'2026-09-02',end:''},
+      {kind:'task',field:'due_date',start:'2026-09-02',end:'2026-09-10'},
+      {field:'start_date',start:'',end:''},
+      {field:'start_date',start:'',end:'',timeFirst:true},
+      {field:'due_date',start:'',end:'',editAfter:true},
       {field:'start_date',start:'',end:'2026-09-30'},
       {field:'due_date',start:'2026-10-25',end:''},
     ]) {
+      const kind=scenario.kind || 'bug';
+      const item=kind==='task'?tasks[0]:bugs[0];
+      const selectingRange=scenario.field==='start_date';
+      const deadline=selectingRange ? (scenario.editAfter?'2026-10-22':'2026-10-19') : '2026-10-20';
       dateWrites.length=0;
+      for (const setting of Object.values(dateSettings)) {
+        setting.entity_type=kind;
+        setting.entity_id=item.id;
+        setting.remind_at=null;
+      }
       dateSettings.start_date.start_at=scenario.start ? scenario.start+'T00:00:00+08:00' : null;
       dateSettings.start_date.end_at=null;
       dateSettings.due_date.start_at=null;
       dateSettings.due_date.end_at=scenario.end ? scenario.end+'T00:00:00+08:00' : null;
-      bugs[0].start_date=scenario.start;bugs[0].due_date=scenario.end;
+      item.start_date=scenario.start;item.due_date=scenario.end;
       await page.goto('http://127.0.0.1:'+server.address().port+'/');
-      await page.locator('.rail-item[data-view="bugs"]').click();
-      await page.locator('[data-date-scope="bug-table"][data-date-field-key="'+scenario.field+'"]').first().click();
+      await page.locator(`.rail-item[data-view="${kind}s"]`).click();
+      await page.locator(`[data-date-scope="${kind}-table"][data-date-entity-id="${item.id}"][data-date-field-key="${scenario.field}"]`).first().click();
       await startInput.waitFor();
       assert.equal(await page.evaluate(()=>document.activeElement.getAttribute('data-global-date-field')),scenario.field==='start_date'?'startDate':'endDate');
       if(scenario.timeFirst){
@@ -92,15 +105,33 @@ const http = require('node:http');
       }
       await page.locator('.global-date-panel-month').selectOption('2026-10');
       await page.locator('.global-date-panel [data-date="2026-10-20"]').click();
-      if(scenario.two){
+      if(selectingRange){
         assert.equal(dateWrites.length,0);
         assert.equal(await page.evaluate(()=>document.activeElement.getAttribute('data-global-date-field')),'endDate');
-        await page.locator('.global-date-panel [data-date="2026-10-19"]').click();
+        assert.equal(await endInput.inputValue(),scenario.end.replaceAll('-','/'));
+        await page.locator(`.global-date-panel [data-date="${deadline}"]`).click();
       }
+      assert(await endInput.isVisible());
+      assert.equal(dateWrites.length,0);
+      if(scenario.editAfter){
+        await page.locator('.global-date-panel-specific-time-input').check();
+        if(selectingRange)await page.locator('[data-global-date-field="startTime"]').fill('08:30');
+        await page.locator('[data-global-date-field="endTime"]').fill('17:45');
+        await page.locator('.global-date-panel-reminder-action').click();
+        await page.getByRole('option',{name:'截止前 1 天 09:00',exact:true}).click();
+        assert(await endInput.isVisible());
+        assert.equal(dateWrites.length,0);
+      }
+      await page.locator('body').click({position:{x:500,y:900}});
       await startInput.waitFor({state:'hidden'});
       assert(dateWrites.length>0);
       assert.equal(dateSettings.start_date.start_at?.slice(0,10)||'',scenario.field==='start_date'?'2026-10-20':scenario.start);
-      assert.equal(dateSettings.due_date.end_at?.slice(0,10)||'',scenario.two?'2026-10-19':scenario.field==='due_date'?'2026-10-20':scenario.end);
+      assert.equal(dateSettings.due_date.end_at?.slice(0,10)||'',deadline);
+      if(scenario.editAfter){
+        if(selectingRange)assert.equal(dateSettings.start_date.start_at,'2026-10-20T08:30:00+08:00');
+        assert.equal(dateSettings.due_date.end_at,deadline+'T17:45:00+08:00');
+        assert.equal(dateSettings[scenario.field].remind_at,(selectingRange?'2026-10-21':'2026-10-19')+'T09:00:00+08:00');
+      }
       if(scenario.timeFirst){
         assert(dateSettings.start_date.start_at.includes('T18:00:00'));
         assert(dateSettings.due_date.end_at.includes('T09:00:00'));

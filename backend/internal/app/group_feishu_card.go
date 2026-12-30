@@ -2,14 +2,16 @@ package app
 
 import (
 	"encoding/json"
+	"fmt"
+	"regexp"
 	"strings"
 	"unicode/utf8"
 )
 
 type feishuCard struct {
-	Config   feishuCardConfig   `json:"config"`
-	Header   *feishuCardHeader  `json:"header,omitempty"`
-	Elements []feishuCardElem   `json:"elements"`
+	Config   feishuCardConfig  `json:"config"`
+	Header   *feishuCardHeader `json:"header,omitempty"`
+	Elements []feishuCardElem  `json:"elements"`
 }
 
 type feishuCardConfig struct {
@@ -28,17 +30,32 @@ type feishuCardText struct {
 }
 
 type feishuCardElem struct {
-	Tag      string           `json:"tag"`
-	Content  string           `json:"content,omitempty"`
-	Elements []feishuCardText `json:"elements,omitempty"`
+	Tag             string             `json:"tag"`
+	Content         string             `json:"content,omitempty"`
+	Elements        []feishuCardText   `json:"elements,omitempty"`
+	Expanded        bool               `json:"expanded,omitempty"`
+	Header          *feishuPanelHeader `json:"header,omitempty"`
+	Padding         string             `json:"padding,omitempty"`
+	VerticalSpacing string             `json:"vertical_spacing,omitempty"`
+}
+
+type feishuPanelHeader struct {
+	Title           feishuCardText    `json:"title"`
+	BackgroundColor string            `json:"background_color"`
+	Padding         string            `json:"padding"`
+	Icon            map[string]string `json:"icon"`
+	IconPosition    string            `json:"icon_position"`
 }
 
 const maxFeishuCardBytes = 24 * 1024
 
-func buildFeishuReplyCard(reply string) (string, error) {
+func buildFeishuReplyCard(reply string, conf map[string]string) (string, error) {
 	reply = strings.TrimSpace(strings.ReplaceAll(reply, "\r\n", "\n"))
 	if reply == "" {
 		return "", nil
+	}
+	if reply == feishuGroupHelp {
+		return marshalFeishuCard(groupHelpTitle, "indigo", feishuHelpElements(conf))
 	}
 	title, template, consumeFirst := classifyFeishuReply(reply)
 	lines := strings.Split(reply, "\n")
@@ -110,6 +127,10 @@ func buildFeishuReplyCard(reply string) (string, error) {
 		})
 	}
 
+	return marshalFeishuCard(title, template, elements)
+}
+
+func marshalFeishuCard(title, template string, elements []feishuCardElem) (string, error) {
 	card := feishuCard{
 		Config: feishuCardConfig{
 			WideScreenMode: true,
@@ -136,6 +157,51 @@ func buildFeishuReplyCard(reply string) (string, error) {
 	return string(data), nil
 }
 
+func feishuHelpElements(conf map[string]string) []feishuCardElem {
+	// Never echo a configured wake word into a forwardable card.
+	example := "@机器人 我的待办"
+	if conf["wake_mode"] == "keyword" {
+		example = "本群唤醒词 我的待办"
+	}
+	policy := "待确认时，10 分钟内回复 **0** 确认或 **1** 取消。"
+	if conf["submit_mode"] == "auto" {
+		policy = "本群修改和评论立即生效，新建仍需确认。"
+	}
+	elements := []feishuCardElem{
+		{Tag: "markdown", Content: "<text_tag color='indigo'>发送示例</text_tag>　**" + example + "**\n" + policy},
+	}
+	for i, section := range feishuHelpSections {
+		panel := feishuCardElem{
+			Tag:      "collapsible_panel",
+			Expanded: i == 0,
+			Header: &feishuPanelHeader{
+				Title: feishuCardText{
+					Tag:     "markdown",
+					Content: fmt.Sprintf("<text_tag color='indigo'>%02d</text_tag>　**%s**", i+1, section.title),
+				},
+				BackgroundColor: "grey-50",
+				Padding:         "10px 12px 10px 12px",
+				Icon:            map[string]string{"tag": "standard_icon", "token": "down-small-ccm_outlined", "size": "16px 16px", "color": "grey"},
+				IconPosition:    "right",
+			},
+			Padding:         "8px 12px 8px 12px",
+			VerticalSpacing: "8px",
+		}
+		for _, ex := range section.examples {
+			line := "<font color='grey'>" + ex.label + "</font>　**" + ex.command + "**"
+			if strings.Contains(ex.command, "\n") {
+				line = ex.label + "\n```\n" + ex.command + "\n```"
+			}
+			panel.Elements = append(panel.Elements, feishuCardText{Tag: "markdown", Content: line})
+		}
+		panel.Elements = append(panel.Elements, feishuCardText{Tag: "markdown", Content: "<font color='grey'>" + section.note + "</font>"})
+		elements = append(elements, panel)
+	}
+	return append(elements, feishuCardElem{Tag: "note", Elements: []feishuCardText{
+		{Tag: "plain_text", Content: "回复时也请唤醒机器人。请替换示例中的编号、姓名和清单名。"},
+	}})
+}
+
 type feishuCardError string
 
 func (e feishuCardError) Error() string { return string(e) }
@@ -156,12 +222,12 @@ func classifyFeishuReply(reply string) (title, template string, consumeFirst boo
 		return "草稿已更新 · 待确认", "blue", true
 	case strings.HasPrefix(first, "已选择清单"):
 		return "清单已选定 · 待确认", "blue", true
-	case strings.HasPrefix(first, "待确认："), strings.HasPrefix(first, "等待上传附件："):
+	case strings.HasPrefix(first, "待确认："), strings.HasPrefix(first, "等待上传附件："), strings.HasPrefix(first, "选择状态 · "):
 		return first, "turquoise", true
 	case strings.HasPrefix(first, "可更改的"):
 		return first, "indigo", true
 	case strings.HasPrefix(first, "Q-FORGE 群机器人"), strings.HasPrefix(first, "查询所有任务 / 查询所有缺陷"):
-		return "Q-FORGE 群机器人指令速查", "indigo", strings.HasPrefix(first, "Q-FORGE 群机器人")
+		return groupHelpTitle, "indigo", strings.HasPrefix(first, "Q-FORGE 群机器人")
 	case strings.HasPrefix(first, "项目概览"):
 		return first, "blue", true
 	case strings.HasPrefix(first, "我的待办"), strings.HasPrefix(first, "我的任务"), strings.HasPrefix(first, "我的缺陷"):
@@ -230,6 +296,9 @@ func splitFeishuSections(lines []string) [][]string {
 	return sections
 }
 
+// Only wrap generated ISO dates, after escaping all user-supplied content.
+var feishuOverdueDate = regexp.MustCompile(`([0-9]{4}-[0-9]{2}-[0-9]{2})` + groupOverdueMark + `$`)
+
 func formatFeishuMarkdownLines(lines []string) string {
 	out := make([]string, 0, len(lines))
 	for _, raw := range lines {
@@ -237,7 +306,11 @@ func formatFeishuMarkdownLines(lines []string) string {
 		if line == "" {
 			continue
 		}
-		out = append(out, formatFeishuMarkdownLine(line))
+		formatted := formatFeishuMarkdownLine(line)
+		if strings.Contains(formatted, groupOverdueMark) {
+			formatted = groupPlainReply(feishuOverdueDate.ReplaceAllString(formatted, "<font color='red'>$1</font>"))
+		}
+		out = append(out, formatted)
 	}
 	return strings.Join(out, "\n")
 }

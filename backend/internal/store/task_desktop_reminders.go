@@ -70,7 +70,7 @@ func (s *MemoryStore) enqueueDesktopCaseAssignedLocked(receiver, caseID, actor i
 		if entry.displayed || entry.kind != "case_assigned" || entry.receiver != receiver || entry.actor != actor {
 			continue
 		}
-		if prevCase, exists := s.testCases[entry.task]; exists && prevCase.ProjectID == currentCase.ProjectID {
+		if prevCase, exists := s.testCases[entry.task]; exists && prevCase.ProjectID == currentCase.ProjectID && prevCase.VisibleTo(receiver) {
 			return
 		}
 	}
@@ -176,7 +176,7 @@ func (s *MemoryStore) ClaimTaskDesktopReminder(userID int64, excluded []int64, t
 		case "case_assigned":
 			testCase, ok := s.testCases[entry.task]
 			_, projectExists := s.projects[testCase.ProjectID]
-			if !ok || !projectExists || slices.Contains(excluded, testCase.ProjectID) || !s.canViewProjectLocked(user, testCase.ProjectID) {
+			if !ok || !testCase.VisibleTo(userID) || !projectExists || slices.Contains(excluded, testCase.ProjectID) || !s.canViewProjectLocked(user, testCase.ProjectID) {
 				continue
 			}
 			candidate = &TaskDesktopReminder{

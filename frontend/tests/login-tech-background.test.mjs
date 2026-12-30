@@ -31,7 +31,7 @@ test("primary and secondary navigation share the unified canvas background and c
 test("interface typography uses the system font stack with Chinese fallbacks", async () => {
   const desktopCss = await readFile(new URL("frontend/mac-interface.css", projectRoot), "utf8");
   assert.match(html, /href="\/mac-interface\.css\?v=/);
-  assert.match(desktopCss, /--mac-font:\s*"SF Pro Text",\s*"SF Pro",\s*-apple-system,[^;]*"PingFang SC"/);
+  assert.match(desktopCss, /--mac-font:\s*[^;]*"PingFang SC"[^;]*"SF Pro Text",\s*-apple-system/);
   assert.match(legacyCss, /--font:\s*var\(--mac-font, system-ui, sans-serif\);/);
   assert.match(
     css,

@@ -74,19 +74,19 @@ func applyBugCreationOptions(input *store.CreateBugInput, configs []domain.Proje
 		switch config.FieldKey {
 		case "type":
 			if !supplied.has("type") && input.Type == "" {
-				input.Type = bugCreationOption(config.Options, "功能")
+				input.Type = workCreationOption(config.Options, "功能")
 			}
 		case "priority":
 			if !supplied.has("priority") && input.Priority == "" {
-				input.Priority = bugCreationOption(config.Options, "P2")
+				input.Priority = workCreationOption(config.Options, "P2")
 			}
 		case "severity":
 			if !supplied.has("severity") && input.Severity == "" {
-				input.Severity = bugCreationOption(config.Options, domain.BugSeverityMajor)
+				input.Severity = workCreationOption(config.Options, domain.BugSeverityMajor)
 			}
 		case "reproducible":
 			if !supplied.has("is_reproducible") && !input.IsReproducible {
-				input.IsReproducible = bugCreationOption(config.Options, "false") == "true"
+				input.IsReproducible = workCreationOption(config.Options, "false") == "true"
 			}
 		case "platforms":
 			if !supplied.has("platforms") && input.Platforms == nil {
@@ -100,48 +100,41 @@ func applyBugCreationOptions(input *store.CreateBugInput, configs []domain.Proje
 	}
 }
 
-func bugCreationOption(options []domain.ProjectFieldOption, preferred string) string {
-	var first string
-	for _, option := range options {
-		if !option.Active {
-			continue
-		}
-		if option.ID == preferred {
-			return preferred
-		}
-		if first == "" {
-			first = option.ID
+func selectableBugVersion(version domain.ProjectVersion, fields []domain.TaskCustomFieldDefinition) bool {
+	if version.ID <= 0 || version.Status == domain.ProjectStatusArchived {
+		return false
+	}
+	linked := false
+	for _, field := range fields {
+		if strings.TrimSpace(field.Title) == "版本" && field.FieldType == "single-select" {
+			linked = true
+			if slices.Contains(field.Options, version.Name) {
+				return true
+			}
 		}
 	}
-	return first
+	// The initial schema's demo row is not a user-configured bug version.
+	demo := version.ProjectID == 1 && version.ID == 1 && version.Name == "v0.1" && version.Description == "本地阶段 1"
+	return !linked && !demo
 }
 
 func defaultBugVersionID(versions []domain.ProjectVersion, fields []domain.TaskCustomFieldDefinition, listName string) int64 {
-	var configured []string
-	for _, field := range fields {
-		if strings.TrimSpace(field.Title) == "版本" && field.FieldType == "single-select" {
-			if configured == nil {
-				configured = []string{}
-			}
-			configured = append(configured, field.Options...)
-		}
-	}
 	normalize := func(name string) string {
 		return strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(name), "版本"))
 	}
 	listName = normalize(listName)
+	if listName == "" {
+		return 0
+	}
 	var bestID int64
 	bestRank := -1
 	for _, version := range versions {
-		if version.ID <= 0 || version.Status == domain.ProjectStatusArchived || (configured != nil && !slices.Contains(configured, version.Name)) {
+		if !strings.EqualFold(listName, normalize(version.Name)) || !selectableBugVersion(version, fields) {
 			continue
 		}
 		rank := 0
 		if version.Status == domain.ProjectStatusActive || version.Status == "" {
 			rank++
-		}
-		if listName != "" && strings.EqualFold(listName, normalize(version.Name)) {
-			rank += 2
 		}
 		if rank > bestRank || (rank == bestRank && version.ID > bestID) {
 			bestRank, bestID = rank, version.ID

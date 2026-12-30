@@ -65,6 +65,7 @@ body.ui-a-theme {
   --ui-panel-title-font-size: 16px;
   --ui-sidebar-line-height: 24px;
   --ui-sidebar-row-height: 42px;
+  --ui-sidebar-row-gap: 2px;
   --ui-sidebar-icon-size: 18px;
   --ui-table-font-size: 14px;
   --ui-state-tag-font-size: 14px;
@@ -361,7 +362,7 @@ body.ui-a-theme:not(.is-login)[data-active-view="bugs"] .bug-structure-section {
 body.ui-a-theme:not(.is-login)[data-active-view="bugs"] .bug-structure-section .task-tree-group {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--ui-sidebar-row-gap);
 }
 
 body.ui-a-theme:not(.is-login)[data-active-view="bugs"] .bug-structure-section .task-tree-heading {
@@ -2765,10 +2766,6 @@ body.ui-a-theme .task-detail-subtask-field-button:focus-visible {
   white-space: nowrap;
 }
 
-.task-detail-subtask-due.is-due-today {
-  color: #E5544D;
-}
-
 .task-detail-subtask-avatar {
   display: grid;
   width: 20px;
@@ -4304,7 +4301,7 @@ body.ui-a-theme:not(.is-login)[data-active-view="tasks"] .side-panel #taskStruct
 body.ui-a-theme:not(.is-login)[data-active-view="tasks"] .task-tree-group {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--ui-sidebar-row-gap);
 }
 
 body.ui-a-theme .context-tree-divider {
@@ -4596,7 +4593,7 @@ body.ui-a-theme:not(.is-login)[data-active-view="settings"] .side-panel .advance
 body.ui-a-theme .settings-structure-tree {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: var(--ui-sidebar-row-gap);
 }
 
 body.ui-a-theme .settings-structure-item {
@@ -10338,7 +10335,7 @@ body.ui-a-theme .task-list-create-feedback {
 
 body.ui-a-theme .task-list-items {
   display: grid;
-  gap: 4px;
+  gap: var(--ui-sidebar-row-gap);
 }
 
 body.ui-a-theme:not(.is-login):is([data-active-view="tasks"], [data-active-view="bugs"]) .task-list-item {
@@ -10469,6 +10466,12 @@ body.ui-a-theme:not(.is-login):is([data-active-view="tasks"], [data-active-view=
 
 body.ui-a-theme:not(.is-login):is([data-active-view="tasks"], [data-active-view="bugs"]) .task-list-more-menu[hidden] {
   display: none;
+}
+
+body.ui-a-theme #taskListItems .task-list-more-menu[popover] {
+  position: fixed;
+  inset: auto;
+  margin: 0;
 }
 
 body.ui-a-theme:not(.is-login):is([data-active-view="tasks"], [data-active-view="bugs"]) .task-list-more-menu button {
@@ -13483,6 +13486,41 @@ body.ui-a-theme .bug-detail-drawer > .task-detail-drawer-head { padding-left: 28
 body.ui-a-theme .task-detail-modern > .task-detail-drawer-head { padding-left: 24px; }
 body.ui-a-theme .task-detail-modern > .task-detail-drawer-head .task-detail-header-status-current { padding-left: 6px; }
 body.ui-a-theme .task-detail-modern [data-task-detail-close] { margin-left: auto; }
+body.ui-a-theme .bug-detail-main > :is(.task-detail-summary, .bug-detail-title-row) {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+body.ui-a-theme .bug-detail-title-row {
+  padding: 8px 0;
+  border-bottom: 1px solid #dfe7f1;
+}
+body.ui-a-theme .bug-detail-title-row > .bug-detail-title {
+  margin: 0;
+  padding: 0;
+  border-bottom: 0;
+}
+body.ui-a-theme .bug-detail-main > :is(.task-detail-summary, .bug-detail-title-row) > :first-child { min-width: 0; flex: 1; }
+body.ui-a-theme .bug-detail-main .detail-more {
+  display: grid;
+  place-items: center;
+  flex: 0 0 32px;
+  height: 32px;
+  margin-left: auto;
+  padding: 0;
+  color: var(--text-secondary, #475569);
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+body.ui-a-theme .detail-more:is(:hover, :focus-visible, [aria-expanded="true"]) {
+  background: var(--bg-hover, #eef2f7);
+}
+body.ui-a-theme .task-detail-drawer[aria-busy="true"] .detail-more,
+body.ui-a-theme .task-context-menu__item[hidden] { display: none; }
+body.ui-a-theme [data-task-detail-subtask-assignee][hidden],
+body.ui-a-theme [data-assignee-scope$="-create"][hidden] { display: none !important; }
 body.ui-a-theme .task-detail-modern .task-detail-description { margin: 8px 0 0; padding: 0; border: 0; }
 body.ui-a-theme .task-detail-modern .task-detail-reference-list { margin: 0; }
 body.ui-a-theme .task-detail-modern [data-task-detail-header-id] { font-weight: 700; white-space: nowrap; }
@@ -13604,7 +13642,8 @@ body.ui-a-theme #taskDetailDrawerBody [data-task-comment-toggle] {
   margin-right: auto;
 }
 
-body.ui-a-theme #taskContextMenu { z-index: 4000; }
+body.ui-a-theme #taskContextMenu,
+body.ui-a-theme #bugContextMenu { z-index: 4000; }
 
 /* Symmetric title spacing in both detail drawers. */
 body.ui-a-theme .bug-detail-content-column > .bug-detail-main { padding-top: 0; }
@@ -13717,8 +13756,8 @@ body.ui-a-theme #documentsView .document-content-table :is(button, input):focus-
 body.ui-a-theme #documentsView .document-content-table .document-list-empty { height: 140px; text-align: center; color: #8994a3; }
 
 body.ui-a-theme .document-navigation { display: none; }
-body.ui-a-theme[data-active-view="documents"] .document-navigation { display: flex; flex-direction: column; gap: 4px; padding: 12px; }
-body.ui-a-theme .document-navigation input { box-sizing: border-box; width: 100%; min-width: 0; height: 32px; margin-bottom: 10px; padding: 6px 10px; border: 1px solid var(--ui-border); border-radius: 6px; font-size: 13px; }
+body.ui-a-theme[data-active-view="documents"] .document-navigation { display: flex; flex-direction: column; gap: var(--ui-sidebar-row-gap); padding: 12px; }
+body.ui-a-theme .document-navigation input { box-sizing: border-box; width: 100%; min-width: 0; height: 32px; margin-bottom: 12px; padding: 6px 10px; border: 1px solid var(--ui-border); border-radius: 6px; font-size: 13px; }
 body.ui-a-theme .document-navigation .menu-item { width: 100%; }
 body.ui-a-theme .document-navigation [hidden] { display: none !important; }
 body.ui-a-theme #documentSearchEmpty { padding: 8px; color: var(--ui-text-muted); }
@@ -14424,6 +14463,7 @@ body.ui-a-theme .compact-dropdown__option[aria-selected="true"] .compact-dropdow
 body.ui-a-theme .project-actions-cell button:disabled { color: var(--ui-text-muted, #98a2b3); opacity: .6; cursor: not-allowed; text-decoration: none; }
 
 /* Permission visibility takes precedence over flex/button presentation. */
+#openUserCreateModalButton[hidden], [data-enterprise-create][hidden],
 [data-open-project-create][hidden] { display: none !important; }
 #taskListAddButton[hidden], #bugListAddButton[hidden] { display: none !important; }
 
@@ -14547,9 +14587,25 @@ body.ui-a-theme :is(#taskStructureSection, #bugStructureSection) .task-list-item
   min-height: 0;
   align-content: start;
   grid-auto-rows: max-content;
-  gap: 2px;
   overflow: hidden auto;
   overscroll-behavior-y: contain;
+}
+
+/* Keep year rows outside each child list's scrollport. The outer grid can
+   still scroll if even the headings and one row per group no longer fit. */
+body.ui-a-theme #taskStructureSection #taskListItems {
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-rows: auto;
+}
+
+body.ui-a-theme #taskListItems > .task-list-children {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-rows: max-content;
+  align-content: start;
+  gap: var(--ui-sidebar-row-gap);
+  min-height: var(--ui-sidebar-row-height);
+  overflow: hidden auto;
 }
 
 body.ui-a-theme :is(#taskTable, #bugTable) tbody tr:not(.task-quick-create-row) > td {

@@ -1,8 +1,20 @@
 import { applyMemberAvatarColor } from './member-avatar.js?v=2';
+const followerReadCacheByApi = new WeakMap();
+const followerInflightByApi = new WeakMap();
+const FOLLOWER_CACHE_TTL_MS = 15000;
+function getApiMap(wm, apiFn) {
+  let map = wm.get(apiFn);
+  if (!map) { map = new Map(); wm.set(apiFn, map); }
+  return map;
+}
 export function mountDetailFollowers(root,{kind,item,api,getUsers,imageSource,onSaved}) {
   const lifetime=new AbortController();
   const endpoint=`/api/v1/work-item-followers?type=${kind}&id=${Number(item.id)}`;
-  let data={follower_ids:[...new Set([item.created_by,...(item.follower_ids||[])].map(Number).filter(id=>id>0))],automatic_ids:[],candidate_ids:[],can_edit:false},query='',open=false,busy=false,loaded=false;
+  const readCache = typeof api === 'function' ? getApiMap(followerReadCacheByApi, api) : null;
+  const inflightMap = typeof api === 'function' ? getApiMap(followerInflightByApi, api) : null;
+  const cachedEntry = readCache?.get(endpoint);
+  const hasFreshCache = Boolean(cachedEntry && Date.now() - cachedEntry.ts < FOLLOWER_CACHE_TTL_MS);
+  let data=hasFreshCache ? cachedEntry.data : {follower_ids:[...new Set([item.created_by,...(item.follower_ids||[])].map(Number).filter(id=>id>0))],automatic_ids:[],candidate_ids:[],can_edit:false},query='',open=false,busy=false,loaded=hasFreshCache;
   let draft=null,saveError='';
   const peopleByID = new Map();
   const availableIDs = new Set();
@@ -67,14 +79,14 @@ export function mountDetailFollowers(root,{kind,item,api,getUsers,imageSource,on
     open=false;saveError='';
     if(!draft||(draft.size===data.follower_ids.length&&data.follower_ids.every(id=>draft.has(id)))){draft=null;render();return;}
     const next=[...draft];busy=true;render();
-    try{const result=validate(await api(endpoint,{method:'PATCH',body:{follower_ids:next}}));if(!alive())return;data=result;draft=null;onSaved(result.follower_ids);}
+    try{readCache?.delete(endpoint);inflightMap?.delete(endpoint);const result=validate(await api(endpoint,{method:'PATCH',body:{follower_ids:next}}));readCache?.set(endpoint,{ts:Date.now(),data:result});if(!alive())return;data=result;draft=null;onSaved(result.follower_ids);}
     catch(error){saveError=`保存失败：${error.message||'请重试'}`;}
     finally{busy=false;}
     if(alive())render();
   }
   document.addEventListener('click',event=>{const path=event.composedPath();if(open&&!busy&&!path.includes(root.querySelector('.detail-followers-picker'))&&!path.includes(root.querySelector('.detail-followers-add')))void closeAndSave();},{capture:true,signal:lifetime.signal});
   root.addEventListener('keydown',event=>{if(event.key==='Escape'&&open){event.preventDefault();event.stopPropagation();if(busy)return;void closeAndSave().then(()=>{if(alive())root.querySelector('.detail-followers-add')?.focus();});}},{signal:lifetime.signal});
-  async function load(){try{const result=validate(await api(endpoint));if(!alive())return;data=result;loaded=true;render();}catch(error){if(alive()){showError('关注者读取失败');const retry=document.createElement('button');retry.type='button';retry.className='ghost-button';retry.textContent='重试';retry.onclick=()=>{retry.remove();void load();};root.querySelector('[data-followers-error]').append(retry);}}}
-  render();void load();
+  async function load(){try{let req=inflightMap?.get(endpoint);if(!req){req=Promise.resolve(api(endpoint)).then(res=>{const validated=validate(res);readCache?.set(endpoint,{ts:Date.now(),data:validated});return validated;}).finally(()=>{if(inflightMap?.get(endpoint)===req)inflightMap.delete(endpoint);});inflightMap?.set(endpoint,req);}const result=await req;if(!alive())return;data=result;loaded=true;render();}catch(error){readCache?.delete(endpoint);if(alive()){showError('关注者读取失败');const retry=document.createElement('button');retry.type='button';retry.className='ghost-button';retry.textContent='重试';retry.onclick=()=>{retry.remove();void load();};root.querySelector('[data-followers-error]').append(retry);}}}
+  render();if(!hasFreshCache)void load();
   return {destroy:()=>lifetime.abort()};
 }
